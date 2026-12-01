@@ -221,7 +221,9 @@
         "empty": "尚無已批准的放行規則。當您在操作授權彈窗中點擊「始終允許」時，規則將顯示在此處。",
         "clearAll": "清空全部規則",
         "clearAllConfirm": "確定要清空所有已批准的權限規則嗎？",
-        "remove": "移除"
+        "remove": "移除",
+        "removed": "已移除核准規則：{rule}",
+        "clearedAll": "已清除所有已核准的操作。"
       },
       "notice": {
         "title": "安全協議與沙箱邊界說明",
@@ -807,6 +809,40 @@
       "saveFailed": "儲存全域記憶失敗",
       "modalTitle": "全域記憶（MEMORY.md）",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "懸浮大綱位置",
+      "desc": "選擇聊天側邊欄中懸浮大綱軌道顯示在聊天區域的哪一側。",
+      "left": "左側",
+      "right": "右側"
+    },
+    "providersOverview": {
+      "overview": "概覽",
+      "defaultProviderName": "預設提供商",
+      "defaultProviderDesc": "選擇建立新對話時的預設 AI 提供商",
+      "followSelectedModel": "跟隨所選模型",
+      "configuredProviders": "已設定的提供商",
+      "configureDesc": "設定 {name} 選項",
+      "configureBtn": "設定",
+      "loading": "正在載入 {name} 設定…",
+      "unavailable": "提供商設定無法使用。",
+      "loadFailed": "無法載入提供商設定：{error}"
+    },
+    "sharedEnvironment": {
+      "name": "共享環境變數",
+      "desc": "供所有提供商共享的執行時變數。可用於 PATH、代理、憑證與暫存目錄設定。",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://127.0.0.1:7890\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "以 Codex / Claude 為核心的 Obsidian 本地 AI 智慧工作區與代理平台。支援多提供商編排、長期記憶、行內編輯與互動控制。",
+      "quote": "在遞迴中遇見更深的自己",
+      "followTitle": "關注遞歸識海",
+      "followPrefix": "有問題歡迎提 ",
+      "issueLink": "Issue",
+      "followMiddle": " 或關注微信公眾號 ",
+      "followSuffix": " 回饋",
+      "repoBtn": "GitHub 儲存庫",
+      "wechatBtn": "公眾號：递归识海"
     }
   }
 }

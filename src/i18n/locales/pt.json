@@ -765,7 +765,9 @@
         "empty": "Nenhuma ação aprovada ainda. Clique em Sempre Permitir para que as regras apareçam aqui.",
         "clearAll": "Limpar Tudo",
         "clearAllConfirm": "Tem certeza de que deseja limpar todas as permissões aprovadas permanentemente?",
-        "remove": "Remover"
+        "remove": "Remover",
+        "removed": "Regra de aprovação removida: {rule}",
+        "clearedAll": "Todas as ações aprovadas foram limpas."
       },
       "notice": {
         "title": "Protocolos de Segurança e Limite do Sandbox",
@@ -807,6 +809,40 @@
       "saveFailed": "Falha ao salvar a memória global",
       "modalTitle": "Memória global (MEMORY.md)",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "Lado do sumário",
+      "desc": "Escolha em qual lado da conversa a barra flutuante de sumário aparece.",
+      "left": "Esquerda",
+      "right": "Direita"
+    },
+    "providersOverview": {
+      "overview": "Visão geral",
+      "defaultProviderName": "Provedor padrão",
+      "defaultProviderDesc": "Escolha o provedor de IA padrão para novas conversas",
+      "followSelectedModel": "Seguir o modelo selecionado",
+      "configuredProviders": "Provedores configurados",
+      "configureDesc": "Configurar definições de {name}",
+      "configureBtn": "Configurar",
+      "loading": "Carregando definições de {name}…",
+      "unavailable": "As definições do provedor não estão disponíveis.",
+      "loadFailed": "Não foi possível carregar as definições do provedor: {error}"
+    },
+    "sharedEnvironment": {
+      "name": "Ambiente compartilhado",
+      "desc": "Variáveis de execução compartilhadas por todos os provedores (PATH, proxy, certificados e diretórios temporários).",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://proxy.example.com:8080\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "Um espaço de trabalho local de agentes de IA e assistência de código para Obsidian com Codex, Claude e provedores modernos.",
+      "quote": "Descobrindo um eu mais profundo dentro da recursão.",
+      "followTitle": "Siga 递归识海 (Recursive Sea of Knowledge)",
+      "followPrefix": "Dúvidas ou sugestões? Abra uma ",
+      "issueLink": "Issue",
+      "followMiddle": " ou siga a conta oficial no WeChat ",
+      "followSuffix": " para atualizações e feedback.",
+      "repoBtn": "Repositório GitHub",
+      "wechatBtn": "WeChat: 递归识海"
     }
   }
 }

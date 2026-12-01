@@ -221,7 +221,9 @@
         "empty": "尚无已批准的放行规则。当你在操作授权弹窗中点击“始终允许”时，规则将显示在此处。",
         "clearAll": "清空全部规则",
         "clearAllConfirm": "确定要清空所有已批准的权限规则吗？",
-        "remove": "移除"
+        "remove": "移除",
+        "removed": "已移除批准规则：{rule}",
+        "clearedAll": "已清除所有已批准的操作。"
       },
       "notice": {
         "title": "安全协议与沙箱边界说明",
@@ -807,6 +809,40 @@
       "saveFailed": "保存全局记忆失败",
       "modalTitle": "全局记忆（MEMORY.md）",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "悬浮大纲位置",
+      "desc": "选择聊天侧边栏中悬浮大纲轨道显示在聊天区域的哪一侧。",
+      "left": "左侧",
+      "right": "右侧"
+    },
+    "providersOverview": {
+      "overview": "概览",
+      "defaultProviderName": "默认提供商",
+      "defaultProviderDesc": "选择全局创建新聊天面板时的默认 AI 提供商",
+      "followSelectedModel": "跟随所选模型",
+      "configuredProviders": "已配置的提供商",
+      "configureDesc": "配置 {name} 设置",
+      "configureBtn": "配置",
+      "loading": "正在加载 {name} 设置…",
+      "unavailable": "提供商设置不可用。",
+      "loadFailed": "无法加载提供商设置：{error}"
+    },
+    "sharedEnvironment": {
+      "name": "共享环境变量",
+      "desc": "供所有提供商共享的运行时变量。可用于 PATH、代理、证书和临时目录配置。",
+      "placeholder": "PATH=C:\\Tools;C:\\Program Files\\NodeJS\nHTTPS_PROXY=http://127.0.0.1:7890\nSSL_CERT_FILE=C:\\certs\\ca.pem"
+    },
+    "about": {
+      "desc": "以 Codex / Claude 为核心的 Obsidian 本地 AI 智能工作区与代理平台。支持多 Provider 驱动、长期记忆、内联代码编辑及模态控制。",
+      "quote": "在递归中遇见更深的自己",
+      "followTitle": "关注递归识海",
+      "followPrefix": "有问题欢迎提 ",
+      "issueLink": "issue",
+      "followMiddle": " 或者关注微信公众号 ",
+      "followSuffix": " 反馈",
+      "repoBtn": "GitHub 仓库",
+      "wechatBtn": "公众号：递归识海"
     }
   }
 }

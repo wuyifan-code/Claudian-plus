@@ -221,7 +221,9 @@
         "empty": "No approved actions yet. When you click \"Always Allow\" in an approval dialog, rules will appear here.",
         "clearAll": "Clear All",
         "clearAllConfirm": "Are you sure you want to clear all permanently approved permissions?",
-        "remove": "Remove"
+        "remove": "Remove",
+        "removed": "Removed approval rule: {rule}",
+        "clearedAll": "Cleared all approved actions."
       },
       "notice": {
         "title": "Security Protocols & Sandbox Boundary",
@@ -807,6 +809,40 @@
       "saveFailed": "Failed to save global memory",
       "modalTitle": "Global Memory (MEMORY.md)",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "Outline side",
+      "desc": "Choose which side of the conversation the floating outline rail appears on.",
+      "left": "Left",
+      "right": "Right"
+    },
+    "providersOverview": {
+      "overview": "Overview",
+      "defaultProviderName": "Default Provider",
+      "defaultProviderDesc": "Choose the default AI provider for new conversations",
+      "followSelectedModel": "Follow selected model",
+      "configuredProviders": "Configured Providers",
+      "configureDesc": "Configure {name} settings",
+      "configureBtn": "Configure",
+      "loading": "Loading {name} settings…",
+      "unavailable": "Provider settings are unavailable.",
+      "loadFailed": "Could not load provider settings: {error}"
+    },
+    "sharedEnvironment": {
+      "name": "Shared environment",
+      "desc": "Provider-neutral runtime variables shared across all providers. Use this for PATH, proxy, cert, and temp variables.",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://proxy.example.com:8080\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "A local AI agent and coding assistant workspace for Obsidian powered by Codex, Claude, and modern AI providers. Features provider orchestration, long-term memory, inline editing, and modal controls.",
+      "quote": "Discovering a deeper self within recursion.",
+      "followTitle": "Follow 递归识海 (Recursive Sea of Knowledge)",
+      "followPrefix": "Have questions or feedback? Open an ",
+      "issueLink": "Issue",
+      "followMiddle": " or follow the WeChat official account ",
+      "followSuffix": " for updates and feedback.",
+      "repoBtn": "GitHub Repository",
+      "wechatBtn": "WeChat: 递归识海"
     }
   }
 }

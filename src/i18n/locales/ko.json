@@ -765,7 +765,9 @@
         "empty": "아직 승인된 작업이 없습니다. 항상 허용을 클릭하면 규칙이 여기에 표시됩니다.",
         "clearAll": "모두 지우기",
         "clearAllConfirm": "영구적으로 승인된 모든 권한을 지우시겠습니까?",
-        "remove": "제거"
+        "remove": "제거",
+        "removed": "승인 규칙을 제거했습니다: {rule}",
+        "clearedAll": "승인된 작업을 모두 지웠습니다."
       },
       "notice": {
         "title": "보안 프로토콜 및 샌드박스 경계",
@@ -807,6 +809,40 @@
       "saveFailed": "전역 메모리 저장 실패",
       "modalTitle": "전역 메모리 (MEMORY.md)",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "개요 위치",
+      "desc": "대화 영역에서 플로팅 개요 레일이 표시될 방향을 선택합니다.",
+      "left": "왼쪽",
+      "right": "오른쪽"
+    },
+    "providersOverview": {
+      "overview": "개요",
+      "defaultProviderName": "기본 제공자",
+      "defaultProviderDesc": "새 대화에 사용할 기본 AI 제공자를 선택합니다",
+      "followSelectedModel": "선택한 모델 따르기",
+      "configuredProviders": "구성된 제공자",
+      "configureDesc": "{name} 설정 구성",
+      "configureBtn": "구성",
+      "loading": "{name} 설정을 불러오는 중…",
+      "unavailable": "제공자 설정을 사용할 수 없습니다.",
+      "loadFailed": "제공자 설정을 불러올 수 없습니다: {error}"
+    },
+    "sharedEnvironment": {
+      "name": "공유 환경 변수",
+      "desc": "모든 제공자에서 공유하는 런타임 환경 변수입니다. PATH, 프록시, 인증서, 임시 디렉터리 등에 사용하세요.",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://proxy.example.com:8080\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "Codex, Claude 및 최신 AI 제공자로 구동되는 Obsidian용 로컬 AI 에이전트 및 코딩 어시스턴트 워크스페이스입니다.",
+      "quote": "재귀 속에서 더 깊은 자신을 발견합니다.",
+      "followTitle": "递归识海 (Recursive Sea of Knowledge) 팔로우",
+      "followPrefix": "질문이나 피드백이 있으신가요? ",
+      "issueLink": "Issue",
+      "followMiddle": "를 열거나 WeChat 공식 계정 ",
+      "followSuffix": "을 팔로우해 주세요.",
+      "repoBtn": "GitHub 저장소",
+      "wechatBtn": "WeChat: 递归识海"
     }
   }
 }

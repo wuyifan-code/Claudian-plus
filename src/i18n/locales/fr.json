@@ -765,7 +765,9 @@
         "empty": "Aucune action approuvée pour l'instant. Cliquez sur Toujours autoriser pour que les règles apparaissent ici.",
         "clearAll": "Tout Effacer",
         "clearAllConfirm": "Êtes-vous sûr de vouloir effacer toutes les permissions approuvées de manière permanente ?",
-        "remove": "Supprimer"
+        "remove": "Supprimer",
+        "removed": "Règle d’approbation supprimée : {rule}",
+        "clearedAll": "Toutes les actions approuvées ont été effacées."
       },
       "notice": {
         "title": "Protocoles de Sécurité et Limite du Sandbox",
@@ -807,6 +809,40 @@
       "saveFailed": "Échec de l’enregistrement de la mémoire globale",
       "modalTitle": "Mémoire globale (MEMORY.md)",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "Côté du plan",
+      "desc": "Choisissez de quel côté de la conversation la barre de plan flottante apparaît.",
+      "left": "Gauche",
+      "right": "Droite"
+    },
+    "providersOverview": {
+      "overview": "Aperçu",
+      "defaultProviderName": "Fournisseur par défaut",
+      "defaultProviderDesc": "Choisissez le fournisseur IA par défaut pour les nouvelles conversations",
+      "followSelectedModel": "Suivre le modèle sélectionné",
+      "configuredProviders": "Fournisseurs configurés",
+      "configureDesc": "Configurer les paramètres de {name}",
+      "configureBtn": "Configurer",
+      "loading": "Chargement des paramètres de {name}…",
+      "unavailable": "Les paramètres du fournisseur sont indisponibles.",
+      "loadFailed": "Impossible de charger les paramètres du fournisseur : {error}"
+    },
+    "sharedEnvironment": {
+      "name": "Environnement partagé",
+      "desc": "Variables d’exécution partagées par tous les fournisseurs (PATH, proxy, certificats, dossiers temporaires).",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://proxy.example.com:8080\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "Un espace de travail d’agent IA local pour Obsidian propulsé par Codex, Claude et des fournisseurs IA modernes.",
+      "quote": "Découvrir un soi plus profond au cœur de la récursion.",
+      "followTitle": "Suivre 递归识海 (Recursive Sea of Knowledge)",
+      "followPrefix": "Des questions ou retours ? Ouvrez une ",
+      "issueLink": "Issue",
+      "followMiddle": " ou suivez le compte officiel WeChat ",
+      "followSuffix": " pour les nouveautés et retours.",
+      "repoBtn": "Dépôt GitHub",
+      "wechatBtn": "WeChat : 递归识海"
     }
   }
 }

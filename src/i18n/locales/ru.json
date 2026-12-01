@@ -765,7 +765,9 @@
         "empty": "Пока нет утвержденных действий. Нажмите Всегда разрешать, и правила появятся здесь.",
         "clearAll": "Очистить все",
         "clearAllConfirm": "Вы уверены, что хотите очистить все постоянно утвержденные разрешения?",
-        "remove": "Удалить"
+        "remove": "Удалить",
+        "removed": "Правило одобрения удалено: {rule}",
+        "clearedAll": "Все одобренные действия очищены."
       },
       "notice": {
         "title": "Протоколы безопасности и граница песочницы",
@@ -807,6 +809,40 @@
       "saveFailed": "Не удалось сохранить глобальную память",
       "modalTitle": "Глобальная память (MEMORY.md)",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "Сторона оглавления",
+      "desc": "Выберите, с какой стороны диалога отображается плавающая панель оглавления.",
+      "left": "Слева",
+      "right": "Справа"
+    },
+    "providersOverview": {
+      "overview": "Обзор",
+      "defaultProviderName": "Провайдер по умолчанию",
+      "defaultProviderDesc": "Выберите ИИ-провайдера по умолчанию для новых диалогов",
+      "followSelectedModel": "Следовать выбранной модели",
+      "configuredProviders": "Настроенные провайдеры",
+      "configureDesc": "Настроить параметры {name}",
+      "configureBtn": "Настроить",
+      "loading": "Загрузка настроек {name}…",
+      "unavailable": "Настройки провайдера недоступны.",
+      "loadFailed": "Не удалось загрузить настройки провайдера: {error}"
+    },
+    "sharedEnvironment": {
+      "name": "Общее окружение",
+      "desc": "Общие переменные окружения для всех провайдеров (PATH, прокси, сертификаты и временные каталоги).",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://proxy.example.com:8080\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "Локальная рабочая среда ИИ-агентов и помощника по коду для Obsidian на базе Codex, Claude и современных ИИ-провайдеров.",
+      "quote": "Открывая более глубокое «я» внутри рекурсии.",
+      "followTitle": "Подписаться на 递归识海 (Recursive Sea of Knowledge)",
+      "followPrefix": "Есть вопросы или отзывы? Создайте ",
+      "issueLink": "Issue",
+      "followMiddle": " или подпишитесь на официальный аккаунт WeChat ",
+      "followSuffix": " для обновлений и обратной связи.",
+      "repoBtn": "Репозиторий GitHub",
+      "wechatBtn": "WeChat: 递归识海"
     }
   }
 }

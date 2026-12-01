@@ -765,7 +765,9 @@
         "empty": "まだ承認済みのアクションはありません。常に許可をクリックすると、ルールがここに表示されます。",
         "clearAll": "すべてクリア",
         "clearAllConfirm": "永続的に承認されたすべての権限をクリアしてもよろしいですか？",
-        "remove": "削除"
+        "remove": "削除",
+        "removed": "承認ルールを削除しました: {rule}",
+        "clearedAll": "承認済みの操作をすべてクリアしました。"
       },
       "notice": {
         "title": "セキュリティプロトコルとサンドボックス境界",
@@ -807,6 +809,40 @@
       "saveFailed": "グローバルメモリの保存に失敗しました",
       "modalTitle": "グローバルメモリ (MEMORY.md)",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "アウトラインの位置",
+      "desc": "チャット領域のどちら側にフローティングアウトラインを表示するか選択します。",
+      "left": "左",
+      "right": "右"
+    },
+    "providersOverview": {
+      "overview": "概要",
+      "defaultProviderName": "デフォルトプロバイダー",
+      "defaultProviderDesc": "新しい会話で使用するデフォルトの AI プロバイダーを選択します",
+      "followSelectedModel": "選択中のモデルに従う",
+      "configuredProviders": "設定済みプロバイダー",
+      "configureDesc": "{name} の設定を構成",
+      "configureBtn": "設定",
+      "loading": "{name} の設定を読み込み中…",
+      "unavailable": "プロバイダー設定は利用できません。",
+      "loadFailed": "プロバイダー設定を読み込めませんでした: {error}"
+    },
+    "sharedEnvironment": {
+      "name": "共有環境変数",
+      "desc": "すべてのプロバイダーで共有されるランタイム環境変数です。PATH、プロキシ、証明書、一時ディレクトリなどに使用します。",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://proxy.example.com:8080\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "Codex や Claude をはじめとする最新 AI プロバイダーに対応した Obsidian 向けローカル AI エージェント・コーディングワークスペース。",
+      "quote": "再帰の中で、より深い自分に出会う。",
+      "followTitle": "递归识海 (Recursive Sea of Knowledge) をフォロー",
+      "followPrefix": "ご質問やフィードバックは ",
+      "issueLink": "Issue",
+      "followMiddle": " を作成するか、WeChat 公式アカウント ",
+      "followSuffix": " をフォローしてください。",
+      "repoBtn": "GitHub リポジトリ",
+      "wechatBtn": "WeChat: 递归识海"
     }
   }
 }

@@ -514,6 +514,7 @@ test('canonical core and utility primitives are not duplicated across modules', 
     ['normalizeCodexTargetPath', 'src/providers/codex/runtime/CodexRuntimeContext.ts'],
     ['joinCodexTargetPath', 'src/providers/codex/runtime/CodexRuntimeContext.ts'],
     ['ToolUseFields', 'src/providers/claude/stream/toolInputStreamState.ts'],
+    ['featureCopy', null],
   ]);
   const violations = [];
   for (const [file, sf] of graph.sourceFiles.entries()) {
@@ -521,7 +522,11 @@ test('canonical core and utility primitives are not duplicated across modules', 
       const name = getDeclarationName(node);
       if (name && canonicalOwners.has(name) && canonicalOwners.get(name) !== file) {
         const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-        violations.push(`${file}:${line} (${name} belongs in ${canonicalOwners.get(name)})`);
+        const owner = canonicalOwners.get(name);
+        const detail = owner === null
+          ? `${name} is banned`
+          : `${name} belongs in ${owner}`;
+        violations.push(`${file}:${line} (${detail})`);
       }
       ts.forEachChild(node, visit);
     }

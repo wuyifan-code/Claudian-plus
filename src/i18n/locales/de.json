@@ -765,7 +765,9 @@
         "empty": "Noch keine genehmigten Aktionen. Klicken Sie auf Immer erlauben, damit Regeln hier erscheinen.",
         "clearAll": "Alle löschen",
         "clearAllConfirm": "Sind Sie sicher, dass Sie alle dauerhaft genehmigten Berechtigungen löschen möchten?",
-        "remove": "Entfernen"
+        "remove": "Entfernen",
+        "removed": "Genehmigungsregel entfernt: {rule}",
+        "clearedAll": "Alle genehmigten Aktionen wurden gelöscht."
       },
       "notice": {
         "title": "Sicherheitsprotokolle & Sandbox-Grenze",
@@ -807,6 +809,40 @@
       "saveFailed": "Globaler Speicher konnte nicht gespeichert werden",
       "modalTitle": "Globaler Speicher (MEMORY.md)",
       "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
+    },
+    "outlineSide": {
+      "name": "Gliederungsseite",
+      "desc": "Wähle aus, auf welcher Seite der Konversation die schwebende Gliederungsleiste erscheint.",
+      "left": "Links",
+      "right": "Rechts"
+    },
+    "providersOverview": {
+      "overview": "Übersicht",
+      "defaultProviderName": "Standardanbieter",
+      "defaultProviderDesc": "Wähle den Standard-KI-Anbieter für neue Unterhaltungen",
+      "followSelectedModel": "Ausgewähltem Modell folgen",
+      "configuredProviders": "Konfigurierte Anbieter",
+      "configureDesc": "Einstellungen für {name} konfigurieren",
+      "configureBtn": "Konfigurieren",
+      "loading": "Lade Einstellungen für {name}…",
+      "unavailable": "Anbietereinstellungen sind nicht verfügbar.",
+      "loadFailed": "Anbietereinstellungen konnten nicht geladen werden: {error}"
+    },
+    "sharedEnvironment": {
+      "name": "Gemeinsame Umgebung",
+      "desc": "Anbieterunabhängige Laufzeitvariablen für alle Anbieter (z. B. PATH, Proxy, Zertifikate und Temp-Verzeichnisse).",
+      "placeholder": "PATH=/opt/homebrew/bin:/usr/local/bin\nHTTPS_PROXY=http://proxy.example.com:8080\nSSL_CERT_FILE=/path/to/cert.pem"
+    },
+    "about": {
+      "desc": "Ein lokaler KI-Agenten- und Coding-Arbeitsbereich für Obsidian mit Codex, Claude und modernen KI-Anbietern.",
+      "quote": "In der Rekursion ein tieferes Selbst entdecken.",
+      "followTitle": "Folge 递归识海 (Recursive Sea of Knowledge)",
+      "followPrefix": "Fragen oder Feedback? Öffne ein ",
+      "issueLink": "Issue",
+      "followMiddle": " oder folge dem offiziellen WeChat-Konto ",
+      "followSuffix": " für Updates und Feedback.",
+      "repoBtn": "GitHub-Repository",
+      "wechatBtn": "WeChat: 递归识海"
     }
   }
 }
