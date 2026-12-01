@@ -966,7 +966,7 @@ describe('ClaudianPlusPlugin', () => {
     it('invalidates sessions when env hash changes', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation({ sessionId: 'session-123' });
+      const conv = await plugin.createConversation({ providerId: 'claude', sessionId: 'session-123' });
       const saveMetadataSpy = jest.spyOn(plugin.storage.sessions, 'saveMetadata');
       saveMetadataSpy.mockClear();
 
@@ -980,7 +980,7 @@ describe('ClaudianPlusPlugin', () => {
     it('serializes overlapping environment invalidation writes', async () => {
       await plugin.onload();
       (plugin as any).hasLoadedAllSessionMetadata = true;
-      await plugin.createConversation({ sessionId: 'overlapping-session' });
+      await plugin.createConversation({ providerId: 'claude', sessionId: 'overlapping-session' });
       let finishFirstWrite!: () => void;
       const firstWriteRelease = new Promise<void>((resolve) => {
         finishFirstWrite = resolve;
@@ -1029,7 +1029,7 @@ describe('ClaudianPlusPlugin', () => {
     it('flushes already-invalidated sessions after an earlier environment write fails', async () => {
       await plugin.onload();
       (plugin as any).hasLoadedAllSessionMetadata = true;
-      await plugin.createConversation({ sessionId: 'failed-overlap-session' });
+      await plugin.createConversation({ providerId: 'claude', sessionId: 'failed-overlap-session' });
       const saveMetadataSpy = jest.spyOn(plugin.storage.sessions, 'saveMetadata')
         .mockRejectedValueOnce(new Error('metadata write failed'));
 
@@ -1433,7 +1433,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should store the selected model in conversation metadata', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation({ selectedModel: 'opus' });
+      const conv = await plugin.createConversation({ providerId: 'claude', selectedModel: 'opus' });
       const fetched = await plugin.getConversationById(conv.id);
 
       expect(conv.selectedModel).toBe('opus');
@@ -1456,7 +1456,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should lazily migrate missing selected model from usage metadata', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       delete (conv as { selectedModel?: string }).selectedModel;
       conv.usage = {
         model: 'opus',
@@ -1528,6 +1528,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should preserve a conversation when local Claude history is missing', async () => {
       await plugin.onload();
       const conversation = await plugin.createConversation({
+        providerId: 'claude',
         sessionId: 'session-removed-after-startup',
       });
       const availabilitySpy = jest.mocked(sdkSession.locateSDKSession)
@@ -1546,6 +1547,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should preserve a conversation whose Claude session belongs to a previous vault path', async () => {
       await plugin.onload();
       const conversation = await plugin.createConversation({
+        providerId: 'claude',
         sessionId: 'session-from-previous-vault-path',
       });
       const availabilitySpy = jest.mocked(sdkSession.locateSDKSession)
@@ -1574,6 +1576,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should restore resume metadata when relocated-state persistence fails', async () => {
       await plugin.onload();
       const conversation = await plugin.createConversation({
+        providerId: 'claude',
         sessionId: 'session-relocation-save-failure',
       });
       const availabilitySpy = jest.mocked(sdkSession.locateSDKSession)
@@ -1625,7 +1628,7 @@ describe('ClaudianPlusPlugin', () => {
 
     it('should preserve the provider-native session when requested', async () => {
       await plugin.onload();
-      const conv = await plugin.createConversation({ sessionId: 'provider-session-1' });
+      const conv = await plugin.createConversation({ providerId: 'claude', sessionId: 'provider-session-1' });
       const deleteNativeSpy = jest.spyOn(sdkSession, 'deleteSDKSession');
 
       await plugin.deleteConversation(conv.id, { deleteProviderSession: false });
@@ -1678,7 +1681,7 @@ describe('ClaudianPlusPlugin', () => {
 
     it('removes the record when every provider transcript segment is missing', async () => {
       await plugin.onload();
-      const conv = await plugin.createConversation({ sessionId: 'missing-current' });
+      const conv = await plugin.createConversation({ providerId: 'claude', sessionId: 'missing-current' });
       jest.mocked(sdkSession.locateSDKSessions).mockResolvedValue(new Map([
         ['missing-current', { availability: 'missing' }],
       ]));
@@ -1692,7 +1695,7 @@ describe('ClaudianPlusPlugin', () => {
 
     it('preserves the record and clears resume state when older history is inaccessible', async () => {
       await plugin.onload();
-      const conv = await plugin.createConversation({ sessionId: 'missing-current' });
+      const conv = await plugin.createConversation({ providerId: 'claude', sessionId: 'missing-current' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'missing-current',
@@ -1718,7 +1721,7 @@ describe('ClaudianPlusPlugin', () => {
 
     it('preserves metadata when the missing-session disposition cannot be read', async () => {
       await plugin.onload();
-      const conv = await plugin.createConversation({ sessionId: 'missing-current' });
+      const conv = await plugin.createConversation({ providerId: 'claude', sessionId: 'missing-current' });
       jest.mocked(sdkSession.locateSDKSessions).mockRejectedValueOnce(new Error('EACCES'));
 
       await expect(plugin.handleMissingProviderSession(
@@ -2066,7 +2069,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should preserve previousProviderSessionIds through conversation updates', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-B',
@@ -2090,7 +2093,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should handle empty previousProviderSessionIds array', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-A',
@@ -2107,7 +2110,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should repair blank image data from Claude SDK history during hydration', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-with-image',
@@ -2174,7 +2177,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should load from forkSource.sessionId and truncate at forkSource.resumeAt for pending fork', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           forkSource: { sessionId: 'source-session-abc', resumeAt: 'asst-uuid-cutoff' },
@@ -2222,7 +2225,7 @@ describe('ClaudianPlusPlugin', () => {
     it('should NOT use fork path when conversation has its own providerSessionId', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           forkSource: { sessionId: 'source-session', resumeAt: 'asst-uuid' },
@@ -2254,7 +2257,7 @@ describe('ClaudianPlusPlugin', () => {
     it('restores subagent data when Task tool exists but subagent content block is missing', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-subagent-recovery',
@@ -2334,7 +2337,7 @@ describe('ClaudianPlusPlugin', () => {
     it('prefers richer SDK task result over stale cached subagent result', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-subagent-merge',
@@ -2397,7 +2400,7 @@ describe('ClaudianPlusPlugin', () => {
     it('keeps the richer cached async result when both SDK and cache are terminal', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-subagent-cache-richer',
@@ -2466,7 +2469,7 @@ describe('ClaudianPlusPlugin', () => {
     it('drops stale asyncStatus from cached sync subagents during recovery', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-sync-subagent-cleanup',
@@ -2522,7 +2525,7 @@ describe('ClaudianPlusPlugin', () => {
     it('prefers terminal SDK async status over stale cached running state', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-async-sdk-terminal',
@@ -2592,7 +2595,7 @@ describe('ClaudianPlusPlugin', () => {
     it('prefers cached terminal async status over SDK launch-only running state', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-async-cache-terminal',
@@ -2663,7 +2666,7 @@ describe('ClaudianPlusPlugin', () => {
     it('restores async subagent data and mode when Task tool exists but async block is missing', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-async-subagent-recovery',
@@ -2732,7 +2735,7 @@ describe('ClaudianPlusPlugin', () => {
     it('hydrates async subagent tool calls from SDK subagent files on reload', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-async-subagent-tools',
@@ -2814,7 +2817,7 @@ describe('ClaudianPlusPlugin', () => {
     it('keeps async subagent renderer visible when task block and task tool call are both missing', async () => {
       await plugin.onload();
 
-      const conv = await plugin.createConversation();
+      const conv = await plugin.createConversation({ providerId: 'claude' });
       await plugin.updateConversation(conv.id, {
         providerState: {
           providerSessionId: 'session-async-subagent-fallback',

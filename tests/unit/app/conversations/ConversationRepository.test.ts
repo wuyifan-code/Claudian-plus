@@ -363,20 +363,7 @@ describe('ConversationRepository provider defaults', () => {
     jest.restoreAllMocks();
   });
 
-  // SKIPPED DELIBERATELY (R2 default-routing): hint-less create() still binds
-  // the historical claude constant (observed failure: Expected "codex",
-  // Received "claude"). The chat UI never hits this fallback because every
-  // creation path passes providerId explicitly. Enabling settings-aware
-  // resolution here requires BOTH co-requisites, otherwise the shared
-  // integration fixtures break:
-  //   1. ProviderRegistry.resolveNewConversationProviderId(settings) =
-  //      resolveDefaultChatProviderId(settings) ?? resolveSettingsProviderId(settings)
-  //      used at ConversationRepository.create().
-  //   2. tests/integration/main.test.ts hint-less createConversation() calls
-  //      made provider-explicit (claude) — they currently rely on this
-  //      fallback for claude session-store mocks, 'provider:claude' env
-  //      invalidation, and 'opus' model survival.
-  it.skip('resolves hint-less creation from configuration and enabled state on a fresh install', async () => {
+  it('resolves hint-less creation from configuration and enabled state on a fresh install', async () => {
     const { repository } = createRepository(createConversation(), FRESH_INSTALL_SETTINGS);
 
     const conversation = await repository.create();
@@ -384,11 +371,15 @@ describe('ConversationRepository provider defaults', () => {
     expect(conversation.providerId).toBe('codex');
   });
 
-  it('pins the historical fallback for hint-less creation as a latent risk, not the product default', async () => {
-    // Pins current behavior so the latent risk stays visible and intentional.
-    // User paths are unaffected: blank tabs resolve the provider from the
-    // draft model and the controllers forward it explicitly.
-    const { repository } = createRepository(createConversation(), FRESH_INSTALL_SETTINGS);
+  it('prefers an explicit configured defaultChatProviderId over settingsProvider', async () => {
+    const { repository } = createRepository(createConversation(), {
+      defaultChatProviderId: 'claude',
+      settingsProvider: 'codex',
+      providerConfigs: {
+        claude: { enabled: true },
+        codex: { enabled: true },
+      },
+    });
 
     const conversation = await repository.create();
 

@@ -257,6 +257,15 @@ export class ProviderRegistry {
     return this.getEnabledProviderIds(settings)[0] ?? DEFAULT_CHAT_PROVIDER_ID;
   }
 
+  /**
+   * Resolves the provider for a newly created conversation when no explicit
+   * providerId was supplied: configured default chat provider first, otherwise
+   * the active enabled settings provider.
+   */
+  static resolveNewConversationProviderId(settings: Record<string, unknown>): ProviderId {
+    return this.resolveDefaultChatProviderId(settings) ?? this.resolveSettingsProviderId(settings);
+  }
+
   static resolveProviderForModel(
     model: string,
     settings: Record<string, unknown> = {},

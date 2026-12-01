@@ -3,8 +3,7 @@ import { normalizeProviderModelSelection, resolveConversationModel } from '../..
 import { getRuntimeEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '../../core/providers/ProviderSettingsCoordinator';
-import type { AppSessionStorage, ProviderHistoryPathContext } from '../../core/providers/types';
-import { DEFAULT_CHAT_PROVIDER_ID, type ProviderId } from '../../core/providers/types';
+import type { AppSessionStorage, ProviderHistoryPathContext, ProviderId } from '../../core/providers/types';
 import type { Conversation, ConversationMeta } from '../../core/types';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { extractUserDisplayContent, getConversationSearchText } from '../../utils/context';
@@ -90,9 +89,8 @@ export class ConversationRepository {
     selectedModel?: string;
   }): Promise<Conversation> {
     const settings = this.deps.getSettings();
-    // UI callers always pass providerId explicitly; the constant below is the
-    // historical fallback, not the configurable product default.
-    const providerId = options?.providerId ?? DEFAULT_CHAT_PROVIDER_ID;
+    const providerId = options?.providerId
+      ?? ProviderRegistry.resolveNewConversationProviderId(settings);
     const sessionId = options?.sessionId;
     const providerSettings = ProviderSettingsCoordinator.getProviderSettingsSnapshot(settings, providerId);
     const selectedModel = normalizeProviderModelSelection(
