@@ -1,3 +1,4 @@
+import { getActiveDocument } from '../../utils/obsidianCompat';
 import { BLOB_PATH, EYES, VIEWBOX } from './geometry';
 import type { BlobFrame } from './types';
 
@@ -19,7 +20,8 @@ export class BlobRenderer {
   mount(container: HTMLElement): void {
     this.container = container;
     container.classList.add('claudian-plus-blob');
-    const doc = container.ownerDocument ?? document;
+    const doc = container.ownerDocument ?? getActiveDocument();
+    if (!doc) return;
     const ns = 'http://www.w3.org/2000/svg';
     const svg = doc.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', `${VIEWBOX.minX} ${VIEWBOX.minY} ${VIEWBOX.width} ${VIEWBOX.height}`);

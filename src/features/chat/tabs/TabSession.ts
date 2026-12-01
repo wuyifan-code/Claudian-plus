@@ -1,6 +1,14 @@
-import type { ProviderId } from '../../../core/providers/types';
+import type { ProviderId } from '../../../core/types/provider';
 import { RuntimeSupervisor } from './RuntimeSupervisor';
-import type { TabLifecycleState } from './types';
+
+/**
+ * Tab lifecycle states:
+ * - `blank`: No conversation binding, no runtime. Draft model selection only.
+ * - `bound_cold`: Bound to a conversation, but runtime not started yet.
+ * - `bound_active`: Bound to a conversation with a running runtime.
+ * - `closing`: Tab is being torn down.
+ */
+export type TabLifecycleState = 'blank' | 'bound_cold' | 'bound_active' | 'closing';
 
 export interface TabSessionState {
   conversationId: string | null;

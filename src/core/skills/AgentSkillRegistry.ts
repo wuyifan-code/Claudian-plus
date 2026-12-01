@@ -46,12 +46,12 @@ export interface AgentSkillSummary {
   revision: string;
 }
 
-export interface AgentSkillDocument extends AgentSkillSummary {
+export interface AgentSkillRegistryDocument extends AgentSkillSummary {
   instructions: string;
   frontmatter: Record<string, unknown>;
 }
 
-export interface AgentSkillDiagnostic {
+export interface AgentSkillRegistryDiagnostic {
   source: AgentSkillSource;
   directoryPath: string;
   message: string;
@@ -61,7 +61,7 @@ export interface AgentSkillSnapshot {
   revision: string;
   generatedAt: number;
   skills: AgentSkillSummary[];
-  diagnostics: AgentSkillDiagnostic[];
+  diagnostics: AgentSkillRegistryDiagnostic[];
 }
 
 export interface AgentSkillRepositoryLike {
@@ -75,7 +75,7 @@ interface RegistryCache {
   snapshot: AgentSkillSnapshot;
 }
 
-function buildRevision(summaries: AgentSkillSummary[], diagnostics: AgentSkillDiagnostic[]): string {
+function buildRevision(summaries: AgentSkillSummary[], diagnostics: AgentSkillRegistryDiagnostic[]): string {
   const hash = createHash('sha256');
   hash.update('v1');
   for (const summary of summaries) {
@@ -97,7 +97,7 @@ function summaryRevision(content: string): string {
 async function scanSource(
   files: AgentSkillRepositoryLike | null,
   source: AgentSkillSource,
-): Promise<{ summaries: AgentSkillSummary[]; diagnostics: AgentSkillDiagnostic[] }> {
+): Promise<{ summaries: AgentSkillSummary[]; diagnostics: AgentSkillRegistryDiagnostic[] }> {
   if (!files) {
     return { summaries: [], diagnostics: [] };
   }
@@ -107,7 +107,7 @@ async function scanSource(
   const listing = await files.listFolders(source.rootPath);
   const direct = listing.filter(folder => path.posix.dirname(folder) === source.rootPath);
   const summaries: AgentSkillSummary[] = [];
-  const diagnostics: AgentSkillDiagnostic[] = [];
+  const diagnostics: AgentSkillRegistryDiagnostic[] = [];
   for (const directoryPath of direct) {
     const folderName = path.posix.basename(directoryPath);
     const filePath = `${directoryPath}/${SKILL_FILENAME}`;
@@ -157,7 +157,7 @@ async function loadDocumentFromSource(
   files: AgentSkillRepositoryLike | null,
   source: AgentSkillSource,
   name: string,
-): Promise<AgentSkillDocument | null> {
+): Promise<AgentSkillRegistryDocument | null> {
   if (!files) {
     return null;
   }
@@ -235,7 +235,7 @@ export class AgentSkillRegistry {
       return cached.snapshot;
     }
     const skills: AgentSkillSummary[] = [];
-    const diagnostics: AgentSkillDiagnostic[] = [];
+    const diagnostics: AgentSkillRegistryDiagnostic[] = [];
     const seenNames = new Set<string>();
     for (const source of AGENT_SKILL_SOURCES) {
       const files = source.scope === 'home' ? this.homeFiles : this.files;
@@ -260,7 +260,7 @@ export class AgentSkillRegistry {
     return snapshot;
   }
 
-  async load(name: string): Promise<AgentSkillDocument | null> {
+  async load(name: string): Promise<AgentSkillRegistryDocument | null> {
     for (const source of AGENT_SKILL_SOURCES) {
       const files = source.scope === 'home' ? this.homeFiles : this.files;
       const document = await loadDocumentFromSource(files, source, name);

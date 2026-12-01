@@ -35,7 +35,9 @@ import type { InstructionModeManager } from '../ui/InstructionModeManager';
 import type { StatusPanel } from '../ui/StatusPanel';
 import type { TurnNavigator } from '../ui/TurnNavigator';
 import type { RuntimeSupervisor } from './RuntimeSupervisor';
-import type { TabSession } from './TabSession';
+import type { TabLifecycleState, TabSession } from './TabSession';
+
+export type { TabLifecycleState } from './TabSession';
 
 /**
  * Default number of tabs allowed.
@@ -186,15 +188,6 @@ export interface TabDOMElements {
   /** Cleanup functions for event listeners (prevents memory leaks). */
   eventCleanups: Array<() => void>;
 }
-
-/**
- * Tab lifecycle states:
- * - `blank`: No conversation binding, no runtime. Draft model selection only.
- * - `bound_cold`: Bound to a conversation, but runtime not started yet.
- * - `bound_active`: Bound to a conversation with a running runtime.
- * - `closing`: Tab is being torn down.
- */
-export type TabLifecycleState = 'blank' | 'bound_cold' | 'bound_active' | 'closing';
 
 /** Conversation hydration state, independent from runtime activation. */
 export type TabHydrationState = 'idle' | 'loading' | 'ready' | 'failed';

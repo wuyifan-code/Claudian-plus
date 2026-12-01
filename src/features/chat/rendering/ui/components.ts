@@ -8,6 +8,7 @@
  *    cannot smuggle `url()`, `var()` or a CSS expression into a style.
  */
 
+import { getActiveDocument } from '../../../../utils/obsidianCompat';
 import { type ResolvedElement, toDisplayText } from './evaluate';
 import { UI_KIND_ATTR } from './reconcile';
 import { WIDGETS } from './widgets';
@@ -21,7 +22,8 @@ export function renderValue(value: unknown, ctx: BuildContext): Node | null {
 
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
     const text = toDisplayText(value);
-    return text.length === 0 ? null : document.createTextNode(text);
+    const doc = getActiveDocument();
+    return text.length === 0 || !doc ? null : doc.createTextNode(text);
   }
 
   if (Array.isArray(value)) {

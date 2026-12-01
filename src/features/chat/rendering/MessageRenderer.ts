@@ -28,7 +28,7 @@ import {
   normalizeLatexMathDelimiters,
 } from '../../../utils/markdownMath';
 import { createTextLayoutEngine, resolveTextStyle } from '../../../utils/textLayout';
-import type { FeatureHost } from '../../FeatureHost';
+import type { FeatureAppHost } from '../../FeatureAppHost';
 import {
   createLinkedNote,
   getActiveMarkdownEditor,
@@ -214,7 +214,7 @@ interface ExecutionAggregate {
 
 export class MessageRenderer {
   private app: App;
-  private plugin: FeatureHost;
+  private plugin: FeatureAppHost;
   private component: Component;
   private messagesEl: HTMLElement;
   private rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<void>;
@@ -251,7 +251,7 @@ export class MessageRenderer {
   private uiOwnerId: string | undefined;
 
   constructor(
-    plugin: FeatureHost,
+    plugin: FeatureAppHost,
     component: Component,
     messagesEl: HTMLElement,
     rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<void>,

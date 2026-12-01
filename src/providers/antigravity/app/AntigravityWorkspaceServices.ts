@@ -39,11 +39,11 @@ export async function createAntigravityWorkspaceServices(
     cliResolver,
   );
 
-  let layoutTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  let layoutTimer: number | null = null;
   if (getAntigravityProviderSettings(plugin.settings).enabled) {
     plugin.app?.workspace?.onLayoutReady?.(() => {
       // Yield a macrotask so Obsidian finishes settling layout and workspace leaves first.
-      layoutTimer = globalThis.setTimeout(() => {
+      layoutTimer = window.setTimeout(() => {
         layoutTimer = null;
         void modelCatalogCoordinator.ensureFresh('layout-ready');
       }, 0);
@@ -56,7 +56,7 @@ export async function createAntigravityWorkspaceServices(
     refreshModelCatalog: async () => modelCatalogCoordinator.refreshModelCatalog(),
     dispose: () => {
       if (layoutTimer !== null) {
-        globalThis.clearTimeout(layoutTimer);
+        window.clearTimeout(layoutTimer);
         layoutTimer = null;
       }
       modelCatalogCoordinator.dispose();

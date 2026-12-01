@@ -3,6 +3,7 @@ import { MarkdownView } from 'obsidian';
 
 import { hideSelectionHighlight, showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
 import { type EditorSelectionContext, getEditorView } from '../../../utils/editor';
+import { getActiveDocument } from '../../../utils/obsidianCompat';
 import type { StoredSelection } from '../state/types';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import { setSelectionIndicator } from './selectionIndicator';
@@ -82,7 +83,7 @@ export class SelectionController {
       focusScopeEl.addEventListener('focusout', this.focusScopeFocusOutHandler);
     }
 
-    const doc = this.getFocusScopeOwnerDocument() ?? (typeof document !== 'undefined' ? document : null);
+    const doc = this.getFocusScopeOwnerDocument() ?? getActiveDocument();
     this.selectionDoc = doc;
     doc?.addEventListener?.('selectionchange', this.selectionChangeHandler);
 

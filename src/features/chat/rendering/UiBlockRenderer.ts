@@ -18,6 +18,7 @@
 import { setIcon } from 'obsidian';
 
 import { t } from '../../../i18n/i18n';
+import { getActiveDocument } from '../../../utils/obsidianCompat';
 import { type BuildContext, buildElement, renderValue } from './ui/components';
 import { createScope, evaluate, type ResolvedAction, type ResolvedElement } from './ui/evaluate';
 import { getRootStatement, parseUiProgramCached } from './ui/parser';
@@ -317,7 +318,7 @@ const TEXT_SELECTION_INPUT_TYPES = new Set(['text', 'search', 'url', 'tel', 'pas
  * null on modern engines and throw on legacy ones.
  */
 export function captureUiFocus(container: HTMLElement): InputFocus | null {
-  const active = document.activeElement;
+  const active = container.ownerDocument?.activeElement ?? getActiveDocument()?.activeElement ?? null;
   const isTextArea = active instanceof HTMLTextAreaElement;
   if (!(active instanceof HTMLInputElement || active instanceof HTMLSelectElement || isTextArea)) return null;
   const binding = active.dataset.uiBinding;

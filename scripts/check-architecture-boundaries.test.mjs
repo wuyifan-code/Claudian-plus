@@ -122,7 +122,8 @@ function buildImportGraph() {
   return { edges, externalValueImports, rawContents };
 }
 
-function findValueCycles(edges) {
+function findCycles(edges, options = {}) {
+  const { includeTypeOnly = false } = options;
   let index = 0;
   const indices = new Map();
   const lowlink = new Map();
@@ -138,7 +139,7 @@ function findValueCycles(edges) {
     onStack.add(node);
 
     for (const edge of edges.get(node) ?? []) {
-      if (edge.typeOnly || !edges.has(edge.target)) continue;
+      if ((!includeTypeOnly && edge.typeOnly) || !edges.has(edge.target)) continue;
       if (!indices.has(edge.target)) {
         strongConnect(edge.target);
         lowlink.set(node, Math.min(lowlink.get(node), lowlink.get(edge.target)));
@@ -275,8 +276,21 @@ test('utils have no runtime dependencies on upper layers', () => {
   assert.deepEqual(violations, []);
 });
 
+test('app adapters are independent from the composition root', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/app/'),
+    edge => edge.target === 'src/main.ts',
+  );
+  assert.deepEqual(violations, []);
+});
+
 test('source modules have zero runtime circular dependencies', () => {
-  assert.deepEqual(findValueCycles(graph.edges), []);
+  assert.deepEqual(findCycles(graph.edges, { includeTypeOnly: false }), []);
+});
+
+test('source modules have zero type-level circular dependencies', () => {
+  assert.deepEqual(findCycles(graph.edges, { includeTypeOnly: true }), []);
 });
 
 test('persisted settings changes use the coordinator boundary', () => {
@@ -349,12 +363,19 @@ test('canonical core and utility primitives are not duplicated across modules', 
     ['pushUniqueProviderOption', 'src/core/providers/modelOptions.ts'],
     ['sameDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
     ['sameAcpDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
+    ['AgentSkillDocument', 'src/core/skills/AgentSkill.ts'],
+    ['AgentSkillDiagnostic', 'src/core/skills/AgentSkill.ts'],
   ]);
   const violations = [];
   for (const [file, content] of graph.rawContents.entries()) {
     const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
     for (const stmt of sf.statements) {
-      const name = (ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt)) ? stmt.name?.text : undefined;
+      const name = (
+        ts.isFunctionDeclaration(stmt)
+        || ts.isClassDeclaration(stmt)
+        || ts.isInterfaceDeclaration(stmt)
+        || ts.isTypeAliasDeclaration(stmt)
+      ) ? stmt.name?.text : undefined;
       if (!name || !canonicalOwners.has(name)) continue;
       if (canonicalOwners.get(name) !== file) {
         const line = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;

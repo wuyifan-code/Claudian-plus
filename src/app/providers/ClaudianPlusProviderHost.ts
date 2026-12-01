@@ -1,12 +1,35 @@
+import type { ObsidianToolBridgeHandle } from '../../core/obsidian';
 import type { ProviderHost } from '../../core/providers/ProviderHost';
-import type { ProviderCliResolutionContext, ProviderId } from '../../core/providers/types';
 import type { ChatRuntime } from '../../core/runtime/ChatRuntime';
+import type { ProviderCliResolutionContext, ProviderId } from '../../core/types/provider';
 import type { EnvironmentScope } from '../../core/types/settings';
-import type ClaudianPlusPlugin from '../../main';
+
+export interface ClaudianPlusProviderHostTabManager {
+  broadcastToAllTabs(action: (runtime: ChatRuntime) => Promise<void>): Promise<void>;
+  recycleProviderRuntimes(providerIds: ProviderId | ProviderId[]): Promise<void>;
+}
+
+export interface ClaudianPlusProviderHostView {
+  getTabManager(): ClaudianPlusProviderHostTabManager | null;
+  refreshModelSelector(): void;
+  invalidateProviderCommandCaches?(providerIds?: ProviderId[]): void;
+}
+
+/**
+ * Structural contract fulfilled by the plugin composition root.
+ * Keeping this interface in `app/` breaks the `app <-> main` import cycle.
+ */
+export interface ClaudianPlusProviderHostTarget extends ProviderHost {
+  getResponseFormatInjectionText(): Promise<string | null>;
+  getMemoryInjectionText(): Promise<string | null>;
+  ensureObsidianToolBridge(): Promise<ObsidianToolBridgeHandle>;
+  getView(): ClaudianPlusProviderHostView | null;
+  getAllViews(): ClaudianPlusProviderHostView[];
+}
 
 /** Delegates provider-facing capabilities to the application composition root. */
 export class ClaudianPlusProviderHost implements ProviderHost {
-  constructor(private readonly plugin: ClaudianPlusPlugin) {}
+  constructor(private readonly plugin: ClaudianPlusProviderHostTarget) {}
 
   get app() {
     return this.plugin.app;

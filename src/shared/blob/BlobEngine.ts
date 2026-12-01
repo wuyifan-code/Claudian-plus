@@ -157,8 +157,8 @@ export function createBlobEngine(
     window.addEventListener('pointermove', pointerHandler, { passive: true });
     if (leaveHandler) {
       window.addEventListener('pointerleave', leaveHandler);
-      pointerDoc = getActiveDocument() ?? document;
-      pointerDoc.addEventListener('pointerleave', leaveHandler);
+      pointerDoc = container.ownerDocument ?? getActiveDocument();
+      pointerDoc?.addEventListener('pointerleave', leaveHandler);
     }
     if (clickHandler) {
       container.addEventListener('click', clickHandler);
@@ -170,7 +170,7 @@ export function createBlobEngine(
     window.removeEventListener('pointermove', pointerHandler);
     if (leaveHandler) {
       window.removeEventListener('pointerleave', leaveHandler);
-      (pointerDoc ?? getActiveDocument() ?? document).removeEventListener('pointerleave', leaveHandler);
+      (pointerDoc ?? container.ownerDocument ?? getActiveDocument())?.removeEventListener('pointerleave', leaveHandler);
     }
     if (clickHandler) {
       container.removeEventListener('click', clickHandler);
@@ -205,8 +205,8 @@ export function createBlobEngine(
       pointerMoved = false;
       if (now - rectCacheAt >= POINTER_RECT_CACHE_MS) {
         rectCacheAt = now;
-        const doc = container.ownerDocument ?? getActiveDocument() ?? document;
-        const inputEl = doc.querySelector('.claudian-plus-input-wrapper');
+        const doc = container.ownerDocument ?? getActiveDocument();
+        const inputEl = doc?.querySelector('.claudian-plus-input-wrapper') ?? null;
         cachedInputTop = inputEl?.getBoundingClientRect().top ?? window.innerHeight * 0.7;
         const rect = container.getBoundingClientRect();
         cachedHasBox = rect.width > 0 || rect.height > 0;

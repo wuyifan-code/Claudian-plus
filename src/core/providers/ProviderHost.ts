@@ -4,8 +4,8 @@ import type { SharedAppStorage } from '../bootstrap/storage';
 import type { ObsidianToolBridgeHandle } from '../obsidian';
 import type { ChatRuntime } from '../runtime/ChatRuntime';
 import type { ClaudianPlusSettings } from '../types';
+import type { ProviderCliResolutionContext, ProviderId } from '../types/provider';
 import type { EnvironmentScope } from '../types/settings';
-import type { ProviderCliResolutionContext, ProviderId } from './types';
 
 /**
  * Application capabilities available to provider adapters.

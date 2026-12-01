@@ -1,5 +1,5 @@
 import type { SlashCommand } from '../../types';
-import type { ProviderId } from '../types';
+import type { ProviderId } from '../../types/provider';
 import type { ProviderCommandEntry } from './ProviderCommandEntry';
 
 export interface ProviderCommandDropdownConfig {

@@ -121,12 +121,12 @@ export function createDebouncedAsyncRunner<T>(
   task: (value: T, generation: number) => Promise<void>,
   delayMs = 250,
 ): DebouncedAsyncRunner<T> {
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: number | null = null;
   let generation = 0;
 
   const cancel = (): void => {
     if (timer !== null) {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       timer = null;
     }
   };
@@ -140,7 +140,7 @@ export function createDebouncedAsyncRunner<T>(
   return {
     schedule(value: T): void {
       cancel();
-      timer = setTimeout(() => {
+      timer = window.setTimeout(() => {
         timer = null;
         void run(value);
       }, delayMs);

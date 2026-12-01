@@ -10,33 +10,21 @@ import type {
   InstructionRefineResult,
   ManagedMcpServer,
   PluginInfo,
-  SessionMetadata,
   SlashCommand,
   SubagentInfo,
   ToolCallInfo,
 } from '../types';
-import type { ProviderId } from '../types/provider';
+import type { ProviderCapabilities, ProviderCliResolutionContext, ProviderId } from '../types/provider';
 import type { ProviderCommandCatalog } from './commands/ProviderCommandCatalog';
 import type { ProviderHost } from './ProviderHost';
 
-export type { ProviderId } from '../types/provider';
-
-export interface ProviderCapabilities {
-  providerId: ProviderId;
-  supportsPersistentRuntime: boolean;
-  supportsNativeHistory: boolean;
-  supportsPlanMode: boolean;
-  supportsRewind: boolean;
-  supportsFork: boolean;
-  supportsProviderCommands: boolean;
-  supportsImageAttachments: boolean;
-  supportsInstructionMode: boolean;
-  supportsMcpTools: boolean;
-  supportsSharedAgentSkills?: boolean;
-  supportsTurnSteer?: boolean;
-  reasoningControl: 'effort' | 'token-budget' | 'none';
-  planPathPrefix?: string;
-}
+export type {
+  AppSessionStorage,
+  AppTabManagerState,
+  SessionMetadataListOptions,
+  SessionMetadataScanResult,
+} from '../bootstrap/storage';
+export type { ProviderCapabilities, ProviderCliResolutionContext, ProviderId } from '../types/provider';
 
 /**
  * Historical fallback provider id. This is not the configurable product
@@ -106,41 +94,6 @@ export interface ProviderSettingsReconciler {
   ): { changed: boolean; invalidatedConversations: Conversation[] };
 
   normalizeModelVariantSettings(settings: Record<string, unknown>): boolean;
-}
-
-// ---------------------------------------------------------------------------
-// App-level service interfaces
-// ---------------------------------------------------------------------------
-
-/** Tab manager state persisted across restarts. */
-export interface AppTabManagerState {
-  openTabs: Array<{ tabId: string; conversationId: string | null; draftModel?: string | null }>;
-  activeTabId: string | null;
-  expandedTitleTabIds?: string[];
-}
-
-/** Provider-neutral session metadata storage. */
-export interface SessionMetadataListOptions {
-  /** Receives successful reads incrementally. Batches may follow completion order. */
-  onBatch?: (metadata: SessionMetadata[]) => void;
-  batchSize?: number;
-}
-
-export interface SessionMetadataScanResult {
-  metadata: SessionMetadata[];
-  /** False when any metadata directory or listed metadata file could not be read. */
-  complete: boolean;
-  /** Files that were read successfully but did not contain valid session metadata. */
-  invalidMetadataCount: number;
-}
-
-export interface AppSessionStorage {
-  scanMetadata(options?: SessionMetadataListOptions): Promise<SessionMetadataScanResult>;
-  listMetadata(options?: SessionMetadataListOptions): Promise<SessionMetadata[]>;
-  loadMetadata(id: string): Promise<SessionMetadata | null>;
-  saveMetadata(meta: SessionMetadata): Promise<void>;
-  deleteMetadata(id: string): Promise<void>;
-  toSessionMetadata(conv: Conversation): SessionMetadata;
 }
 
 // ---------------------------------------------------------------------------
@@ -382,10 +335,6 @@ export interface ProviderChatUIConfig {
 // ---------------------------------------------------------------------------
 // Provider-owned boundary services
 // ---------------------------------------------------------------------------
-
-export interface ProviderCliResolutionContext {
-  executionTarget?: unknown;
-}
 
 export interface ProviderCliResolver {
   resolveFromSettings(

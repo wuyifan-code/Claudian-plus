@@ -36,7 +36,7 @@ import { formatDurationMmSs } from '../../../utils/date';
 import { extractDiffData } from '../../../utils/diff';
 import { hasStreamingMathDelimiters } from '../../../utils/markdownMath';
 import { getVaultPath, normalizePathForVault } from '../../../utils/path';
-import type { FeatureHost } from '../../FeatureHost';
+import type { FeatureAppHost } from '../../FeatureAppHost';
 import { FLAVOR_TEXTS } from '../constants';
 import type { MessageRenderer, RenderContentOptions } from '../rendering/MessageRenderer';
 import { resolveSubagentLifecycleAdapter } from '../rendering/subagentLifecycleResolution';
@@ -72,7 +72,7 @@ import type { FileContextManager } from '../ui/FileContext';
 import { hasContextWindowOverride, recalculateUsageForModel } from '../utils/usageInfo';
 
 export interface StreamControllerDeps {
-  plugin: FeatureHost;
+  plugin: FeatureAppHost;
   state: ChatState;
   renderer: MessageRenderer;
   subagentManager: SubagentManager;

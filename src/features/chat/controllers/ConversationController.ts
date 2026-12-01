@@ -9,7 +9,7 @@ import { feedbackBus } from '../../../shared/feedback/FeedbackBus';
 import { confirm } from '../../../shared/modals/ConfirmModal';
 import { extractUserDisplayContent } from '../../../utils/context';
 import { formatConversationTimestamp } from '../../../utils/date';
-import type { FeatureHost } from '../../FeatureHost';
+import type { FeatureAppHost } from '../../FeatureAppHost';
 import type { MessageRenderer } from '../rendering/MessageRenderer';
 import { cleanupThinkingBlock } from '../rendering/ThinkingBlockRenderer';
 import type { UiStatePersistenceController } from '../rendering/ui/uiStatePersistence';
@@ -36,7 +36,7 @@ export interface ConversationCallbacks {
 }
 
 export interface ConversationControllerDeps {
-  plugin: FeatureHost;
+  plugin: FeatureAppHost;
   state: ChatState;
   renderer: MessageRenderer;
   subagentManager: SubagentManager;
@@ -897,7 +897,7 @@ export class ConversationController {
   }
 
   private queueHistorySearchIndex(
-    conversations: ReturnType<FeatureHost['getConversationList']>,
+    conversations: ReturnType<FeatureAppHost['getConversationList']>,
     searchQuery: string,
     options: HistoryRenderOptions,
   ): void {

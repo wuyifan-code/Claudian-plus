@@ -1,5 +1,5 @@
-import type { ProviderCapabilities, ProviderId } from '../providers/types';
 import type { ChatMessage, Conversation, SlashCommand, StreamChunk, ToolCallInfo } from '../types';
+import type { ProviderCapabilities, ProviderId } from '../types/provider';
 import type {
   ApprovalCallback,
   AskUserQuestionCallback,
