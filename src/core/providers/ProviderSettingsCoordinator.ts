@@ -5,7 +5,7 @@ import {
   ensureProviderProjectionMap,
   type ProviderProjectionMap,
 } from './settingsProjection';
-import type { ProviderChatUIConfig, ProviderId } from './types';
+import type { ProviderChatUIConfig, ProviderId, ProviderStartupMigrationContext } from './types';
 
 export type ProviderEnablementResult = 'applied' | 'last-enabled-provider';
 
@@ -513,6 +513,31 @@ export class ProviderSettingsCoordinator {
       anyChanged = true;
     }
     return anyChanged;
+  }
+
+  /**
+   * Runs one-time startup migrations declared by registered providers before
+   * provider selection and model variants are normalized.
+   */
+  static migrateStartupSettings(
+    settings: Record<string, unknown>,
+    context: ProviderStartupMigrationContext,
+  ): boolean {
+    let anyMigrated = false;
+    for (const providerId of ProviderRegistry.getRegisteredProviderIds()) {
+      const reconciler = ProviderRegistry.getSettingsReconciler(providerId);
+      if (reconciler.migrateStartupSettings?.(settings, context)) {
+        anyMigrated = true;
+      }
+    }
+    return anyMigrated;
+  }
+
+  /** Resets ephemeral provider-owned runtime modes (such as plan mode) on plugin load. */
+  static resetTransientSettings(settings: Record<string, unknown>): void {
+    for (const providerId of ProviderRegistry.getRegisteredProviderIds()) {
+      ProviderRegistry.getSettingsReconciler(providerId).resetTransientSettings?.(settings);
+    }
   }
 
   /**

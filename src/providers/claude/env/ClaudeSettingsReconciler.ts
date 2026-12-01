@@ -1,6 +1,6 @@
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import { computeEnvironmentHash } from '../../../core/providers/settingsReconciler';
-import type { ProviderSettingsReconciler } from '../../../core/providers/types';
+import type { ProviderSettingsReconciler, ProviderStartupMigrationContext } from '../../../core/providers/types';
 import type { Conversation } from '../../../core/types';
 import {
   findClaudeModelOptionForEnvironmentType,
@@ -10,6 +10,7 @@ import {
 } from '../modelOptions';
 import { toClaudeRuntimeModelId } from '../modelSelection';
 import { isClaudeModelTier } from '../modelTiers';
+import { migrateClaudeServiceSettings } from '../services/ClaudeServiceMigration';
 import { getClaudeProviderSettings, updateClaudeProviderSettings } from '../settings';
 import { normalizeLegacyClaudeModelAlias } from '../types/models';
 import { clearClaudeResumeState } from '../types/providerState';
@@ -72,6 +73,16 @@ function invalidateClaudeConversationSessions(conversations: Conversation[]): Co
 }
 
 export const claudeSettingsReconciler: ProviderSettingsReconciler = {
+  migrateStartupSettings(
+    settings: Record<string, unknown>,
+    context: ProviderStartupMigrationContext,
+  ): boolean {
+    if (!context.secretStorage) {
+      return false;
+    }
+    return migrateClaudeServiceSettings(settings, context.secretStorage, context.createId);
+  },
+
   invalidateConversationSessions: invalidateClaudeConversationSessions,
 
   reconcileModelWithEnvironment(

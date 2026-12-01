@@ -716,4 +716,50 @@ describe('ProviderSettingsCoordinator', () => {
       });
     });
   });
+
+  describe('startup lifecycle hooks', () => {
+    it('delegates provider-owned startup migrations through registered reconcilers', () => {
+      const secrets = new Map<string, string>();
+      const settings: Record<string, unknown> = {
+        environmentVariables: [
+          'ANTHROPIC_BASE_URL=https://example.invalid/v1',
+          'ANTHROPIC_AUTH_TOKEN=sk-test-token',
+          'ANTHROPIC_MODEL=glm-5',
+        ].join('\n'),
+        providerConfigs: {
+          claude: {
+            enabled: true,
+          },
+        },
+      };
+
+      const migrated = ProviderSettingsCoordinator.migrateStartupSettings(settings, {
+        secretStorage: {
+          setSecret: (id, secret) => {
+            secrets.set(id, secret);
+          },
+        },
+        createId: () => 'svc-1',
+      });
+
+      expect(migrated).toBe(true);
+      expect(secrets.size).toBe(1);
+    });
+
+    it('resets transient OpenCode plan mode back to safe mode on load', () => {
+      const settings: Record<string, unknown> = {
+        providerConfigs: {
+          opencode: {
+            enabled: true,
+            selectedMode: 'plan',
+          },
+        },
+      };
+
+      ProviderSettingsCoordinator.resetTransientSettings(settings);
+
+      expect((settings.providerConfigs as Record<string, Record<string, unknown>>).opencode.selectedMode)
+        .toBe('claudian-plus-safe');
+    });
+  });
 });

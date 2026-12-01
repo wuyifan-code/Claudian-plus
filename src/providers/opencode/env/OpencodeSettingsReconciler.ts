@@ -7,6 +7,7 @@ import {
 } from '../../../core/providers/settingsReconciler';
 import type { ProviderSettingsReconciler } from '../../../core/providers/types';
 import type { Conversation } from '../../../core/types';
+import { isRecord } from '../../../utils/guards';
 import { clearOpencodeDiscoveryState } from '../discoveryState';
 import {
   decodeOpencodeModelId,
@@ -16,6 +17,7 @@ import {
   OPENCODE_DEFAULT_THINKING_LEVEL,
   resolveOpencodeBaseModelRawId,
 } from '../models';
+import { OPENCODE_PLAN_MODE_ID, OPENCODE_SAFE_MODE_ID } from '../modes';
 import {
   getOpencodeProviderSettings,
   hasLegacyOpencodeDiscoveryFields,
@@ -46,6 +48,16 @@ function invalidateOpencodeConversationSessions(conversations: Conversation[]): 
 }
 
 export const opencodeSettingsReconciler: ProviderSettingsReconciler = {
+  resetTransientSettings(settings: Record<string, unknown>): void {
+    const providerConfigs = isRecord(settings.providerConfigs) ? settings.providerConfigs : null;
+    const opencodeConfig = providerConfigs && isRecord(providerConfigs.opencode)
+      ? providerConfigs.opencode
+      : null;
+    if (opencodeConfig && opencodeConfig.selectedMode === OPENCODE_PLAN_MODE_ID) {
+      opencodeConfig.selectedMode = OPENCODE_SAFE_MODE_ID;
+    }
+  },
+
   handleEnvironmentChange(settings: Record<string, unknown>): boolean {
     return clearOpencodeDiscoveryState(settings);
   },

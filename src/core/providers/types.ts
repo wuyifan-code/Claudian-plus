@@ -83,7 +83,23 @@ export interface ProviderSettingsStorageAdapter {
   ): boolean;
 }
 
+export interface ProviderSecretWriter {
+  setSecret(id: string, secret: string): void;
+}
+
+export interface ProviderStartupMigrationContext {
+  secretStorage?: ProviderSecretWriter;
+  createId: () => string;
+}
+
 export interface ProviderSettingsReconciler {
+  migrateStartupSettings?(
+    settings: Record<string, unknown>,
+    context: ProviderStartupMigrationContext,
+  ): boolean;
+
+  resetTransientSettings?(settings: Record<string, unknown>): void;
+
   handleEnvironmentChange?(settings: Record<string, unknown>): boolean;
 
   invalidateConversationSessions(conversations: Conversation[]): Conversation[];

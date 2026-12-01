@@ -88,10 +88,9 @@ import { ClaudianPlusSettingTab } from './features/settings/ClaudianPlusSettings
 import { getLocale, localeText, setLocale } from './i18n/i18n';
 import type { Locale } from './i18n/types';
 import { registerBuiltInProviders } from './providers';
-import { migrateClaudeServiceSettings } from './providers/claude/services/ClaudeServiceMigration';
-import { OPENCODE_PLAN_MODE_ID, OPENCODE_SAFE_MODE_ID } from './providers/opencode/modes';
 import { feedbackBus } from './shared/feedback/FeedbackBus';
 import { configureDeviceSettingsKeyStore, getHostnameKey } from './utils/env';
+import { isRecord } from './utils/guards';
 import { revealWorkspaceLeaf } from './utils/obsidianCompat';
 import { getVaultPath } from './utils/path';
 
@@ -700,14 +699,14 @@ export default class ClaudianPlusPlugin extends Plugin {
     if (this.settings.welcomeAnimationMode === undefined) {
       this.settings.welcomeAnimationMode = hasPersistedSettings ? 'full' : 'lite';
     }
-    // Move legacy Claude-compatible endpoint environment blocks into the
-    // structured service registry before provider state is normalized. This
-    // keeps existing vaults working while making the new service UI/runtime
-    // the single source of truth.
-    const didMigrateClaudeServices = migrateClaudeServiceSettings(
+    // Run provider-owned startup migrations (such as legacy endpoint blocks)
+    // before provider state is normalized.
+    const didMigrateProviderSettings = ProviderSettingsCoordinator.migrateStartupSettings(
       this.settings,
-      this.app.secretStorage,
-      () => crypto.randomUUID(),
+      {
+        secretStorage: this.app.secretStorage,
+        createId: () => crypto.randomUUID(),
+      },
     );
     this.settingsCoordinator = new SettingsCoordinator(
       this.settings,
@@ -730,26 +729,14 @@ export default class ClaudianPlusPlugin extends Plugin {
     if (this.settings.permissionMode === 'plan') {
       this.settings.permissionMode = 'normal';
     }
-    if (
-      this.settings.savedProviderPermissionMode
-      && typeof this.settings.savedProviderPermissionMode === 'object'
-      && !Array.isArray(this.settings.savedProviderPermissionMode)
-    ) {
+    if (isRecord(this.settings.savedProviderPermissionMode)) {
       for (const [providerId, mode] of Object.entries(this.settings.savedProviderPermissionMode)) {
         if (mode === 'plan') {
           this.settings.savedProviderPermissionMode[providerId] = 'normal';
         }
       }
     }
-    const opencodeConfig = this.settings.providerConfigs?.opencode;
-    if (
-      opencodeConfig
-      && typeof opencodeConfig === 'object'
-      && !Array.isArray(opencodeConfig)
-      && opencodeConfig.selectedMode === OPENCODE_PLAN_MODE_ID
-    ) {
-      opencodeConfig.selectedMode = OPENCODE_SAFE_MODE_ID;
-    }
+    ProviderSettingsCoordinator.resetTransientSettings(this.settings);
 
     const deferRemainingMetadata = options.deferNonRestoredSessionMetadata === true;
     const restoredMetadataPromise = deferRemainingMetadata
@@ -807,7 +794,7 @@ export default class ClaudianPlusPlugin extends Plugin {
 
     if (
       reconciliation.changed
-      || didMigrateClaudeServices
+      || didMigrateProviderSettings
       || didNormalizeModelVariants
       || didNormalizeProviderSelection
       || didNormalizePendingSessionInvalidations

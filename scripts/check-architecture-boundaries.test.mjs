@@ -285,6 +285,15 @@ test('app adapters are independent from the composition root', () => {
   assert.deepEqual(violations, []);
 });
 
+test('composition root only imports providers through src/providers/index.ts', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from === 'src/main.ts',
+    edge => edge.target.startsWith('src/providers/') && edge.target !== 'src/providers/index.ts',
+  );
+  assert.deepEqual(violations, []);
+});
+
 test('source modules have zero runtime circular dependencies', () => {
   assert.deepEqual(findCycles(graph.edges, { includeTypeOnly: false }), []);
 });
