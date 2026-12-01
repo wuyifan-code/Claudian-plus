@@ -66,6 +66,27 @@ describe('DshChatRuntime native lifecycle', () => {
     f.runtime.cleanup();
   });
 
+  test('surfaces turn errors that occur before user/message via inbox splice correlation', async () => {
+    const f = fixture();
+    const result = f.collect();
+    const requestId = await f.untilPrompt();
+    f.event('agent/inbox/spliced', {
+      target: 'next-turn',
+      start: 0,
+      inserted: [{ id: 'msg-1', role: 'user', source: { kind: 'user', rpcId: requestId }, content: [{ type: 'text', text: 'hello' }] }],
+    });
+    f.event('turn/start', { turn: 1 });
+    f.event('agent/inbox/spliced', { target: 'next-turn', start: 0, removedCount: 1, inserted: [] });
+    f.event('step/start', { turn: 1, step: 1 });
+    f.event('step/end', { turn: 1, step: 1 });
+    f.event('turn/end', { turn: 1, reason: { kind: 'error', error: { message: 'prompt assembly failed' } } });
+    expect(await result).toEqual([
+      { type: 'error', content: 'prompt assembly failed' },
+      { type: 'done' },
+    ]);
+    f.runtime.cleanup();
+  });
+
   test('preserves legacy and mismatched native state without creating replacement sessions', async () => {
     const f = fixture();
     f.runtime.syncConversationState({ sessionId: 'legacy', providerState: { sessionId: 'legacy' } });

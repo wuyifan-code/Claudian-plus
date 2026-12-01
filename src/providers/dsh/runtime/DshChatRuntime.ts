@@ -213,7 +213,12 @@ export class DshChatRuntime implements ChatRuntime {
           if (normalizer.latestRequestId === requestId && ownTurn === null && normalizer.activeTurn !== null) {
             ownTurn = normalizer.activeTurn;
             this.metadata.wasSent = true;
-            if (event?.type === 'user/message' && typeof event.data.id === 'string') this.metadata.userMessageId = event.data.id;
+          }
+          if (ownTurn !== null && normalizer.activeTurn === ownTurn
+            && event?.type === 'user/message' && isRecord(event.data.source)
+            && event.data.source.kind === 'user' && event.data.source.rpcId === requestId
+            && typeof event.data.id === 'string') {
+            this.metadata.userMessageId = event.data.id;
           }
           if (normalizer.invalidated) {
             for (const chunk of chunks) active.chunks.push(chunk);

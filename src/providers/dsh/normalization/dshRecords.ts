@@ -15,14 +15,15 @@ const knownEvents = new Set([
   'agent-preset/selected', 'agent/inbox/spliced', 'approval/asked', 'approval/decided', 'approval/policy',
   'assistant/attempt', 'assistant/message', 'command/done', 'command/run', 'compaction/end', 'compaction/prune',
   'compaction/start', 'compaction/summary', 'deliverables/presented', 'developer/message', 'feedback/message-delete',
-  'feedback/message-put', 'feedback/record', 'goal/change', 'hook/invoked', 'hook/result', 'image/offload', 'llm/retry',
-  'llm/retry-started', 'model/selection', 'permission/preset', 'plan/mode', 'request/context', 'request/header',
-  'sandbox/mode', 'schedule/change', 'session-log-deepseek/delivery-accepted', 'session/end-seed', 'session/title',
-  'session/title-llm-request', 'step/end', 'step/start', 'subagent/catalog', 'subagent/descriptor',
-  'subagent/model-selection-policy', 'system/message', 'team/member', 'team/message/delivered', 'team/message/queued',
-  'team/task', 'todo/write', 'tool-workflow/agent-end', 'tool-workflow/agent-start', 'tool-workflow/run-end',
+  'feedback/message-put', 'feedback/record', 'goal/change', 'hook/invoked', 'hook/result', 'image/offload',
+  'job/registered', 'job/settled', 'llm/retry', 'llm/retry-started', 'model/selection', 'permission/preset',
+  'plan/mode', 'request/context', 'request/header', 'sandbox/mode', 'schedule/change',
+  'session-log-deepseek/delivery-accepted', 'session/end-seed', 'session/title', 'session/title-llm-request',
+  'step/end', 'step/start', 'subagent/catalog', 'subagent/descriptor', 'subagent/model-selection-policy',
+  'system/message', 'team/member', 'team/message/delivered', 'team/message/queued', 'team/mode', 'team/task',
+  'todo/write', 'tool-workflow/agent-end', 'tool-workflow/agent-start', 'tool-workflow/run-end',
   'tool-workflow/run-start', 'tool/call', 'tool/ptc-dispatch', 'tool/ptc-dispatch-start', 'tool/result', 'turn/end',
-  'turn/start', 'user/message', 'web/deepseek-search-llm-request', 'workspace/changes',
+  'turn/start', 'user/message', 'web/deepseek-search-llm-request', 'working-directory/change', 'workspace/changes',
 ]);
 
 export function readDshEvent(record: unknown): DshEvent | null {
@@ -152,6 +153,7 @@ export class DshStreamNormalizer {
   private cursor = -1;
   private attempt?: ActiveAttempt;
   private tools = new Set<string>();
+  private nextTurnInboxRpcIds: Array<string | null> = [];
 
   accept(value: unknown): StreamChunk[] {
     if (this.invalidated || !isRecord(value)) return [];
@@ -165,6 +167,26 @@ export class DshStreamNormalizer {
     this.cursor = event.seq;
     const data = event.data;
     if (event.type === 'turn/start' && typeof data.turn === 'number') this.activeTurn = data.turn;
+    if (event.type === 'agent/inbox/spliced' && data.target === 'next-turn') {
+      const start = typeof data.start === 'number' && Number.isSafeInteger(data.start) && data.start >= 0 ? data.start : 0;
+      const removedCount = typeof data.removedCount === 'number' && Number.isSafeInteger(data.removedCount) && data.removedCount > 0 ? data.removedCount : 0;
+      const inserted = Array.isArray(data.inserted)
+        ? data.inserted.map((entry: unknown) => (
+            isRecord(entry) && isRecord(entry.source) && entry.source.kind === 'user' && typeof entry.source.rpcId === 'string'
+              ? entry.source.rpcId
+              : null
+          ))
+        : [];
+      const removed = this.nextTurnInboxRpcIds.splice(start, removedCount, ...inserted);
+      // DSH dequeues the next-turn inbox right after `turn/start` (before system
+      // prompt assembly and `user/message`). Correlating here ensures errors that
+      // abort before `user/message` still bind to the caller's turn instead of hanging.
+      if (this.activeTurn !== null && data.outcome !== 'canceled') {
+        for (const rpcId of removed) {
+          if (rpcId) this.latestRequestId = rpcId;
+        }
+      }
+    }
     if (event.type === 'user/message' && isRecord(data.source) && data.source.kind === 'user') {
       if (typeof data.source.rpcId === 'string') this.latestRequestId = data.source.rpcId;
     }

@@ -172,7 +172,6 @@ export function apply(ctx) {
           plugins: [
             { name: '@deepseek-ai/dsh-persona', config: {
               prefix: 'You are a coding agent powered by the {{model}} model.',
-              suffix: 'Your working directory is {{cwd}}.',
             } },
             { name: '@deepseek-ai/dsh-agent-instructions', config: { maxBytes: 65536 } },
             { name: process.platform === 'win32' ? '@deepseek-ai/dsh-tool-pwsh' : '@deepseek-ai/dsh-tool-bash' },

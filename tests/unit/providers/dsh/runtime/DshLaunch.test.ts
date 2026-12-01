@@ -117,6 +117,9 @@ describe('native DSH launch boundary', () => {
       const preset = overlay.flatMap((row: { insert?: unknown[] }) => row.insert ?? []).find((row: { id: string }) => row.id === 'claudian-plus-preset');
       expect(preset.config).toMatchObject({ id: 'claudian-plus' });
       expect(preset.config.plugins.map((row: { name: string }) => row.name)).toContain('@deepseek-ai/dsh-tool-fs');
+      const persona = preset.config.plugins.find((row: { name: string }) => row.name === '@deepseek-ai/dsh-persona');
+      expect(persona.config.prefix).toContain('{{model}}');
+      expect(persona.config.suffix).toBeUndefined();
       const source = await readFile(launch.pluginPath, 'utf8');
       expect(source).toContain('exitOnStdinEnd');
       expect(source).toContain('onReady');
