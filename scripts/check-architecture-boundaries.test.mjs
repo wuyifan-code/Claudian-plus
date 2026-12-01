@@ -343,6 +343,12 @@ test('canonical core and utility primitives are not duplicated across modules', 
     ['parseCanvasPlan', 'src/core/obsidian/obsidianToolKernel.ts'],
     ['parsePropertiesOperation', 'src/core/obsidian/obsidianToolKernel.ts'],
     ['buildGraphNeighbors', 'src/core/obsidian/links.ts'],
+    ['formatCliPathError', 'src/shared/settings/ProviderCliPathSetting.ts'],
+    ['validateCliPath', 'src/shared/settings/ProviderCliPathSetting.ts'],
+    ['pushOption', 'src/core/providers/modelOptions.ts'],
+    ['pushUniqueProviderOption', 'src/core/providers/modelOptions.ts'],
+    ['sameDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
+    ['sameAcpDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
   ]);
   const violations = [];
   for (const [file, content] of graph.rawContents.entries()) {

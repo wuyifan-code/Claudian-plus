@@ -1,22 +1,8 @@
+import { sameAcpDiscoveredModels } from '../acp';
 import {
   type KimiDiscoveredModel,
   normalizeKimiDiscoveredModels,
 } from './models';
-
-function sameKimiDiscoveredModels(
-  left: KimiDiscoveredModel[],
-  right: KimiDiscoveredModel[],
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-
-  return left.every((model, index) => (
-    model.rawId === right[index]?.rawId
-    && model.label === right[index]?.label
-    && (model.description ?? '') === (right[index]?.description ?? '')
-  ));
-}
 
 const KIMI_DISCOVERY_STATE = Symbol('kimiDiscoveryState');
 
@@ -61,7 +47,7 @@ export function updateKimiDiscoveryState(
   const nextDiscoveredModels = 'discoveredModels' in updates
     ? normalizeKimiDiscoveredModels(updates.discoveredModels)
     : state.discoveredModels;
-  const changed = !sameKimiDiscoveredModels(state.discoveredModels, nextDiscoveredModels);
+  const changed = !sameAcpDiscoveredModels(state.discoveredModels, nextDiscoveredModels);
 
   if (!changed) {
     return false;

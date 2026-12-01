@@ -1,3 +1,4 @@
+import { pushUniqueProviderOption } from '../../../core/providers/modelOptions';
 import type {
   ProviderChatUIConfig,
   ProviderPermissionModeToggleConfig,
@@ -81,10 +82,9 @@ export const opencodeChatUIConfig: ProviderChatUIConfig = {
       const encodedModelId = encodeOpencodeModelId(rawModelId);
       const { providerLabel } = splitOpencodeModelLabel(rawModelId);
       const isChinaHosted = isOpencodeChinaHostedModel(rawModelId);
-      pushOption(
+      pushUniqueProviderOption(
         options,
         seenValues,
-        encodedModelId,
         discoveredModels.get(encodedModelId)
           ?? applyAlias(rawModelId, {
             description: isChinaHosted ? 'China-hosted (requires OpenCode opt-in)' : 'Configured model',
@@ -117,10 +117,9 @@ export const opencodeChatUIConfig: ProviderChatUIConfig = {
 
       const baseRawId = resolveOpencodeBaseModelRawId(rawModelId, opencodeSettings.discoveredModels);
       const baseModelId = encodeOpencodeModelId(baseRawId);
-      pushOption(
+      pushUniqueProviderOption(
         options,
         seenValues,
-        baseModelId,
         discoveredModels.get(baseModelId)
           ?? applyAlias(baseRawId, {
             description: 'Selected in an existing session',
@@ -319,16 +318,3 @@ function getOpencodeThinkingOptions(
   return opencodeSettings.thinkingOptionsByModel[baseRawId] ?? [];
 }
 
-function pushOption(
-  target: ProviderUIOption[],
-  seenValues: Set<string>,
-  value: string,
-  option: ProviderUIOption,
-): void {
-  if (seenValues.has(value)) {
-    return;
-  }
-
-  seenValues.add(value);
-  target.push(option);
-}

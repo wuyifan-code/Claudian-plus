@@ -1,3 +1,4 @@
+import { pushUniqueProviderOption } from '../../../core/providers/modelOptions';
 import type {
   ProviderChatUIConfig,
   ProviderPermissionModeToggleConfig,
@@ -55,10 +56,9 @@ export const kimiChatUIConfig: ProviderChatUIConfig = {
     const options: ProviderUIOption[] = [];
     for (const rawModelId of [...kimiSettings.visibleModels].reverse()) {
       const encodedModelId = encodeKimiModelId(rawModelId);
-      pushOption(
+      pushUniqueProviderOption(
         options,
         seenValues,
-        encodedModelId,
         discoveredByRawId.get(encodedModelId)
           ?? applyAlias(rawModelId, {
             description: 'Configured model',
@@ -70,10 +70,9 @@ export const kimiChatUIConfig: ProviderChatUIConfig = {
 
     for (const model of kimiSettings.discoveredModels) {
       const encodedModelId = encodeKimiModelId(model.rawId);
-      pushOption(
+      pushUniqueProviderOption(
         options,
         seenValues,
-        encodedModelId,
         discoveredByRawId.get(encodedModelId)
           ?? applyAlias(model.rawId, {
             description: model.description ?? 'Kimi Code CLI model',
@@ -103,10 +102,9 @@ export const kimiChatUIConfig: ProviderChatUIConfig = {
 
       const baseRawId = resolveKimiBaseModelRawId(rawModelId, kimiSettings.discoveredModels);
       const baseModelId = encodeKimiModelId(baseRawId);
-      pushOption(
+      pushUniqueProviderOption(
         options,
         seenValues,
-        baseModelId,
         discoveredByRawId.get(baseModelId)
           ?? applyAlias(baseRawId, {
             description: 'Selected in an existing session',
@@ -211,16 +209,3 @@ export const kimiChatUIConfig: ProviderChatUIConfig = {
   },
 };
 
-function pushOption(
-  target: ProviderUIOption[],
-  seenValues: Set<string>,
-  value: string,
-  option: ProviderUIOption,
-): void {
-  if (seenValues.has(value)) {
-    return;
-  }
-
-  seenValues.add(value);
-  target.push(option);
-}

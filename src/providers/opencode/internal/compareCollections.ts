@@ -1,4 +1,4 @@
-import type { OpencodeDiscoveredModel, OpencodeThinkingOptionsByModel } from '../models';
+import type { OpencodeThinkingOptionsByModel } from '../models';
 import type { OpencodeMode } from '../modes';
 
 export function sameModes(left: OpencodeMode[], right: OpencodeMode[]): boolean {
@@ -10,21 +10,6 @@ export function sameModes(left: OpencodeMode[], right: OpencodeMode[]): boolean 
     mode.id === right[index]?.id
     && mode.name === right[index]?.name
     && (mode.description ?? '') === (right[index]?.description ?? '')
-  ));
-}
-
-export function sameDiscoveredModels(
-  left: OpencodeDiscoveredModel[],
-  right: OpencodeDiscoveredModel[],
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-
-  return left.every((model, index) => (
-    model.rawId === right[index]?.rawId
-    && model.label === right[index]?.label
-    && (model.description ?? '') === (right[index]?.description ?? '')
   ));
 }
 

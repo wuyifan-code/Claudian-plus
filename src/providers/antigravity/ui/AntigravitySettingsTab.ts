@@ -8,12 +8,8 @@ import type {
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
 import { localeText, t } from '../../../i18n/i18n';
-import {
-  createDebouncedAsyncRunner,
-  detectCliPath,
-  resolveCliPathInput,
-} from '../../../shared/settings/cliPathResolver';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
+import { renderProviderCliPathSetting } from '../../../shared/settings/ProviderCliPathSetting';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
   type ProviderModelPickerModel,
@@ -69,101 +65,33 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
           })
       );
 
-    const validationEl = container.createDiv({
-      cls: 'claudian-plus-cli-path-validation claudian-plus-setting-validation claudian-plus-setting-validation-error claudian-plus-hidden',
-    });
-    let cliPathInputEl: HTMLInputElement | null = null;
-
-    const applyCliPathValidation = (error: string | null, inputEl?: HTMLInputElement): boolean => {
-      if (error) {
-        validationEl.setText(error);
-        validationEl.toggleClass('claudian-plus-hidden', false);
-        inputEl?.toggleClass('claudian-plus-input-error', true);
-        return false;
-      }
-
-      validationEl.toggleClass('claudian-plus-hidden', true);
-      inputEl?.toggleClass('claudian-plus-input-error', false);
-      return true;
-    };
-
-    const getEnvPath = (): string | undefined =>
-      getRuntimeEnvironmentVariables(settingsBag, 'antigravity').PATH;
-
-    const persistCliPath = async (value: string, generation?: number): Promise<void> => {
-      const resolution = await resolveCliPathInput(value, 'agy', getEnvPath());
-      if (generation !== undefined && !cliPathRunner.isLatest(generation)) {
-        return;
-      }
-
-      const error = resolution.error ? formatCliPathError(resolution.error) : null;
-      if (!applyCliPathValidation(error, cliPathInputEl ?? undefined)) {
-        return;
-      }
-
-      await context.plugin.mutateSettings((settings) => {
-        // Bare command names are normalized to the absolute path the runtime spawns.
-        updateAntigravityProviderSettings(settings, {
-          cliPath: resolution.path ?? '',
-        });
-      });
-      workspace?.cliResolver?.reset();
-      await context.plugin.recycleProviderRuntimes?.('antigravity');
-      context.refreshModelSelectors();
-      if (getAntigravityProviderSettings(settingsBag).enabled) {
-        void workspace?.modelCatalogCoordinator?.refresh();
-      }
-    };
-
-    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
-      await persistCliPath(value, generation);
-    });
-
-    const validateInitialCliPath = async (value: string, inputEl: HTMLInputElement): Promise<void> => {
-      const generation = cliPathRunner.nextGeneration();
-      const error = await validateCliPath(value, getEnvPath());
-      if (!cliPathRunner.isLatest(generation)) {
-        return;
-      }
-      applyCliPathValidation(error, inputEl);
-    };
-
-    const agyCliPathSetting = new Setting(container)
-      .setName(localeText('CLI 路径', 'CLI path'))
-      .setDesc(localeText(
+    renderProviderCliPathSetting({
+      container,
+      name: localeText('CLI 路径', 'CLI path'),
+      desc: localeText(
         '此电脑上 `agy` CLI 的可选绝对路径。留空则使用 PATH 中的 `agy`。',
         'Optional absolute path to the `agy` CLI for this computer. Leave empty to look up `agy` in PATH.',
-      ))
-      .addText((text) => {
-        const currentValue = antigravitySettings.cliPathsByHost[hostnameKey] || '';
-        text
-          .setPlaceholder(process.platform === 'win32'
-            ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.EXE'
-            : '/usr/local/bin/agy')
-          .setValue(currentValue)
-          .onChange((value) => {
-            cliPathRunner.schedule(value);
+      ),
+      binaryName: 'agy',
+      placeholder: process.platform === 'win32'
+        ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.EXE'
+        : '/usr/local/bin/agy',
+      currentValue: antigravitySettings.cliPathsByHost[hostnameKey] || '',
+      getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'antigravity').PATH,
+      onPersistPath: async (resolvedPath) => {
+        await context.plugin.mutateSettings((settings) => {
+          updateAntigravityProviderSettings(settings, {
+            cliPath: resolvedPath,
           });
-        cliPathInputEl = text.inputEl;
-        text.inputEl.addEventListener?.('blur', () => {
-          void cliPathRunner.flush(text.inputEl.value);
         });
-        void validateInitialCliPath(currentValue, text.inputEl);
-      });
-    agyCliPathSetting.addButton((button) => button
-      .setButtonText(t('settings.cliPath.autoDetect'))
-      .onClick(async () => {
-        const detected = await detectCliPath('agy', getEnvPath());
-        if (!detected) {
-          validationEl.setText(t('settings.cliPath.notOnPath'));
-          validationEl.toggleClass('claudian-plus-hidden', false);
-          return;
+        workspace?.cliResolver?.reset();
+        await context.plugin.recycleProviderRuntimes?.('antigravity');
+        context.refreshModelSelectors();
+        if (getAntigravityProviderSettings(settingsBag).enabled) {
+          void workspace?.modelCatalogCoordinator?.refresh();
         }
-        if (cliPathInputEl) {
-          cliPathInputEl.value = detected;
-        }
-        await cliPathRunner.flush(detected);
-      }));
+      },
+    });
 
     new Setting(container).setName(localeText('模型', 'Models')).setHeading();
 
@@ -329,21 +257,6 @@ function describeAntigravityLastFailure(failure: AntigravityLastFailure | null):
     `最近一次失败：${failure.category}（${recordedAt}）${failure.detail ? ` — ${failure.detail}` : ''}`,
     `Last failure: ${failure.category} at ${recordedAt}${failure.detail ? ` — ${failure.detail}` : ''}`,
   );
-}
-
-function formatCliPathError(error: 'not-found' | 'not-a-file' | 'not-absolute'): string {
-  return error === 'not-a-file'
-    ? localeText('路径必须指向文件', 'Path must point to a file')
-    : localeText('路径不存在，PATH 中也找不到该命令', 'Path does not exist and the command is not on PATH');
-}
-
-async function validateCliPath(value: string, envPath?: string): Promise<string | null> {
-  const resolution = await resolveCliPathInput(value, 'agy', envPath);
-  if (!resolution.error) {
-    return null;
-  }
-
-  return formatCliPathError(resolution.error);
 }
 
 function getAntigravityModelFamily(baseRawId: string): string {

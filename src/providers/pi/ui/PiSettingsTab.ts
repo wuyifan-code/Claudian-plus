@@ -7,13 +7,9 @@ import type {
   ProviderSettingsTabRenderer,
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
-import { localeText, t } from '../../../i18n/i18n';
-import {
-  createDebouncedAsyncRunner,
-  detectCliPath,
-  resolveCliPathInput,
-} from '../../../shared/settings/cliPathResolver';
+import { localeText } from '../../../i18n/i18n';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
+import { renderProviderCliPathSetting } from '../../../shared/settings/ProviderCliPathSetting';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
   type ProviderModelPickerModel,
@@ -50,107 +46,37 @@ export const piSettingsTabRenderer: ProviderSettingsTabRenderer = {
           })
       );
 
-    const validationEl = container.createDiv({
-      cls: 'claudian-plus-cli-path-validation claudian-plus-setting-validation claudian-plus-setting-validation-error claudian-plus-hidden',
-    });
     const cliPathsByHost = { ...piSettings.cliPathsByHost };
-    let cliPathInputEl: HTMLInputElement | null = null;
-
-    const applyCliPathValidation = (error: string | null, inputEl?: HTMLInputElement): boolean => {
-      if (error) {
-        validationEl.setText(error);
-        validationEl.toggleClass('claudian-plus-hidden', false);
-        inputEl?.toggleClass('claudian-plus-input-error', true);
-        return false;
-      }
-
-      validationEl.toggleClass('claudian-plus-hidden', true);
-      inputEl?.toggleClass('claudian-plus-input-error', false);
-      return true;
-    };
-
-    const getEnvPath = (): string | undefined =>
-      getRuntimeEnvironmentVariables(settingsBag, 'pi').PATH;
-
-    const persistCliPath = async (value: string, generation?: number): Promise<void> => {
-      const resolution = await resolveCliPathInput(value, 'pi', getEnvPath());
-      if (generation !== undefined && !cliPathRunner.isLatest(generation)) {
-        return;
-      }
-
-      const error = resolution.error ? formatCliPathError(resolution.error) : null;
-      if (!applyCliPathValidation(error, cliPathInputEl ?? undefined)) {
-        return;
-      }
-
-      // Bare command names are normalized to the absolute path the runtime will
-      // spawn, so the field accepts what people actually type.
-      const trimmed = resolution.path ?? '';
-      if (trimmed) {
-        cliPathsByHost[hostnameKey] = trimmed;
-      } else {
-        delete cliPathsByHost[hostnameKey];
-      }
-
-      await context.plugin.mutateSettings((settings) => {
-        updatePiProviderSettings(settings, {
-          cliPathsByHost: { ...cliPathsByHost },
-          discoveredModels: [],
-        });
-        workspace?.cliResolver?.reset();
-      });
-      context.refreshModelSelectors();
-    };
-
-    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
-      await persistCliPath(value, generation);
-    });
-
-    const validateInitialCliPath = async (value: string, inputEl: HTMLInputElement): Promise<void> => {
-      const generation = cliPathRunner.nextGeneration();
-      const error = await validateCliPath(value, getEnvPath());
-      if (!cliPathRunner.isLatest(generation)) {
-        return;
-      }
-      applyCliPathValidation(error, inputEl);
-    };
-
-    const piCliPathSetting = new Setting(container)
-      .setName(localeText('CLI 路径', 'CLI path'))
-      .setDesc(localeText(
+    renderProviderCliPathSetting({
+      container,
+      name: localeText('CLI 路径', 'CLI path'),
+      desc: localeText(
         '此电脑上 Pi CLI 的可选绝对路径。留空则使用 PATH 中的 `pi`。',
         'Optional absolute path to the Pi CLI for this computer. Leave empty to use `pi` from PATH.',
-      ))
-      .addText((text) => {
-        const currentValue = piSettings.cliPathsByHost[hostnameKey] || '';
-        text
-          .setPlaceholder(process.platform === 'win32'
-            ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\pi.cmd'
-            : '/usr/local/bin/pi')
-          .setValue(currentValue)
-          .onChange((value) => {
-            cliPathRunner.schedule(value);
+      ),
+      binaryName: 'pi',
+      placeholder: process.platform === 'win32'
+        ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\pi.cmd'
+        : '/usr/local/bin/pi',
+      currentValue: piSettings.cliPathsByHost[hostnameKey] || '',
+      getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'pi').PATH,
+      onPersistPath: async (resolvedPath) => {
+        if (resolvedPath) {
+          cliPathsByHost[hostnameKey] = resolvedPath;
+        } else {
+          delete cliPathsByHost[hostnameKey];
+        }
+
+        await context.plugin.mutateSettings((settings) => {
+          updatePiProviderSettings(settings, {
+            cliPathsByHost: { ...cliPathsByHost },
+            discoveredModels: [],
           });
-        cliPathInputEl = text.inputEl;
-        text.inputEl.addEventListener?.('blur', () => {
-          void cliPathRunner.flush(text.inputEl.value);
+          workspace?.cliResolver?.reset();
         });
-        void validateInitialCliPath(currentValue, text.inputEl);
-      });
-    piCliPathSetting.addButton((button) => button
-      .setButtonText(t('settings.cliPath.autoDetect'))
-      .onClick(async () => {
-        const detected = await detectCliPath('pi', getEnvPath());
-        if (!detected) {
-          validationEl.setText(t('settings.cliPath.notOnPath'));
-          validationEl.toggleClass('claudian-plus-hidden', false);
-          return;
-        }
-        if (cliPathInputEl) {
-          cliPathInputEl.value = detected;
-        }
-        await cliPathRunner.flush(detected);
-      }));
+        context.refreshModelSelectors();
+      },
+    });
 
     new Setting(container).setName(localeText('模型', 'Models')).setHeading();
     renderPiModelPicker(container, context, settingsBag);
@@ -239,21 +165,6 @@ function renderPiModelPicker(
       'Choose which Pi models appear in the chat selector. Filter by provider or type to search. The current session model stays pinned even if it is not selected here.',
     ),
   });
-}
-
-function formatCliPathError(error: 'not-found' | 'not-a-file' | 'not-absolute'): string {
-  return error === 'not-a-file'
-    ? localeText('路径必须指向文件', 'Path must point to a file')
-    : localeText('路径不存在，PATH 中也找不到该命令', 'Path does not exist and the command is not on PATH');
-}
-
-async function validateCliPath(value: string, envPath?: string): Promise<string | null> {
-  const resolution = await resolveCliPathInput(value, 'pi', envPath);
-  if (!resolution.error) {
-    return null;
-  }
-
-  return formatCliPathError(resolution.error);
 }
 
 function buildPiPickerModels(

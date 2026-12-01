@@ -1,3 +1,5 @@
+import type { ProviderUIOption } from './types';
+
 export function parseConfiguredCustomModelIds(value: string): string[] {
   const modelIds: string[] = [];
   const seen = new Set<string>();
@@ -13,4 +15,17 @@ export function parseConfiguredCustomModelIds(value: string): string[] {
   }
 
   return modelIds;
+}
+
+export function pushUniqueProviderOption(
+  options: ProviderUIOption[],
+  seenValues: Set<string>,
+  option: ProviderUIOption,
+): void {
+  if (seenValues.has(option.value)) {
+    return;
+  }
+
+  seenValues.add(option.value);
+  options.push(option);
 }

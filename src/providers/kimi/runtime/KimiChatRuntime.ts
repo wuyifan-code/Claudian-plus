@@ -57,6 +57,7 @@ import {
   buildAcpUsageInfo,
   extractAcpSessionModelState,
   mapApprovalDecision,
+  sameAcpDiscoveredModels,
 } from '../../acp';
 import { KIMI_PROVIDER_CAPABILITIES } from '../capabilities';
 import { updateKimiDiscoveryState } from '../discoveryState';
@@ -921,7 +922,7 @@ export class KimiChatRuntime implements ChatRuntime {
       : currentSettings.visibleModels;
     const shouldSeedVisibleModels = !sameStringList(currentSettings.visibleModels, nextVisibleModels);
     const shouldUpdateDiscoveredModels = discoveredModels.length > 0
-      && !sameDiscoveredModels(currentSettings.discoveredModels, discoveredModels);
+      && !sameAcpDiscoveredModels(currentSettings.discoveredModels, discoveredModels);
     const discoveryChanged = shouldUpdateDiscoveredModels
       && updateKimiDiscoveryState(settingsBag, { discoveredModels });
     let changed = shouldSeedVisibleModels;
@@ -1322,18 +1323,4 @@ function isKimiAuthRequiredError(error: unknown): boolean {
   }
   const message = error instanceof Error ? error.message : String(error);
   return message.includes('AUTH_REQUIRED') || message.includes('not logged in');
-}
-
-function sameDiscoveredModels(
-  left: Array<{ rawId: string; label: string; description?: string }>,
-  right: Array<{ rawId: string; label: string; description?: string }>,
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  return left.every((model, index) => (
-    model.rawId === right[index]?.rawId
-    && model.label === right[index]?.label
-    && (model.description ?? '') === (right[index]?.description ?? '')
-  ));
 }

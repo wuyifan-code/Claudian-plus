@@ -1,4 +1,5 @@
-import { sameDiscoveredModels, sameModes, sameThinkingOptionsByModel } from './internal/compareCollections';
+import { sameAcpDiscoveredModels } from '../acp';
+import { sameModes, sameThinkingOptionsByModel } from './internal/compareCollections';
 import {
   normalizeOpencodeDiscoveredModels,
   normalizeOpencodeThinkingOptionsByModel,
@@ -83,7 +84,7 @@ export function updateOpencodeDiscoveryState(
     ? normalizeOpencodeThinkingOptionsByModel(updates.thinkingOptionsByModel, nextDiscoveredModels)
     : state.thinkingOptionsByModel;
   const changed = !sameModes(state.availableModes, nextAvailableModes)
-    || !sameDiscoveredModels(state.discoveredModels, nextDiscoveredModels)
+    || !sameAcpDiscoveredModels(state.discoveredModels, nextDiscoveredModels)
     || !sameThinkingOptionsByModel(state.thinkingOptionsByModel, nextThinkingOptionsByModel);
 
   if (!changed) {

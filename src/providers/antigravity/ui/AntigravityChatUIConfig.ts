@@ -1,3 +1,4 @@
+import { pushUniqueProviderOption } from '../../../core/providers/modelOptions';
 import { decodeProviderModelSelectionId } from '../../../core/providers/modelSelection';
 import { formatReasoningValueLabel } from '../../../core/providers/reasoning';
 import type {
@@ -28,15 +29,6 @@ import {
   getAntigravityProviderSettings,
   updateAntigravityProviderSettings,
 } from '../settings';
-
-function pushOption(options: ProviderUIOption[], seenValues: Set<string>, option: ProviderUIOption): void {
-  if (seenValues.has(option.value)) {
-    return;
-  }
-
-  seenValues.add(option.value);
-  options.push(option);
-}
 
 function getSavedAntigravityModelSelection(settings: Record<string, unknown>): string {
   return (settings.savedProviderModel
@@ -95,7 +87,7 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
         antigravitySettings.discoveredModels,
       );
       const matchedBase = findAntigravityBaseModel(manualBaseId, antigravitySettings.discoveredModels);
-      pushOption(options, seenValues, {
+      pushUniqueProviderOption(options, seenValues, {
         description: 'Manual model id from provider settings',
         label: matchedBase
           ? resolveDisplayLabel(matchedBase, antigravitySettings.modelAliases)
@@ -105,7 +97,7 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
     }
 
     for (const baseModel of getVisibleBaseModels(settings)) {
-      pushOption(options, seenValues, {
+      pushUniqueProviderOption(options, seenValues, {
         description: baseModel.description,
         label: resolveDisplayLabel(baseModel, antigravitySettings.modelAliases),
         value: baseModel.encodedBaseId,
@@ -125,7 +117,7 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
 
       const canonicalValue = this.normalizeModelVariant(selection, settings);
       const matchedBase = resolveBaseModelForSelection(canonicalValue, settings);
-      pushOption(options, seenValues, {
+      pushUniqueProviderOption(options, seenValues, {
         description: 'Selected in an existing session',
         label: matchedBase
           ? resolveDisplayLabel(matchedBase, antigravitySettings.modelAliases)

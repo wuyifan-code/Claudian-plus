@@ -6,13 +6,9 @@ import type {
   ProviderSettingsTabRenderer,
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
-import { localeText, t } from '../../../i18n/i18n';
-import {
-  createDebouncedAsyncRunner,
-  detectCliPath,
-  resolveCliPathInput,
-} from '../../../shared/settings/cliPathResolver';
+import { localeText } from '../../../i18n/i18n';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
+import { renderProviderCliPathSetting } from '../../../shared/settings/ProviderCliPathSetting';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
   type ProviderModelPickerModel,
@@ -55,112 +51,36 @@ export const kimiSettingsTabRenderer: ProviderSettingsTabRenderer = {
           })
       );
 
-    const cliPathSetting = new Setting(container)
-      .setName(localeText('CLI 路径', 'CLI path'))
-      .setDesc(localeText(
+    const cliPathsByHost = { ...kimiSettings.cliPathsByHost };
+    renderProviderCliPathSetting({
+      container,
+      name: localeText('CLI 路径', 'CLI path'),
+      desc: localeText(
         '此电脑上 Kimi Code CLI 的可选绝对路径。留空则使用 PATH 中的 `kimi`。',
         'Optional absolute path to the Kimi Code CLI for this computer. Leave empty to use `kimi` from PATH.',
-      ));
+      ),
+      binaryName: 'kimi',
+      placeholder: process.platform === 'win32'
+        ? 'C:\\Users\\you\\.local\\bin\\kimi.exe'
+        : '/usr/local/bin/kimi',
+      currentValue: kimiSettings.cliPathsByHost[hostnameKey] || '',
+      inputClass: 'claudian-plus-settings-cli-path-input',
+      getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'kimi').PATH,
+      onPersistPath: async (resolvedPath) => {
+        if (resolvedPath) {
+          cliPathsByHost[hostnameKey] = resolvedPath;
+        } else {
+          delete cliPathsByHost[hostnameKey];
+        }
 
-    const validationEl = container.createDiv({
-      cls: 'claudian-plus-cli-path-validation claudian-plus-setting-validation claudian-plus-setting-validation-error claudian-plus-hidden',
-    });
-    const cliPathsByHost = { ...kimiSettings.cliPathsByHost };
-    const currentValue = kimiSettings.cliPathsByHost[hostnameKey] || '';
-    let cliPathInputEl: HTMLInputElement | null = null;
-
-    const applyCliPathValidation = (error: string | null, inputEl?: HTMLInputElement): boolean => {
-      if (error) {
-        validationEl.setText(error);
-        validationEl.toggleClass('claudian-plus-hidden', false);
-        inputEl?.toggleClass('claudian-plus-input-error', true);
-        return false;
-      }
-
-      validationEl.toggleClass('claudian-plus-hidden', true);
-      inputEl?.toggleClass('claudian-plus-input-error', false);
-      return true;
-    };
-
-    const recycleKimiRuntime = async (): Promise<void> => {
-      await context.plugin.recycleProviderRuntimes?.('kimi');
-    };
-
-    const getEnvPath = (): string | undefined =>
-      getRuntimeEnvironmentVariables(settingsBag, 'kimi').PATH;
-
-    const persistCliPath = async (value: string, generation?: number): Promise<boolean> => {
-      const resolution = await resolveCliPathInput(value, 'kimi', getEnvPath());
-      if (generation !== undefined && !cliPathRunner.isLatest(generation)) {
-        return false;
-      }
-
-      const error = resolution.error ? formatCliPathError(resolution.error) : null;
-      if (!applyCliPathValidation(error, cliPathInputEl ?? undefined)) {
-        return false;
-      }
-
-      // Bare command names are normalized to the absolute path the runtime will
-      // spawn, so the field accepts what people actually type.
-      const trimmed = resolution.path ?? '';
-      if (trimmed) {
-        cliPathsByHost[hostnameKey] = trimmed;
-      } else {
-        delete cliPathsByHost[hostnameKey];
-      }
-
-      await context.plugin.mutateSettings((settings) => {
-        updateKimiProviderSettings(settings, { cliPathsByHost: { ...cliPathsByHost } });
-        clearKimiDiscoveryState(settings);
-      });
-      kimiWorkspace?.cliResolver?.reset();
-      await recycleKimiRuntime();
-      return true;
-    };
-
-    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
-      await persistCliPath(value, generation);
-    });
-
-    const validateInitialCliPath = async (value: string, inputEl: HTMLInputElement): Promise<void> => {
-      const generation = cliPathRunner.nextGeneration();
-      const error = await validateCliPath(value, getEnvPath());
-      if (!cliPathRunner.isLatest(generation)) {
-        return;
-      }
-      applyCliPathValidation(error, inputEl);
-    };
-
-    cliPathSetting.addText((text) => {
-      text
-        .setPlaceholder(process.platform === 'win32'
-          ? 'C:\\Users\\you\\.local\\bin\\kimi.exe'
-          : '/usr/local/bin/kimi')
-        .setValue(currentValue)
-        .onChange((value) => {
-          cliPathRunner.schedule(value);
+        await context.plugin.mutateSettings((settings) => {
+          updateKimiProviderSettings(settings, { cliPathsByHost: { ...cliPathsByHost } });
+          clearKimiDiscoveryState(settings);
         });
-      text.inputEl.addClass('claudian-plus-settings-cli-path-input');
-      cliPathInputEl = text.inputEl;
-      text.inputEl.addEventListener?.('blur', () => {
-        void cliPathRunner.flush(text.inputEl.value);
-      });
-      void validateInitialCliPath(currentValue, text.inputEl);
+        kimiWorkspace?.cliResolver?.reset();
+        await context.plugin.recycleProviderRuntimes?.('kimi');
+      },
     });
-    cliPathSetting.addButton((button) => button
-      .setButtonText(t('settings.cliPath.autoDetect'))
-      .onClick(async () => {
-        const detected = await detectCliPath('kimi', getEnvPath());
-        if (!detected) {
-          validationEl.setText(t('settings.cliPath.notOnPath'));
-          validationEl.toggleClass('claudian-plus-hidden', false);
-          return;
-        }
-        if (cliPathInputEl) {
-          cliPathInputEl.value = detected;
-        }
-        await cliPathRunner.flush(detected);
-      }));
 
     new Setting(container).setName(localeText('模型', 'Models')).setHeading();
     renderKimiModelPicker(container, context, settingsBag);
@@ -274,21 +194,6 @@ function renderKimiModelPicker(
     providerName: 'Kimi',
     settingDescription: localeText('选择在聊天模型选择器中显示的 Kimi 模型。当前会话模型即使未在此选择，也会保持固定。', 'Choose which Kimi models appear in the chat selector. The current session model stays pinned even if it is not selected here.'),
   });
-}
-
-function formatCliPathError(error: 'not-found' | 'not-a-file' | 'not-absolute'): string {
-  return error === 'not-a-file'
-    ? localeText('路径必须指向文件', 'Path must point to a file')
-    : localeText('路径不存在，PATH 中也找不到该命令', 'Path does not exist and the command is not on PATH');
-}
-
-async function validateCliPath(value: string, envPath?: string): Promise<string | null> {
-  const resolution = await resolveCliPathInput(value, 'kimi', envPath);
-  if (!resolution.error) {
-    return null;
-  }
-
-  return formatCliPathError(resolution.error);
 }
 
 function buildKimiPickerModels(

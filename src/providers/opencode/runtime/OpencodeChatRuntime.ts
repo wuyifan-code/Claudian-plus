@@ -62,6 +62,7 @@ import {
   extractAcpSessionModeState,
   extractAcpSessionThoughtLevelState,
   mapApprovalDecision,
+  sameAcpDiscoveredModels,
 } from '../../acp';
 import {
   createAcpPermissionPresentation,
@@ -70,7 +71,6 @@ import {
 import { OPENCODE_PROVIDER_CAPABILITIES } from '../capabilities';
 import { updateOpencodeDiscoveryState } from '../discoveryState';
 import {
-  sameDiscoveredModels,
   sameModes,
   sameThinkingOptionsByModel,
 } from '../internal/compareCollections';
@@ -1126,7 +1126,7 @@ export class OpencodeChatRuntime implements ChatRuntime {
       nextPreferredThinkingByModel,
     );
     const shouldUpdateDiscoveredModels = discoveredModels.length > 0
-      && !sameDiscoveredModels(currentSettings.discoveredModels, discoveredModels);
+      && !sameAcpDiscoveredModels(currentSettings.discoveredModels, discoveredModels);
     const shouldUpdateThinkingOptions = !sameThinkingOptionsByModel(
       currentSettings.thinkingOptionsByModel,
       nextThinkingOptionsByModel,

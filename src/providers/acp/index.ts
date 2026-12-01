@@ -5,6 +5,7 @@ export * from './AcpSessionUpdateNormalizer';
 export * from './AcpSubprocess';
 export * from './AcpToolStreamAdapter';
 export * from './buildAcpUsageInfo';
+export * from './discoveryComparison';
 export * from './methodNames';
 export * from './permissionMapping';
 export * from './toolNormalization';

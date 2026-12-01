@@ -1,3 +1,4 @@
+import { pushUniqueProviderOption } from '../../../core/providers/modelOptions';
 import { formatReasoningValueLabel } from '../../../core/providers/reasoning';
 import type {
   ProviderChatUIConfig,
@@ -51,10 +52,9 @@ export const piChatUIConfig: ProviderChatUIConfig = {
     const options: ProviderUIOption[] = [];
     const seen = new Set<string>();
     for (const encodedId of [...piSettings.visibleModels].reverse()) {
-      pushOption(
+      pushUniqueProviderOption(
         options,
         seen,
-        encodedId,
         discoveredModels.get(encodedId)
           ?? {
             description: 'Configured model',
@@ -74,10 +74,9 @@ export const piChatUIConfig: ProviderChatUIConfig = {
         continue;
       }
 
-      pushOption(
+      pushUniqueProviderOption(
         options,
         seen,
-        model,
         discoveredModels.get(model)
           ?? {
             description: 'Selected in an existing session',
@@ -267,16 +266,3 @@ function formatFallbackLabel(encodedId: string): string {
   return decoded ? `${decoded.provider}/${decoded.modelId}` : 'Pi';
 }
 
-function pushOption(
-  target: ProviderUIOption[],
-  seenValues: Set<string>,
-  value: string,
-  option: ProviderUIOption,
-): void {
-  if (seenValues.has(value)) {
-    return;
-  }
-
-  seenValues.add(value);
-  target.push(option);
-}
