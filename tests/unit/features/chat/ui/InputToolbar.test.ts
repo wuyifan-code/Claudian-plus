@@ -1497,15 +1497,19 @@ describe('ContextUsageMeter capacity selector', () => {
     button!.click();
   }
 
-  function capacitySlider(parentEl: any) {
-    return parentEl.querySelector('.claudian-plus-context-capacity-slider');
+  function capacityOptions(parentEl: any) {
+    return parentEl.querySelectorAll('.claudian-plus-context-capacity-option');
   }
 
-  async function pickStop(parentEl: any, stop: number) {
-    const slider = capacitySlider(parentEl);
-    expect(slider).not.toBeNull();
-    slider!.value = String(stop);
-    slider!.dispatchEvent({ type: 'change', stopPropagation: () => {} });
+  function activeCapacityIndex(parentEl: any): number {
+    const options = capacityOptions(parentEl);
+    return options.findIndex((opt: any) => opt.getAttribute('aria-checked') === 'true');
+  }
+
+  async function pickOption(parentEl: any, index: number) {
+    const options = capacityOptions(parentEl);
+    expect(options[index]).toBeDefined();
+    options[index]!.dispatchEvent({ type: 'click', stopPropagation: () => {} });
     await Promise.resolve();
   }
 
@@ -1518,31 +1522,31 @@ describe('ContextUsageMeter capacity selector', () => {
     expect(parentEl.querySelector('.claudian-plus-context-meter-menu')).not.toBeNull();
   });
 
-  it('maps every preset onto one slider stop', () => {
+  it('renders provider default and every preset as segmented radio options', () => {
     const { parentEl } = createMeter(1_000_000);
     openMenu(parentEl);
 
-    const slider = capacitySlider(parentEl);
-    expect(slider).not.toBeNull();
-    expect(slider!.getAttribute('max')).toBe(String(CAPACITY_OPTIONS.length));
+    const options = capacityOptions(parentEl);
+    expect(options).toHaveLength(CAPACITY_OPTIONS.length + 1);
+    expect(activeCapacityIndex(parentEl)).toBe(CAPACITY_OPTIONS.length);
     expect(parentEl.querySelector('.claudian-plus-context-capacity-value')?.textContent).toBe('1M');
   });
 
-  it('the first stop clears the pin', async () => {
+  it('the first option clears the pin', async () => {
     const { parentEl, onContextWindowChange } = createMeter(300_000);
     openMenu(parentEl);
 
-    await pickStop(parentEl, 0);
+    await pickOption(parentEl, 0);
 
     expect(onContextWindowChange).toHaveBeenCalledWith(null);
     expect(parentEl.querySelector('.claudian-plus-context-meter-menu')).toBeNull();
   });
 
-  it('sits on the default stop when nothing is pinned', () => {
+  it('selects the default option when nothing is pinned', () => {
     const { parentEl } = createMeter(1_000_000, false);
     openMenu(parentEl);
 
-    expect(capacitySlider(parentEl)!.value).toBe('0');
+    expect(activeCapacityIndex(parentEl)).toBe(0);
   });
 
   it('closes the menu when clicking outside the meter', () => {
@@ -1582,30 +1586,48 @@ describe('ContextUsageMeter capacity selector', () => {
     expect(button!.getAttribute('aria-expanded')).toBe('true');
     const menu = parentEl.querySelector('.claudian-plus-context-meter-menu');
     expect(menu!.getAttribute('role')).toBe('menu');
+    const radiogroup = parentEl.querySelector('.claudian-plus-context-capacity-segmented');
+    expect(radiogroup!.getAttribute('role')).toBe('radiogroup');
   });
 
   it('reports the chosen capacity and closes the menu', async () => {
     const { parentEl, onContextWindowChange } = createMeter();
     openMenu(parentEl);
 
-    await pickStop(parentEl, 2);
+    await pickOption(parentEl, 2);
 
     expect(onContextWindowChange).toHaveBeenCalledWith(600_000);
     expect(parentEl.querySelector('.claudian-plus-context-meter-menu')).toBeNull();
   });
 
-  it('sits on the pinned stop and labels it', () => {
+  it('supports arrow-key selection across segmented options', async () => {
+    const { parentEl, onContextWindowChange } = createMeter(300_000);
+    openMenu(parentEl);
+
+    const options = capacityOptions(parentEl);
+    options[1]!.dispatchEvent({
+      type: 'keydown',
+      key: 'ArrowRight',
+      preventDefault: () => {},
+      stopPropagation: () => {},
+    });
+    await Promise.resolve();
+
+    expect(onContextWindowChange).toHaveBeenCalledWith(600_000);
+  });
+
+  it('highlights the pinned option and labels it', () => {
     const { parentEl } = createMeter(300_000);
     openMenu(parentEl);
 
-    expect(capacitySlider(parentEl)!.value).toBe('1');
+    expect(activeCapacityIndex(parentEl)).toBe(1);
     expect(parentEl.querySelector('.claudian-plus-context-capacity-value')?.textContent).toBe('300K');
   });
-  it('falls back to the default stop when the window is not a preset', () => {
+  it('falls back to the default option when the window is not a preset', () => {
     const { parentEl } = createMeter(200_000);
     openMenu(parentEl);
 
-    expect(capacitySlider(parentEl)!.value).toBe('0');
+    expect(activeCapacityIndex(parentEl)).toBe(0);
   });
 
   it('stays usable when no usage has arrived yet', () => {

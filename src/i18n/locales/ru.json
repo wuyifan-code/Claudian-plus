@@ -154,13 +154,14 @@
       "title": "Context used",
       "used": "Used",
       "free": "Free",
-      "unavailable": "This provider does not report context usage.",
+      "unavailable": "Этот провайдер не сообщает об использовании контекста.",
       "nearLimit": "Approaching the limit; run /compact to continue"
     },
     "contextCapacity": {
       "label": "Объём контекста",
       "title": "Объём контекста",
       "hint": "Меняет только окно для расчёта процента, а не реальный предел модели.",
+      "default": "Авто",
       "providerDefault": "Значение провайдера по умолчанию",
       "saveFailed": "Не удалось сохранить объём контекста."
     },

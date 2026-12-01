@@ -154,13 +154,14 @@
       "title": "Context used",
       "used": "Used",
       "free": "Free",
-      "unavailable": "This provider does not report context usage.",
+      "unavailable": "이 공급자는 컨텍스트 사용량을 보고하지 않습니다.",
       "nearLimit": "Approaching the limit; run /compact to continue"
     },
     "contextCapacity": {
       "label": "컨텍스트 용량",
       "title": "컨텍스트 용량",
       "hint": "백분율 계산에 쓰는 창만 바꿉니다. 모델 자체의 실제 한도는 바뀌지 않습니다.",
+      "default": "기본값",
       "providerDefault": "공급자 기본값",
       "saveFailed": "컨텍스트 용량을 저장하지 못했습니다."
     },

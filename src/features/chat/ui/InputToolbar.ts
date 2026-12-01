@@ -1927,57 +1927,90 @@ export class ContextUsageMeter {
 
     const activeWindow = this.callbacks.getContextWindow();
     const isPinned = this.callbacks.hasOverride?.() ?? false;
+    const pinnedIndex = isPinned ? CONTEXT_CAPACITY_OPTIONS.indexOf(activeWindow as 300_000 | 600_000 | 1_000_000) : -1;
+    const activeIndex = pinnedIndex >= 0 ? pinnedIndex + 1 : 0;
 
-    // One row instead of four: the presets and "provider default" are stops on
-    // the same slider, which is what keeps the whole popover short.
-    const capacityRow = menu.createDiv({ cls: 'claudian-plus-context-capacity-row' });
-    capacityRow.createSpan({
+    const capacitySection = menu.createDiv({ cls: 'claudian-plus-context-capacity' });
+    const capacityHead = capacitySection.createDiv({ cls: 'claudian-plus-context-capacity-head' });
+    capacityHead.createSpan({
       cls: 'claudian-plus-context-capacity-label',
       text: t('chat.contextCapacity.title'),
       attr: { title: t('chat.contextCapacity.hint') },
     });
+    capacityHead.createSpan({
+      cls: 'claudian-plus-context-capacity-value',
+      text: this.capacityLabel(activeIndex),
+      attr: activeIndex === 0 ? { title: t('chat.contextCapacity.providerDefault') } : {},
+    });
 
-    const pinnedIndex = isPinned ? CONTEXT_CAPACITY_OPTIONS.indexOf(activeWindow as 300_000 | 600_000 | 1_000_000) : -1;
-    const slider = capacityRow.createEl('input', {
-      cls: 'claudian-plus-context-capacity-slider',
+    const choices: Array<{ label: string; title?: string; tokens: number | null }> = [
+      {
+        label: t('chat.contextCapacity.default'),
+        title: t('chat.contextCapacity.providerDefault'),
+        tokens: null,
+      },
+      ...CONTEXT_CAPACITY_OPTIONS.map((tokens) => ({
+        label: formatContextCapacity(tokens),
+        tokens,
+      })),
+    ];
+
+    const segmented = capacitySection.createDiv({
+      cls: 'claudian-plus-context-capacity-segmented',
       attr: {
-        type: 'range',
-        min: '0',
-        max: String(CONTEXT_CAPACITY_OPTIONS.length),
-        step: '1',
+        role: 'radiogroup',
         'aria-label': t('chat.contextCapacity.title'),
         'aria-description': t('chat.contextCapacity.hint'),
       },
     });
-    const initialIndex = pinnedIndex >= 0 ? pinnedIndex + 1 : 0;
-    slider.value = String(initialIndex);
 
-    const capacityValue = capacityRow.createSpan({
-      cls: 'claudian-plus-context-capacity-value',
-      text: this.capacityLabel(initialIndex),
-    });
+    const optionButtons: HTMLButtonElement[] = [];
+    choices.forEach((choice, index) => {
+      const isSelected = index === activeIndex;
+      const optionBtn = segmented.createEl('button', {
+        cls: isSelected
+          ? 'claudian-plus-context-capacity-option is-active'
+          : 'claudian-plus-context-capacity-option',
+        text: choice.label,
+        attr: {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': String(isSelected),
+          tabindex: isSelected ? '0' : '-1',
+          'data-capacity-index': String(index),
+          ...(choice.title ? { title: choice.title } : {}),
+        },
+      });
+      optionBtn.addEventListener('click', (event: MouseEvent) => {
+        event.stopPropagation();
+        void this.selectCapacity(choice.tokens);
+      });
+      optionBtn.addEventListener('keydown', (event: KeyboardEvent) => {
+        let nextIndex: number | null = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          nextIndex = (index + 1) % choices.length;
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          nextIndex = (index - 1 + choices.length) % choices.length;
+        } else if (event.key === 'Home') {
+          nextIndex = 0;
+        } else if (event.key === 'End') {
+          nextIndex = choices.length - 1;
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          this.closeMenu();
+          this.buttonEl?.focus?.();
+          return;
+        }
 
-    const readIndex = (): number => {
-      const raw = Number(slider.value);
-      return Number.isFinite(raw) ? Math.min(CONTEXT_CAPACITY_OPTIONS.length, Math.max(0, raw)) : 0;
-    };
-    // A plain range input has no fill on its own; this variable paints the
-    // track up to the thumb so the control reads as "how much", at a glance.
-    const paint = (): void => {
-      const max = CONTEXT_CAPACITY_OPTIONS.length;
-      const percent = max > 0 ? (readIndex() / max) * 100 : 0;
-      slider.setCssProps({ '--fill': `${percent}%` });
-    };
-    paint();
-    slider.addEventListener('input', () => {
-      paint();
-      capacityValue.setText(this.capacityLabel(readIndex()));
-    });
-    // Commit on release: dragging must not persist a setting per pixel.
-    slider.addEventListener('change', (event: Event) => {
-      event.stopPropagation();
-      const index = readIndex();
-      void this.selectCapacity(index === 0 ? null : CONTEXT_CAPACITY_OPTIONS[index - 1]);
+        if (nextIndex !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          optionButtons[nextIndex]?.focus?.();
+          void this.selectCapacity(choices[nextIndex].tokens);
+        }
+      });
+      optionButtons.push(optionBtn);
     });
 
     this.menuEl = menu;
@@ -1989,10 +2022,10 @@ export class ContextUsageMeter {
   /** Position 0 is the provider's own window; 1..N are the presets. */
   private capacityLabel(index: number): string {
     if (index <= 0) {
-      return t('chat.contextCapacity.providerDefault');
+      return t('chat.contextCapacity.default');
     }
     const tokens = CONTEXT_CAPACITY_OPTIONS[index - 1];
-    return tokens ? formatContextCapacity(tokens) : t('chat.contextCapacity.providerDefault');
+    return tokens ? formatContextCapacity(tokens) : t('chat.contextCapacity.default');
   }
 
   private async selectCapacity(tokens: number | null): Promise<void> {

@@ -154,13 +154,14 @@
       "title": "Context used",
       "used": "Used",
       "free": "Free",
-      "unavailable": "This provider does not report context usage.",
+      "unavailable": "Dieser Anbieter meldet keine Kontextnutzung.",
       "nearLimit": "Approaching the limit; run /compact to continue"
     },
     "contextCapacity": {
       "label": "Kontextkapazität",
       "title": "Kontextkapazität",
       "hint": "Ändert nur das Fenster für die Prozentberechnung, nicht das tatsächliche Limit des Modells.",
+      "default": "Standard",
       "providerDefault": "Anbietervorgabe",
       "saveFailed": "Kontextkapazität konnte nicht gespeichert werden."
     },

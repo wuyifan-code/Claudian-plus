@@ -161,6 +161,7 @@
       "label": "Context capacity",
       "title": "Context capacity",
       "hint": "Sets the window used for the percentage. It does not change the model's real limit.",
+      "default": "Default",
       "providerDefault": "Provider's default",
       "saveFailed": "Could not save the context capacity."
     },

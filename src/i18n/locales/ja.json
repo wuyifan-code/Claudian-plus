@@ -154,13 +154,14 @@
       "title": "Context used",
       "used": "Used",
       "free": "Free",
-      "unavailable": "This provider does not report context usage.",
+      "unavailable": "このプロバイダーはコンテキスト使用量を報告しません。",
       "nearLimit": "Approaching the limit; run /compact to continue"
     },
     "contextCapacity": {
       "label": "コンテキスト容量",
       "title": "コンテキスト容量",
       "hint": "パーセント計算に使うウィンドウのみを変更します。モデル本来の上限は変わりません。",
+      "default": "既定",
       "providerDefault": "プロバイダーの既定値",
       "saveFailed": "コンテキスト容量を保存できませんでした。"
     },

@@ -154,13 +154,14 @@
       "title": "上下文已用",
       "used": "已用",
       "free": "剩餘",
-      "unavailable": "此 provider 不上報上下文用量。",
+      "unavailable": "目前提供商不上報上下文用量。",
       "nearLimit": "接近上限，可執行 /compact 繼續"
     },
     "contextCapacity": {
       "label": "上下文容量",
       "title": "上下文容量",
       "hint": "只影響百分比換算的視窗，不改變模型本身的真實上限。",
+      "default": "預設",
       "providerDefault": "使用提供方預設值",
       "saveFailed": "無法儲存上下文容量設定。"
     },

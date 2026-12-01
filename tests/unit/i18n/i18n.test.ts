@@ -148,6 +148,7 @@ describe('i18n', () => {
       'chat.contextCapacity.label',
       'chat.contextCapacity.title',
       'chat.contextCapacity.hint',
+      'chat.contextCapacity.default',
       'chat.contextCapacity.providerDefault',
       'chat.contextCapacity.saveFailed',
     ] as const;

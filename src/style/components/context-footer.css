@@ -14,7 +14,7 @@
 
 /* Usage block, rendered at the top of the capacity popover. */
 .claudian-plus-context-card {
-  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-sm) var(--claudian-plus-space-xs);
+  padding: 0;
   font-size: var(--claudian-plus-font-body);
   color: var(--claudian-plus-text-normal);
 }
@@ -22,22 +22,28 @@
 .claudian-plus-context-card-unavailable {
   color: var(--claudian-plus-text-muted);
   font-size: var(--claudian-plus-font-caption);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .claudian-plus-context-card-divider {
   height: 1px;
-  margin: var(--claudian-plus-space-2xs) 0;
+  margin: 0;
   background: var(--claudian-plus-border);
 }
 
-/* Capacity: one slider row replaces the four option rows, so the popover stays
-   short. Stop 0 is "provider default". */
-.claudian-plus-context-capacity-row {
+/* Capacity segmented control: 4 discrete presets visible at a glance without
+   inheriting Obsidian's native range-input chrome. */
+.claudian-plus-context-capacity {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--claudian-plus-space-xs);
+}
+
+.claudian-plus-context-capacity-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--claudian-plus-space-sm);
-  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-context-capacity-label {
@@ -47,77 +53,72 @@
   white-space: nowrap;
 }
 
-/* A trimmed version of the effort slider's feel: filled track, visible thumb,
-   hover/drag feedback — no matrix, no glide animations. */
-.claudian-plus-context-capacity-slider {
-  --fill: 0%;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: var(--claudian-plus-space-lg);
-  margin: 0;
-  padding: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-/* Segmented track borrowed from the effort slider but re-tuned: the bars encode
-   how much window is requested, not thinking intensity, so they stay a uniform
-   ladder. The fill is a stripe layer clipped to --fill, so no extra DOM. */
-.claudian-plus-context-capacity-slider::-webkit-slider-runnable-track {
-  height: var(--claudian-plus-ui-icon-md);
-  border-radius: var(--claudian-plus-radius-full);
-  background-image:
-    repeating-linear-gradient(
-      to right,
-      var(--claudian-plus-accent) 0 var(--claudian-plus-space-2xs),
-      transparent var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs)
-    ),
-    repeating-linear-gradient(
-      to right,
-      var(--claudian-plus-surface-hover) 0 var(--claudian-plus-space-2xs),
-      transparent var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs)
-    );
-  background-size: var(--fill) 100%, 100% 100%;
-  background-repeat: no-repeat, no-repeat;
-}
-
-/* A pill knob wraps the current bar, so the track and the knob read as one piece. */
-.claudian-plus-context-capacity-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  box-sizing: border-box;
-  width: var(--claudian-plus-space-lg);
-  height: var(--claudian-plus-ui-icon-md);
-  margin-block-start: 0;
-  border: 2px solid var(--claudian-plus-accent);
-  border-radius: var(--claudian-plus-radius-full);
-  background: var(--claudian-plus-surface-primary);
-  box-shadow: var(--claudian-plus-shadow-sm);
-  transition: transform var(--claudian-plus-transition-fast);
-}
-
-.claudian-plus-context-capacity-slider:hover::-webkit-slider-thumb {
-  transform: scale(1.12);
-}
-
-.claudian-plus-context-capacity-slider:active::-webkit-slider-thumb {
-  transform: scale(1.2);
-}
-
-.claudian-plus-context-capacity-slider:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-  border-radius: var(--claudian-plus-radius-sm);
-}
-
 .claudian-plus-context-capacity-value {
   flex: 0 0 auto;
-  min-width: 56px;
   color: var(--claudian-plus-text-normal);
   font-size: var(--claudian-plus-font-caption);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+.claudian-plus-context-capacity-segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--claudian-plus-space-2xs);
+  padding: var(--claudian-plus-space-2xs);
+  border: 1px solid var(--claudian-plus-border);
+  border-radius: var(--claudian-plus-radius-md);
+  background: var(--claudian-plus-surface-secondary);
+}
+
+.claudian-plus-context-meter .claudian-plus-context-meter-menu button.claudian-plus-context-capacity-option {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  padding: 0 var(--claudian-plus-space-xs);
+  border: 1px solid transparent;
+  border-radius: var(--claudian-plus-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--claudian-plus-text-muted);
+  font-family: var(--claudian-plus-font-sans);
+  font-size: var(--claudian-plus-font-caption);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background-color var(--claudian-plus-transition-fast),
+    border-color var(--claudian-plus-transition-fast),
+    color var(--claudian-plus-transition-fast),
+    box-shadow var(--claudian-plus-transition-fast);
+}
+
+.claudian-plus-context-meter .claudian-plus-context-meter-menu button.claudian-plus-context-capacity-option:hover:not(.is-active) {
+  background: color-mix(in srgb, var(--claudian-plus-surface-primary) 65%, transparent);
+  color: var(--claudian-plus-text-normal);
+  box-shadow: none;
+}
+
+.claudian-plus-context-meter .claudian-plus-context-meter-menu button.claudian-plus-context-capacity-option.is-active {
+  background: var(--claudian-plus-surface-primary);
+  border-color: color-mix(in srgb, var(--claudian-plus-accent) 32%, var(--claudian-plus-border));
+  color: var(--claudian-plus-accent);
+  font-weight: 600;
+  box-shadow: var(--claudian-plus-shadow-sm);
+}
+
+.claudian-plus-context-meter .claudian-plus-context-meter-menu button.claudian-plus-context-capacity-option:focus-visible {
+  outline: none;
+  box-shadow: var(--claudian-plus-shadow-focus-strong);
 }
 
 .claudian-plus-context-card-head {
@@ -230,8 +231,14 @@
   font-size: var(--claudian-plus-font-2xs);
   color: var(--claudian-plus-brand);
   min-width: 24px;
+  padding-inline-end: var(--claudian-plus-space-xs);
   text-align: end;
+  font-variant-numeric: tabular-nums;
   transition: color var(--claudian-plus-transition-normal);
+}
+
+.claudian-plus-context-meter-percent:empty {
+  display: none;
 }
 
 /* Warning state (> 80%) - pale red */
@@ -248,7 +255,7 @@
 .claudian-plus-context-meter-button {
   display: flex;
   align-items: center;
-  gap: var(--claudian-plus-space-xs);
+  gap: var(--claudian-plus-space-2xs);
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   outline: none;
@@ -279,11 +286,13 @@
   z-index: var(--claudian-plus-z-floating);
   display: flex;
   flex-direction: column;
-  gap: var(--claudian-plus-space-2xs);
-  min-width: 220px;
-  padding: var(--claudian-plus-space-xs);
-  background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
+  gap: var(--claudian-plus-space-sm);
+  box-sizing: border-box;
+  width: 256px;
+  max-width: calc(100vw - var(--claudian-plus-space-lg));
+  padding: var(--claudian-plus-space-md);
+  background: var(--claudian-plus-surface-primary);
+  border: 1px solid var(--claudian-plus-border);
   border-radius: var(--claudian-plus-radius-lg);
   box-shadow: var(--claudian-plus-shadow-lg);
 }

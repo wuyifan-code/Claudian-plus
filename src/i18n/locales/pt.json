@@ -154,13 +154,14 @@
       "title": "Context used",
       "used": "Used",
       "free": "Free",
-      "unavailable": "This provider does not report context usage.",
+      "unavailable": "Este provedor não informa o uso de contexto.",
       "nearLimit": "Approaching the limit; run /compact to continue"
     },
     "contextCapacity": {
       "label": "Capacidade de contexto",
       "title": "Capacidade de contexto",
       "hint": "Altera apenas a janela usada no cálculo da percentagem, não o limite real do modelo.",
+      "default": "Padrão",
       "providerDefault": "Padrão do provedor",
       "saveFailed": "Não foi possível guardar a capacidade de contexto."
     },
