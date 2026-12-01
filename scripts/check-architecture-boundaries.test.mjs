@@ -337,6 +337,12 @@ test('canonical core and utility primitives are not duplicated across modules', 
     ['stripSurroundingQuotes', 'src/utils/path.ts'],
     ['writeFileIfChanged', 'src/core/storage/writeFileIfChanged.ts'],
     ['writeIfChanged', 'src/core/storage/writeFileIfChanged.ts'],
+    ['isCanvasNodeOperation', 'src/core/obsidian/obsidianToolKernel.ts'],
+    ['isCanvasEdgeOperation', 'src/core/obsidian/obsidianToolKernel.ts'],
+    ['parseCanvasWritePlan', 'src/core/obsidian/obsidianToolKernel.ts'],
+    ['parseCanvasPlan', 'src/core/obsidian/obsidianToolKernel.ts'],
+    ['parsePropertiesOperation', 'src/core/obsidian/obsidianToolKernel.ts'],
+    ['buildGraphNeighbors', 'src/core/obsidian/links.ts'],
   ]);
   const violations = [];
   for (const [file, content] of graph.rawContents.entries()) {

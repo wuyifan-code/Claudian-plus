@@ -56,6 +56,37 @@ export type {
 } from './ObsidianToolBridge';
 export { ObsidianToolBridge } from './ObsidianToolBridge';
 export type {
+  ObsidianApprovedPropertiesWriteResult,
+  ObsidianCanvasPreviewResult,
+  ObsidianGraphNeighborsToolResult,
+  ObsidianInteractiveWriteResult,
+  ObsidianLinksToolResult,
+} from './obsidianToolKernel';
+export {
+  executeObsidianCanvasRead,
+  executeObsidianCanvasUndo,
+  executeObsidianCanvasWriteApproved,
+  executeObsidianCanvasWriteInteractive,
+  executeObsidianCanvasWritePreview,
+  executeObsidianDataviewQuery,
+  executeObsidianGraphNeighbors,
+  executeObsidianLinksGet,
+  executeObsidianPropertiesGet,
+  executeObsidianPropertiesSetApproved,
+  executeObsidianPropertiesSetInteractive,
+  executeObsidianVaultSearch,
+  formatObsidianToolJson,
+  isTemplateVaultPath,
+  MAX_OBSIDIAN_TOOL_RESULT_CHARS,
+  MAX_OBSIDIAN_WRITE_OPERATIONS,
+  NativeToolUnavailableError,
+  parseCanvasWritePlan,
+  parsePropertiesOperation,
+  requestObsidianWriteApproval,
+  requireNonEmptyString,
+  requireVaultRelativePath,
+} from './obsidianToolKernel';
+export type {
   VaultSearchNoteResult,
   VaultSearchOptions,
   VaultSearchResponse,

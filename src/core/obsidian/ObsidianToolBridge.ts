@@ -4,21 +4,21 @@ import * as http from 'node:http';
 import type { App } from 'obsidian';
 
 import { isRecord } from '../../utils/guards';
-import { commitCanvasWrite, undoLastCanvasWrite } from './CanvasWriteHistory';
-import { buildObsidianGraphNeighbors, buildObsidianLinks } from './links';
 import {
-  applyCanvasWritePlan,
-  type CanvasWritePlan,
-  diffCanvasWritePlan,
-  type PropertiesSetOperation,
-  readCanvas,
-  readProperties,
-  writeProperties,
-} from './ObsidianContextService';
-import { searchVaultNotes } from './vaultSearch';
+  executeObsidianCanvasRead,
+  executeObsidianCanvasUndo,
+  executeObsidianCanvasWriteApproved,
+  executeObsidianCanvasWritePreview,
+  executeObsidianDataviewQuery,
+  executeObsidianGraphNeighbors,
+  executeObsidianLinksGet,
+  executeObsidianPropertiesGet,
+  executeObsidianPropertiesSetApproved,
+  executeObsidianVaultSearch,
+  NativeToolUnavailableError,
+} from './obsidianToolKernel';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
-const MAX_WRITE_OPERATIONS = 100;
 
 export interface ObsidianToolBridgeHandle {
   url: string;
@@ -46,10 +46,6 @@ export interface ObsidianToolBridgeError {
 }
 
 export type ObsidianToolBridgeResponse = ObsidianToolBridgeSuccess | ObsidianToolBridgeError;
-
-class NativeToolUnavailableError extends Error {
-  readonly code = 'NATIVE_UNAVAILABLE';
-}
 
 /**
  * Loopback-only bridge for providers that run outside Obsidian's JS process.
@@ -153,73 +149,28 @@ export class ObsidianToolBridge {
   private async dispatch(request: ObsidianToolBridgeRequest): Promise<unknown> {
     const input = request.arguments ?? {};
     switch (request.name) {
-      case 'canvas_read': {
-        const filePath = vaultRelativePath(input.path);
-        return (await readCanvas(this.app.vault, filePath)).data;
-      }
-      case 'canvas_write_preview': {
-        const filePath = vaultRelativePath(input.path);
-        const plan = parseCanvasWritePlan(input.plan);
-        const current = (await readCanvas(this.app.vault, filePath)).data;
-        const updated = applyCanvasWritePlan(current, plan);
-        return {
-          path: filePath,
-          preview: true,
-          diff: diffCanvasWritePlan(current, plan),
-          nodeCountBefore: current.nodes.length,
-          nodeCountAfter: updated.nodes.length,
-          edgeCountBefore: current.edges.length,
-          edgeCountAfter: updated.edges.length,
-        };
-      }
-      case 'canvas_write': {
+      case 'canvas_read':
+        return executeObsidianCanvasRead(this.app, input.path);
+      case 'canvas_write_preview':
+        return executeObsidianCanvasWritePreview(this.app, input.path, input.plan);
+      case 'canvas_write':
         requireApproved(request);
-        const filePath = vaultRelativePath(input.path);
-        const plan = parseCanvasWritePlan(input.plan);
-        const current = (await readCanvas(this.app.vault, filePath)).data;
-        return commitCanvasWrite(this.app.vault, filePath, plan, current);
-      }
-      case 'properties_get': {
-        return readProperties(this.app, vaultRelativePath(input.path));
-      }
-      case 'properties_set': {
+        return executeObsidianCanvasWriteApproved(this.app, input.path, input.plan);
+      case 'properties_get':
+        return executeObsidianPropertiesGet(this.app, input.path);
+      case 'properties_set':
         requireApproved(request);
-        const filePath = vaultRelativePath(input.path);
-        if (isTemplatePath(filePath)) throw new Error('Properties writes are disabled inside templates/.');
-        const operation = parsePropertiesOperation(input);
-        await writeProperties(this.app, filePath, operation);
-        return { path: filePath, applied: true };
-      }
-      case 'links_get': {
-        const filePath = vaultRelativePath(input.path);
-        if (!this.app.vault.getAbstractFileByPath(filePath)) throw new Error(`File not found in vault: ${filePath}`);
-        return { path: filePath, ...buildObsidianLinks(this.app, filePath) };
-      }
-      case 'graph_neighbors': {
-        const filePath = vaultRelativePath(input.path);
-        if (!this.app.vault.getAbstractFileByPath(filePath)) throw new Error(`File not found in vault: ${filePath}`);
-        return { path: filePath, neighbors: buildObsidianGraphNeighbors(this.app, filePath, input.depth) };
-      }
-      case 'dataview_query': {
-        const query = requiredString(input.query, 'query');
-        const pluginManager = (this.app as App & { plugins?: { getPlugin?: (id: string) => unknown } }).plugins;
-        const dataview = pluginManager?.getPlugin?.('dataview') as {
-          api?: { query?: (dql: string) => Promise<unknown> };
-        } | null;
-        if (!dataview?.api?.query) {
-          throw new NativeToolUnavailableError('Dataview is not installed or its API is unavailable.');
-        }
-        return dataview.api.query(query);
-      }
-      case 'canvas_undo': {
-        const filePath = vaultRelativePath(input.path);
-        return undoLastCanvasWrite(this.app.vault, filePath);
-      }
-      case 'vault_search': {
-        const query = requiredString(input.query, 'query');
-        const limit = typeof input.limit === 'number' ? input.limit : undefined;
-        return searchVaultNotes(this.app, query, { limit });
-      }
+        return executeObsidianPropertiesSetApproved(this.app, input.path, input);
+      case 'links_get':
+        return executeObsidianLinksGet(this.app, input.path);
+      case 'graph_neighbors':
+        return executeObsidianGraphNeighbors(this.app, input.path, input.depth);
+      case 'dataview_query':
+        return executeObsidianDataviewQuery(this.app, input.query);
+      case 'canvas_undo':
+        return executeObsidianCanvasUndo(this.app, input.path);
+      case 'vault_search':
+        return executeObsidianVaultSearch(this.app, input.query, input.limit);
       default:
         throw new Error(`Unknown Obsidian tool: ${request.name}`);
     }
@@ -260,84 +211,12 @@ function parseBridgeRequest(value: unknown): ObsidianToolBridgeRequest {
   };
 }
 
-function vaultRelativePath(value: unknown): string {
-  const raw = requiredString(value, 'path').replace(/\\/g, '/');
-  if (
-    raw.startsWith('/')
-    || /^[A-Za-z]:\//.test(raw)
-    || raw.startsWith('\\')
-    || raw.split('/').some(segment => segment === '..')
-    || raw.includes('\0')
-  ) {
-    throw new Error('path must be relative to the current vault.');
-  }
-  const normalized = raw.replace(/^\.\//, '').replace(/\/{2,}/g, '/');
-  if (!normalized) throw new Error('path must not be empty.');
-  return normalized;
-}
-
-function parseCanvasWritePlan(value: unknown): CanvasWritePlan {
-  if (!isRecord(value)) throw new Error('plan must be an object.');
-  const nodeOps = value.nodeOps ?? [];
-  const edgeOps = value.edgeOps ?? [];
-  if (!Array.isArray(nodeOps) || !nodeOps.every(isCanvasNodeOperation)) {
-    throw new Error('nodeOps must be an array of valid Canvas node operations.');
-  }
-  if (!Array.isArray(edgeOps) || !edgeOps.every(isCanvasEdgeOperation)) {
-    throw new Error('edgeOps must be an array of valid Canvas edge operations.');
-  }
-  if (nodeOps.length + edgeOps.length > MAX_WRITE_OPERATIONS) {
-    throw new Error(`Canvas write is limited to ${MAX_WRITE_OPERATIONS} operations per call.`);
-  }
-  return { nodeOps, edgeOps };
-}
-
-function isCanvasNodeOperation(value: unknown): value is CanvasWritePlan['nodeOps'][number] {
-  return isRecord(value)
-    && (value.action === 'add' || value.action === 'update' || value.action === 'delete')
-    && isRecord(value.node)
-    && typeof value.node.id === 'string';
-}
-
-function isCanvasEdgeOperation(value: unknown): value is CanvasWritePlan['edgeOps'][number] {
-  return isRecord(value)
-    && (value.action === 'add' || value.action === 'delete')
-    && isRecord(value.edge)
-    && typeof value.edge.id === 'string'
-    && typeof value.edge.fromNode === 'string'
-    && typeof value.edge.toNode === 'string';
-}
-
-function parsePropertiesOperation(value: Record<string, unknown>): PropertiesSetOperation {
-  const operation: PropertiesSetOperation = {};
-  if (value.set !== undefined) {
-    if (!isRecord(value.set)) throw new Error('set must be an object.');
-    operation.set = value.set;
-  }
-  if (value.delete !== undefined) {
-    if (!Array.isArray(value.delete) || !value.delete.every(item => typeof item === 'string')) {
-      throw new Error('delete must be an array of property names.');
-    }
-    operation.delete = value.delete;
-  }
-  if (!operation.set && !operation.delete) throw new Error('Provide at least one property to set or delete.');
-  return operation;
-}
-
 function requireApproved(request: ObsidianToolBridgeRequest): void {
   if (request.approved !== true) {
     throw new Error('Write operation requires explicit provider approval.');
   }
 }
 
-function isTemplatePath(filePath: string): boolean {
-  return filePath.split('/').some(segment => segment.toLowerCase() === 'templates');
-}
-
-function requiredString(value: unknown, field: string): string {
-  if (typeof value !== 'string' || !value.trim()) throw new Error(`${field} must be a non-empty string.`);
-  return value.trim();
-}
 function toBridgeError(error: unknown): { code: string; message: string } {
   if (error instanceof NativeToolUnavailableError) return { code: error.code, message: error.message };
   return { code: 'TOOL_ERROR', message: error instanceof Error ? error.message : String(error) };
