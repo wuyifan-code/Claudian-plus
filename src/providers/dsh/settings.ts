@@ -1,4 +1,8 @@
-import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
+import {
+  getProviderConfig,
+  normalizeHostnameCliPaths,
+  setProviderConfig,
+} from '../../core/providers/providerConfig';
 import type { HostnameCliPaths } from '../../core/types/settings';
 import { getHostnameKey, getLegacyHostnameKey, migrateLegacyHostnameKeyedMap } from '../../utils/env';
 import { type DshModel, isDshModelId, normalizeDshModels } from './models';
@@ -26,12 +30,7 @@ export const DEFAULT_DSH_PROVIDER_SETTINGS: Readonly<DshProviderSettings> = Obje
 
 export function getDshProviderSettings(settings: Record<string, unknown>): DshProviderSettings {
   const config = getProviderConfig(settings, 'dsh');
-  const paths: HostnameCliPaths = {};
-  if (config.cliPathsByHost && typeof config.cliPathsByHost === 'object' && !Array.isArray(config.cliPathsByHost)) {
-    for (const [host, path] of Object.entries(config.cliPathsByHost)) {
-      if (typeof path === 'string' && path.trim()) paths[host] = path.trim();
-    }
-  }
+  const paths = normalizeHostnameCliPaths(config.cliPathsByHost);
   const result: DshProviderSettings = {
     enabled: config.enabled === true,
     cliPath: typeof config.cliPath === 'string' ? config.cliPath.trim() : '',

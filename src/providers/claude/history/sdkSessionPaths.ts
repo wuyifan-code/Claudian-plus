@@ -3,14 +3,10 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 
 import type { ProviderConversationSessionAvailability } from '../../../core/providers/types';
+import { yieldToMainThread } from '../../../utils/concurrency';
 import type { ClaudeConfigDirContext } from '../config/ClaudeConfigDir';
 import { resolveClaudeConfigDir } from '../config/ClaudeConfigDir';
 import type { SDKNativeMessage, SDKSessionReadResult } from './sdkHistoryTypes';
-
-/** Yields to the main thread so large transcript parsing never blocks the UI. */
-export function yieldToMainThread(): Promise<void> {
-  return new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-}
 
 export const SESSION_PARSE_YIELD_EVERY = 100;
 export const SESSION_PARSE_YIELD_THROTTLE_MS = 15;

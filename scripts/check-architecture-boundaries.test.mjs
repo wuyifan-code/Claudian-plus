@@ -327,6 +327,32 @@ test('canonical runtime record guards live only in src/utils/guards.ts', () => {
   assert.deepEqual(violations, []);
 });
 
+test('canonical core and utility primitives are not duplicated across modules', () => {
+  const canonicalOwners = new Map([
+    ['StreamChunkQueue', 'src/core/runtime/StreamChunkQueue.ts'],
+    ['normalizeHostnameCliPaths', 'src/core/providers/providerConfig.ts'],
+    ['sameStringList', 'src/core/providers/compareCollections.ts'],
+    ['yieldToMainThread', 'src/utils/concurrency.ts'],
+    ['parsePathEntriesForPlatform', 'src/utils/path.ts'],
+    ['stripSurroundingQuotes', 'src/utils/path.ts'],
+    ['writeFileIfChanged', 'src/core/storage/writeFileIfChanged.ts'],
+    ['writeIfChanged', 'src/core/storage/writeFileIfChanged.ts'],
+  ]);
+  const violations = [];
+  for (const [file, content] of graph.rawContents.entries()) {
+    const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    for (const stmt of sf.statements) {
+      const name = (ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt)) ? stmt.name?.text : undefined;
+      if (!name || !canonicalOwners.has(name)) continue;
+      if (canonicalOwners.get(name) !== file) {
+        const line = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
+        violations.push(`${file}:${line} (${name} belongs in ${canonicalOwners.get(name)})`);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
 test('no source module statically imports an externalized package at load time', () => {
   // The build externalizes @modelcontextprotocol/sdk (bundling it costs ~835 KB and
   // would blow the bundle ceiling, and the installed plugin folder ships only

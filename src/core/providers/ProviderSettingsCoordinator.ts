@@ -1,6 +1,10 @@
 import type { Conversation } from '../types';
 import { toProviderRuntimeModelId } from './modelSelection';
 import { ProviderRegistry } from './ProviderRegistry';
+import {
+  ensureProviderProjectionMap,
+  type ProviderProjectionMap,
+} from './settingsProjection';
 import type { ProviderChatUIConfig, ProviderId } from './types';
 
 export type ProviderEnablementResult = 'applied' | 'last-enabled-provider';
@@ -19,29 +23,8 @@ const PROJECTION_KEYS = new Set([
   'permissionMode',
 ]);
 
-type ProviderProjectionMap = Partial<Record<string, string>>;
-
 function getSettingsProviderId(settings: Record<string, unknown>): ProviderId {
   return ProviderRegistry.resolveSettingsProviderId(settings);
-}
-
-function ensureProjectionMap(
-  settings: Record<string, unknown>,
-  key:
-  | 'savedProviderModel'
-  | 'savedProviderEffort'
-  | 'savedProviderServiceTier'
-  | 'savedProviderThinkingBudget'
-  | 'savedProviderPermissionMode',
-): ProviderProjectionMap {
-  const current = settings[key];
-  if (current && typeof current === 'object') {
-    return current;
-  }
-
-  const next: ProviderProjectionMap = {};
-  settings[key] = next;
-  return next;
 }
 
 function cloneProviderSettings(settings: Record<string, unknown>): Record<string, unknown> {
@@ -279,11 +262,11 @@ export class ProviderSettingsCoordinator {
     settings: Record<string, unknown>,
     providerId: ProviderId = getSettingsProviderId(settings),
   ): void {
-    const savedModel = ensureProjectionMap(settings, 'savedProviderModel');
-    const savedEffort = ensureProjectionMap(settings, 'savedProviderEffort');
-    const savedServiceTier = ensureProjectionMap(settings, 'savedProviderServiceTier');
-    const savedBudget = ensureProjectionMap(settings, 'savedProviderThinkingBudget');
-    const savedPermissionMode = ensureProjectionMap(settings, 'savedProviderPermissionMode');
+    const savedModel = ensureProviderProjectionMap(settings, 'savedProviderModel');
+    const savedEffort = ensureProviderProjectionMap(settings, 'savedProviderEffort');
+    const savedServiceTier = ensureProviderProjectionMap(settings, 'savedProviderServiceTier');
+    const savedBudget = ensureProviderProjectionMap(settings, 'savedProviderThinkingBudget');
+    const savedPermissionMode = ensureProviderProjectionMap(settings, 'savedProviderPermissionMode');
     const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
     const normalizedModel = normalizeProviderModel(
       uiConfig,

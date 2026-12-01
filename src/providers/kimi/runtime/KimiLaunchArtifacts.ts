@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import * as crypto from 'node:crypto';
-import * as fsp from 'node:fs/promises';
 import * as path from 'node:path';
 
 import { CLAUDIAN_PLUS_STORAGE_PATH } from '../../../core/bootstrap/StoragePaths';
 import { buildPortableObsidianHttpMcpScript } from '../../../core/obsidian/portableToolRuntime';
+import { writeFileIfChanged } from '../../../core/storage/writeFileIfChanged';
 import type { AcpMcpServer } from '../../acp';
 
 export interface PrepareKimiLaunchArtifactsParams {
@@ -43,7 +43,7 @@ export async function prepareKimiLaunchArtifacts(
   const artifactsDir = path.join(params.workspaceRoot, CLAUDIAN_PLUS_STORAGE_PATH, 'kimi');
   const scriptPath = path.join(artifactsDir, 'obsidian-mcp-http.cjs');
   const scriptSource = buildPortableObsidianHttpMcpScript();
-  await writeIfChanged(scriptPath, scriptSource);
+  await writeFileIfChanged(scriptPath, scriptSource);
 
   const token = crypto.randomBytes(24).toString('hex');
   const debugFile = process.env.CLAUDIAN_PLUS_KIMI_MCP_DEBUG_FILE;
@@ -131,16 +131,4 @@ function waitForSidecarPort(child: ChildProcess): Promise<number | null> {
     child.stdout?.on('data', onData);
     child.on('exit', onExit);
   });
-}
-
-async function writeIfChanged(filePath: string, content: string): Promise<void> {
-  try {
-    if (await fsp.readFile(filePath, 'utf8') === content) {
-      return;
-    }
-  } catch {
-    // Missing or unreadable file; rewrite it below.
-  }
-  await fsp.mkdir(path.dirname(filePath), { recursive: true });
-  await fsp.writeFile(filePath, content, 'utf8');
 }

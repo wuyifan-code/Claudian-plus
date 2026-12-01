@@ -5,6 +5,7 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { sameStringList } from '../../../core/providers/compareCollections';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
@@ -12,6 +13,7 @@ import type {
   ProviderCapabilities,
 } from '../../../core/providers/types';
 import type { ChatRuntime } from '../../../core/runtime/ChatRuntime';
+import { StreamChunkQueue } from '../../../core/runtime/StreamChunkQueue';
 import type {
   ApprovalCallback,
   AskUserQuestionCallback,
@@ -86,49 +88,6 @@ interface ActiveTurn {
   cancelled: boolean;
   queue: StreamChunkQueue;
   sessionId: string;
-}
-
-class StreamChunkQueue {
-  private closed = false;
-  private readonly items: StreamChunk[] = [];
-  private readonly waiters: Array<(chunk: StreamChunk | null) => void> = [];
-
-  push(chunk: StreamChunk): void {
-    if (this.closed) {
-      return;
-    }
-    const waiter = this.waiters.shift();
-    if (waiter) {
-      waiter(chunk);
-      return;
-    }
-    this.items.push(chunk);
-  }
-
-  close(): void {
-    if (this.closed) {
-      return;
-    }
-
-    this.closed = true;
-    while (this.waiters.length > 0) {
-      this.waiters.shift()?.(null);
-    }
-  }
-
-  async next(): Promise<StreamChunk | null> {
-    if (this.items.length > 0) {
-      return this.items.shift() ?? null;
-    }
-
-    if (this.closed) {
-      return null;
-    }
-
-    return new Promise<StreamChunk | null>((resolve) => {
-      this.waiters.push(resolve);
-    });
-  }
 }
 
 export class KimiChatRuntime implements ChatRuntime {
@@ -1363,13 +1322,6 @@ function isKimiAuthRequiredError(error: unknown): boolean {
   }
   const message = error instanceof Error ? error.message : String(error);
   return message.includes('AUTH_REQUIRED') || message.includes('not logged in');
-}
-
-function sameStringList(left: string[], right: string[]): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  return left.every((value, index) => value === right[index]);
 }
 
 function sameDiscoveredModels(

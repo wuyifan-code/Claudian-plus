@@ -1,3 +1,8 @@
+/** Yields to the main thread so large transcript parsing never blocks the UI. */
+export function yieldToMainThread(): Promise<void> {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+}
+
 /**
  * Map over an array with a bounded number of concurrent invocations.
  */

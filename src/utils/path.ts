@@ -87,7 +87,7 @@ export function expandHomePath(p: string): string {
   return expanded;
 }
 
-function stripSurroundingQuotes(value: string): string {
+export function stripSurroundingQuotes(value: string): string {
   if (
     (value.startsWith('"') && value.endsWith('"')) ||
     (value.startsWith("'") && value.endsWith("'"))
@@ -97,12 +97,24 @@ function stripSurroundingQuotes(value: string): string {
   return value;
 }
 
-export function parsePathEntries(pathValue?: string): string[] {
+export interface ParsePathEntriesOptions {
+  respectHostWindowsDelimiter?: boolean;
+  translateMsys?: boolean;
+}
+
+export function parsePathEntriesForPlatform(
+  pathValue: string | undefined,
+  platform: NodeJS.Platform = process.platform,
+  options: ParsePathEntriesOptions = {},
+): string[] {
   if (!pathValue) {
     return [];
   }
 
-  const delimiter = process.platform === 'win32' ? ';' : ':';
+  const { respectHostWindowsDelimiter = false, translateMsys = true } = options;
+  const delimiter = platform === 'win32' || (respectHostWindowsDelimiter && process.platform === 'win32')
+    ? ';'
+    : ':';
 
   return pathValue
     .split(delimiter)
@@ -112,7 +124,14 @@ export function parsePathEntries(pathValue?: string): string[] {
       const upper = segment.toUpperCase();
       return upper !== '$PATH' && upper !== '${PATH}' && upper !== '%PATH%';
     })
-    .map(segment => translateMsysPath(expandHomePath(segment)));
+    .map(segment => {
+      const expanded = expandHomePath(segment);
+      return translateMsys ? translateMsysPath(expanded, platform) : expanded;
+    });
+}
+
+export function parsePathEntries(pathValue?: string): string[] {
+  return parsePathEntriesForPlatform(pathValue, process.platform);
 }
 
 
@@ -217,8 +236,11 @@ function resolveRealPath(p: string): string {
 
 // Translates MSYS/Git Bash paths (/c/Users/...) to Windows paths (C:\Users\...).
 // Must be called before path.resolve() or path.isAbsolute().
-export function translateMsysPath(value: string): string {
-  if (process.platform !== 'win32') {
+export function translateMsysPath(
+  value: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform !== 'win32') {
     return value;
   }
 

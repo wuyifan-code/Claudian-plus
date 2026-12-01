@@ -1,7 +1,21 @@
 import { isRecord } from '../../utils/guards';
+import type { HostnameCliPaths, ProviderConfigMap } from '../types/settings';
 import type { ProviderId } from './types';
 
-type ProviderConfigMap = Partial<Record<string, Record<string, unknown>>>;
+export function normalizeHostnameCliPaths(value: unknown): HostnameCliPaths {
+  if (!isRecord(value)) {
+    return {};
+  }
+
+  const result: HostnameCliPaths = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'string' && entry.trim()) {
+      result[key] = entry.trim();
+    }
+  }
+  return result;
+}
+
 export function getProviderConfig(
   settings: Record<string, unknown>,
   providerId: ProviderId,

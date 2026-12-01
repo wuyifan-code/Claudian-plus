@@ -7,7 +7,7 @@ import {
   resolveConfiguredCliPath,
 } from '../../../utils/cliBinaryLocator';
 import { parseEnvironmentVariables } from '../../../utils/env';
-import { expandHomePath } from '../../../utils/path';
+import { parsePathEntriesForPlatform } from '../../../utils/path';
 import type { CodexInstallationMethod } from '../settings';
 import type { CodexExecutionTarget } from './codexLaunchTypes';
 
@@ -27,7 +27,13 @@ export function findCodexBinaryPath(
   platform: NodeJS.Platform = process.platform,
 ): string | null {
   const explicitPathBinary = findFirstExistingPath(
-    parsePathEntriesForPlatform(additionalPath, platform),
+    // `platform` selects executable names, but the directories are read from
+    // the host filesystem. Keep the host Windows delimiter so drive paths
+    // (`C:\...`) are never split on `:` when probing a non-Windows target.
+    parsePathEntriesForPlatform(additionalPath, platform, {
+      respectHostWindowsDelimiter: true,
+      translateMsys: false,
+    }),
     getCodexBinaryNames(platform),
   );
   if (explicitPathBinary) {
@@ -75,37 +81,6 @@ function getPreferredCodexBinaryDirs(platform: NodeJS.Platform): string[] {
 
 function getHomeDir(): string {
   return process.env.HOME || process.env.USERPROFILE || os.homedir();
-}
-
-function parsePathEntriesForPlatform(pathValue: string | undefined, platform: NodeJS.Platform): string[] {
-  if (!pathValue) {
-    return [];
-  }
-
-  // `platform` selects executable names, but the directories are read from
-  // the host filesystem. A Windows drive path contains `:`, so never split
-  // a host Windows PATH with a Unix delimiter merely because a caller is
-  // probing a non-Windows runtime target.
-  const delimiter = platform === 'win32' || process.platform === 'win32' ? ';' : ':';
-  return pathValue
-    .split(delimiter)
-    .map(segment => stripSurroundingQuotes(segment.trim()))
-    .filter(segment => {
-      if (!segment) return false;
-      const upper = segment.toUpperCase();
-      return upper !== '$PATH' && upper !== '${PATH}' && upper !== '%PATH%';
-    })
-    .map(segment => expandHomePath(segment));
-}
-
-function stripSurroundingQuotes(value: string): string {
-  if (
-    (value.startsWith('"') && value.endsWith('"')) ||
-    (value.startsWith("'") && value.endsWith("'"))
-  ) {
-    return value.slice(1, -1);
-  }
-  return value;
 }
 
 export function resolveCodexCliPath(

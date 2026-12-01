@@ -8,6 +8,7 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { writeFileIfChanged } from '../../../core/storage/writeFileIfChanged';
 import { isRecord } from '../../../utils/guards';
 import { expandHomePath } from '../../../utils/path';
 import {
@@ -126,10 +127,10 @@ export async function prepareOpencodeLaunchArtifacts(
   await fs.mkdir(artifactsDir, { recursive: true });
   await ensureOpencodeDatabaseDirectory(databasePath);
   if (obsidianMcpPath) {
-    await writeIfChanged(obsidianMcpPath, buildPortableObsidianMcpScript());
+    await writeFileIfChanged(obsidianMcpPath, buildPortableObsidianMcpScript());
   }
-  await writeIfChanged(systemPromptPath, systemPrompt);
-  await writeIfChanged(configPath, configContent);
+  await writeFileIfChanged(systemPromptPath, systemPrompt);
+  await writeFileIfChanged(configPath, configContent);
 
   return {
     configPath,
@@ -258,19 +259,6 @@ export function buildOpencodeManagedConfig(
   }
 
   return config;
-}
-
-async function writeIfChanged(filePath: string, content: string): Promise<void> {
-  try {
-    const existing = await fs.readFile(filePath, 'utf-8');
-    if (existing === content) {
-      return;
-    }
-  } catch {
-    // Missing file; write below.
-  }
-
-  await fs.writeFile(filePath, content, 'utf-8');
 }
 
 async function loadOpencodeBaseConfig(

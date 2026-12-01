@@ -1,6 +1,7 @@
 import type { ProviderHistoryPathContext } from '../../../core/providers/types';
 import { isSubagentToolName } from '../../../core/tools/toolNames';
 import type { ChatMessage, SubagentInfo, ToolCallInfo } from '../../../core/types';
+import { yieldToMainThread } from '../../../utils/concurrency';
 import { buildAsyncSubagentInfo } from './sdkAsyncSubagent';
 import { filterActiveBranch } from './sdkBranchFilter';
 import type { SDKSessionLoadResult } from './sdkHistoryTypes';
@@ -29,7 +30,6 @@ import {
   sdkSessionExists,
   SESSION_PARSE_YIELD_EVERY,
   SESSION_PARSE_YIELD_THROTTLE_MS,
-  yieldToMainThread,
 } from './sdkSessionPaths';
 import {
   isValidAgentId,

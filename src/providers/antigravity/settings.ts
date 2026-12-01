@@ -1,4 +1,8 @@
-import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
+import {
+  getProviderConfig,
+  normalizeHostnameCliPaths,
+  setProviderConfig,
+} from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import type { HostnameCliPaths } from '../../core/types/settings';
 import {
@@ -234,20 +238,6 @@ function normalizeAntigravityCatalogTimestamp(value: unknown): number {
 
 function normalizeAntigravityCatalogFingerprint(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
-}
-
-function normalizeHostnameCliPaths(value: unknown): HostnameCliPaths {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
-  }
-
-  const result: HostnameCliPaths = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (typeof entry === 'string' && entry.trim()) {
-      result[key] = entry.trim();
-    }
-  }
-  return result;
 }
 
 export function normalizeAntigravityTimeoutMs(value: unknown): number {

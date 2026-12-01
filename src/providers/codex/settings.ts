@@ -1,4 +1,8 @@
-import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
+import {
+  getProviderConfig,
+  normalizeHostnameCliPaths,
+  setProviderConfig,
+} from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { DEFAULT_REASONING_VALUE } from '../../core/providers/reasoning';
 import type { HostnameCliPaths } from '../../core/types/settings';
@@ -159,20 +163,6 @@ export function applyCodexModelDefaults(
   if (shouldDisableCodexReasoningSummary(model)) {
     updateCodexProviderSettings(settings, { reasoningSummary: 'none' });
   }
-}
-
-function normalizeHostnameCliPaths(value: unknown): HostnameCliPaths {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
-  }
-
-  const result: HostnameCliPaths = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (typeof entry === 'string' && entry.trim()) {
-      result[key] = entry.trim();
-    }
-  }
-  return result;
 }
 
 export function normalizeCodexVisibleModels(

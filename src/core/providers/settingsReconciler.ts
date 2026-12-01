@@ -1,5 +1,6 @@
 import { parseEnvironmentVariables } from '../../utils/env';
 import type { Conversation } from '../types';
+import { getRuntimeEnvironmentText } from './providerEnvironment';
 import type { ProviderSettingsReconciler } from './types';
 
 /**
@@ -44,8 +45,6 @@ export function invalidateSessionsForProvider(
   }
   return invalidatedConversations;
 }
-
-import { getRuntimeEnvironmentText } from './providerEnvironment';
 
 export interface ProviderSettingsReconcilerConfig {
   providerId: string;

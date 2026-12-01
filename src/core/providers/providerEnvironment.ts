@@ -1,9 +1,10 @@
 import { parseEnvironmentVariables } from '../../utils/env';
+import type { EnvironmentScope } from '../types/settings';
 import { getProviderConfig, setProviderConfig } from './providerConfig';
 import { ProviderRegistry } from './ProviderRegistry';
 import type { ProviderId } from './types';
 
-export type EnvironmentScope = 'shared' | `provider:${string}`;
+export type { EnvironmentScope };
 export interface EnvironmentScopeUpdate {
   scope: EnvironmentScope;
   envText: string;

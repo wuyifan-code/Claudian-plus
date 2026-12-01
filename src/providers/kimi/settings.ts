@@ -1,4 +1,8 @@
-import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
+import {
+  getProviderConfig,
+  normalizeHostnameCliPaths,
+  setProviderConfig,
+} from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import type { HostnameCliPaths } from '../../core/types/settings';
 import {
@@ -41,20 +45,6 @@ export const DEFAULT_KIMI_PROVIDER_SETTINGS: Readonly<PersistedKimiProviderSetti
   modelAliases: {},
   visibleModels: [],
 });
-
-function normalizeHostnameCliPaths(value: unknown): HostnameCliPaths {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
-  }
-
-  const result: HostnameCliPaths = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (typeof entry === 'string' && entry.trim()) {
-      result[key] = entry.trim();
-    }
-  }
-  return result;
-}
 
 export function getKimiProviderSettings(
   settings: Record<string, unknown>,

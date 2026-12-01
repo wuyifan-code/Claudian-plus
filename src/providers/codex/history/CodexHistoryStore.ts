@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import type { ChatMessage, ContentBlock, ImageAttachment, ToolCallInfo } from '../../../core/types';
+import { yieldToMainThread } from '../../../utils/concurrency';
 import { extractUserDisplayContent } from '../../../utils/context';
 import {
   buildImageAttachmentFromBase64,
@@ -1531,10 +1532,6 @@ export interface CodexParsedTurn {
 }
 
 // Yields to the main thread so large transcript parsing never blocks the UI.
-function yieldToMainThread(): Promise<void> {
-  return new Promise<void>(resolve => window.setTimeout(resolve, 0));
-}
-
 // Shared turn-building core: format detection plus legacy/modern dispatch.
 function buildTurnsFromRecords(records: ParsedSessionRecord[]): CodexParsedTurn[] {
   // Detect format: legacy uses type=event, modern uses event_msg/response_item
