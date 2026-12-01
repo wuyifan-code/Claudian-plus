@@ -1,5 +1,6 @@
 import type { AgentDefinition, AgentFrontmatter } from '../../../core/types';
-import { extractStringArray, isRecord, normalizeStringArray, parseFrontmatter } from '../../../utils/frontmatter';
+import { extractStringArray, normalizeStringArray, parseFrontmatter } from '../../../utils/frontmatter';
+import { isRecord } from '../../../utils/guards';
 import { type ClaudeModelTier, isClaudeModelTier } from '../modelTiers';
 import { AGENT_PERMISSION_MODES, type AgentPermissionMode } from '../types/agent';
 

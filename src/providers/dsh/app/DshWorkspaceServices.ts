@@ -4,6 +4,7 @@ import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type { ProviderWorkspaceRegistration, ProviderWorkspaceServices } from '../../../core/providers/types';
 import { parseEnvironmentVariables } from '../../../utils/env';
+import { isRecord } from '../../../utils/guards';
 import type { DshModel } from '../models';
 import { DshHost } from '../runtime/DshHost';
 import { createNativeDshConnection } from '../runtime/DshNativeConnection';
@@ -18,11 +19,6 @@ export interface DshWorkspaceServices extends ProviderWorkspaceServices {
 const DshCliResolver = createStandardCliResolverClass({
   providerId: 'dsh', binaryName: 'dsh', getProviderSettings: getDshProviderSettings,
 });
-
-function record(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 function malformedCatalog(): never {
   throw new Error('Malformed DeepSeek Harness native model catalog.');
 }
@@ -44,7 +40,7 @@ function readCatalogFailures(value: unknown): CatalogFailure[] {
   if (!Array.isArray(value)) return [];
   const failures: CatalogFailure[] = [];
   for (const entry of value) {
-    if (!record(entry) || typeof entry.id !== 'string' || !entry.id.trim()
+    if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id.trim()
       || typeof entry.message !== 'string' || !entry.message.trim()) continue;
     const id = entry.id.trim();
     failures.push({
@@ -67,23 +63,23 @@ function catalogDiagnostics(failures: CatalogFailure[], modelCount: number): str
 }
 
 function flattenCatalog(value: unknown): { models: DshModel[]; failures: CatalogFailure[] } {
-  if (!record(value) || !Array.isArray(value.groups) || !Array.isArray(value.routableProviders)
+  if (!isRecord(value) || !Array.isArray(value.groups) || !Array.isArray(value.routableProviders)
     || !value.routableProviders.every(entry => typeof entry === 'string')) return malformedCatalog();
   const routable = new Set(value.routableProviders);
-  const nativeDefault = record(value.default) ? value.default : undefined;
+  const nativeDefault = isRecord(value.default) ? value.default : undefined;
   const models: DshModel[] = [];
   for (const group of value.groups as unknown[]) {
-    if (!record(group) || typeof group.id !== 'string' || !group.id.trim() || !Array.isArray(group.models)) return malformedCatalog();
+    if (!isRecord(group) || typeof group.id !== 'string' || !group.id.trim() || !Array.isArray(group.models)) return malformedCatalog();
     if (!routable.has(group.id)) continue;
     for (const entry of group.models as unknown[]) {
-      if (!record(entry) || typeof entry.id !== 'string' || !entry.id.trim() || typeof entry.name !== 'string') return malformedCatalog();
+      if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id.trim() || typeof entry.name !== 'string') return malformedCatalog();
       const model: DshModel = { provider: group.id, model: entry.id, label: entry.name };
       if (nativeDefault?.provider === group.id && nativeDefault.model === entry.id) model.isDefault = true;
       if (entry.reasoning !== undefined) {
-        if (!record(entry.reasoning) || !Array.isArray(entry.reasoning.efforts)) return malformedCatalog();
+        if (!isRecord(entry.reasoning) || !Array.isArray(entry.reasoning.efforts)) return malformedCatalog();
         model.reasoning = [];
         for (const effort of entry.reasoning.efforts as unknown[]) {
-          if (!record(effort) || typeof effort.id !== 'string' || !effort.id.trim()) return malformedCatalog();
+          if (!isRecord(effort) || typeof effort.id !== 'string' || !effort.id.trim()) return malformedCatalog();
           model.reasoning.push(effort.id);
         }
         if (typeof entry.reasoning.defaultEffort === 'string' && model.reasoning.includes(entry.reasoning.defaultEffort)) {

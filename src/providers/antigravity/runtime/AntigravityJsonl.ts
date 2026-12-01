@@ -1,6 +1,8 @@
 import { Buffer } from 'node:buffer';
 import { StringDecoder } from 'node:string_decoder';
 
+import { isRecord } from '../../../utils/guards';
+
 /**
  * Dependency-free NDJSON reader for the Antigravity CLI's `--output-format stream-json`
  * stdout. It turns any byte stream (a Node `Readable` is one) into per-line records and
@@ -91,7 +93,7 @@ export async function* parseAntigravityJsonlStream(
     }
     try {
       const parsed: unknown = JSON.parse(line);
-      if (!isJsonObject(parsed)) {
+      if (!isRecord(parsed)) {
         return {
           kind: 'error',
           raw: line,
@@ -174,11 +176,6 @@ function decodeUtf8Span(bytes: Uint8Array): string {
 function stripTrailingCarriageReturn(line: string): string {
   return line.endsWith('\r') ? line.slice(0, -1) : line;
 }
-
-function isJsonObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function describeJsonType(value: unknown): string {
   if (value === null) {
     return 'null';

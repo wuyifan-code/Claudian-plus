@@ -1,5 +1,6 @@
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { getConversationSearchText } from '../../utils/context';
+import { isRecord } from '../../utils/guards';
 import { ProviderRegistry } from '../providers/ProviderRegistry';
 import {
   type SessionMetadataListOptions,
@@ -29,11 +30,6 @@ export {
 const SAFE_METADATA_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SESSION_METADATA_READ_CONCURRENCY = 8;
 const SESSION_METADATA_PUBLISH_BATCH_SIZE = 16;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }

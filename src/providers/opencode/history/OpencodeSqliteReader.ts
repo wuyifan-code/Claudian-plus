@@ -1,6 +1,7 @@
 import { spawn as defaultSpawn } from 'node:child_process';
 
 import { findNodeExecutable } from '../../../utils/env';
+import { isRecord } from '../../../utils/guards';
 
 export type StoredRow = Record<string, unknown>;
 
@@ -101,7 +102,7 @@ function requireSqliteModule(): SqliteModule | null {
 
 function isSqliteModule(value: unknown): value is SqliteModule {
   return (
-    isPlainObject(value)
+    isRecord(value)
     && typeof value.DatabaseSync === 'function'
   );
 }
@@ -243,7 +244,7 @@ function runBufferedChild(
 function parseStoredSessionRows(value: string): StoredSessionRows | null {
   try {
     const parsed = JSON.parse(value || '{}') as unknown;
-    if (!isPlainObject(parsed)) {
+    if (!isRecord(parsed)) {
       return null;
     }
 
@@ -265,18 +266,13 @@ function parseStoredRows(value: string): StoredRow[] | null {
 
 function parseStoredRowsValue(value: unknown): StoredRow[] | null {
   return Array.isArray(value)
-    ? value.filter((row): row is StoredRow => isPlainObject(row))
+    ? value.filter((row): row is StoredRow => isRecord(row))
     : null;
 }
 
 function escapeSqlLiteral(value: string): string {
   return value.replaceAll('\'', '\'\'');
 }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function buildOpencodeMessageRowsSql(sessionIdExpression: string): string {
   return `
 with message_json as (

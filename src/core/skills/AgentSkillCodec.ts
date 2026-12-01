@@ -1,5 +1,6 @@
 import { parseYaml, stringifyYaml } from 'obsidian';
 
+import { isRecord } from '../../utils/guards';
 import type { AgentSkillInput } from './AgentSkill';
 import { AgentSkillValidationError, validateAgentSkillInput } from './validateAgentSkill';
 
@@ -18,11 +19,6 @@ export class AgentSkillCodecError extends Error {
     this.name = 'AgentSkillCodecError';
   }
 }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function parseFrontmatter(source: string): Record<string, unknown> {
   let parsed: unknown;
   try {

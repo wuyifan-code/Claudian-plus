@@ -3,6 +3,7 @@ import * as http from 'node:http';
 
 import type { App } from 'obsidian';
 
+import { isRecord } from '../../utils/guards';
 import { commitCanvasWrite, undoLastCanvasWrite } from './CanvasWriteHistory';
 import { buildObsidianGraphNeighbors, buildObsidianLinks } from './links';
 import {
@@ -337,11 +338,6 @@ function requiredString(value: unknown, field: string): string {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${field} must be a non-empty string.`);
   return value.trim();
 }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function toBridgeError(error: unknown): { code: string; message: string } {
   if (error instanceof NativeToolUnavailableError) return { code: error.code, message: error.message };
   return { code: 'TOOL_ERROR', message: error instanceof Error ? error.message : String(error) };

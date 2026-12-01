@@ -13,6 +13,7 @@
  */
 
 import type { SessionMetadata } from '../../../../core/types/chat';
+import { isPlainObject } from '../../../../utils/guards';
 import { type UiStateStore, uiStateStore } from './stateStore';
 
 export const UI_STATE_FLUSH_DEBOUNCE_MS = 500;
@@ -35,13 +36,6 @@ export interface UiStatePersistenceHost {
 export interface UiStateOwnerRenderer {
   setUiOwnerId(ownerId: string | undefined): void;
 }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const proto: unknown = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-}
-
 /** True for values JSON can round-trip: what a metadata file may legally hold. */
 export function isJsonSafeValue(value: unknown, seen: Set<object> = new Set()): boolean {
   if (value === null) return true;

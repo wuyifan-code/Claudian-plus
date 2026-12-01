@@ -4,6 +4,8 @@ import { request } from 'node:http';
 
 import WebSocket from 'ws';
 
+import { isRecord } from '../../../utils/guards';
+
 export interface DshRemoteClientOptions {
   requestTimeoutMs?: number;
   maxResponseBytes?: number;
@@ -11,11 +13,6 @@ export interface DshRemoteClientOptions {
 }
 
 type Stream = { onValue: (value: unknown) => void; onError: (error: Error) => void; onEnd?: () => void; cleanup?: () => void };
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 }
@@ -165,7 +162,7 @@ export class DshRemoteClient {
           if (settled) return;
           try {
             const envelope: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            if (!record(envelope) || envelope.type !== 'server-response' || envelope.rpcId !== rpcId || !record(envelope.result)) {
+            if (!isRecord(envelope) || envelope.type !== 'server-response' || envelope.rpcId !== rpcId || !isRecord(envelope.result)) {
               throw new Error('Invalid DSH Remote response');
             }
             const result = envelope.result;
@@ -227,13 +224,13 @@ export class DshRemoteClient {
   }
 
   private isFailure(value: unknown): value is { code: string; message: string; details: Record<string, unknown> } {
-    return record(value) && typeof value.code === 'string' && typeof value.message === 'string' && record(value.details);
+    return isRecord(value) && typeof value.code === 'string' && typeof value.message === 'string' && isRecord(value.details);
   }
 
   private receive(text: string, isBinary: boolean): void {
     let frame: unknown;
     try { if (isBinary) throw new Error(); frame = JSON.parse(text); } catch { this.invalidCarrier(); return; }
-    if (!record(frame) || typeof frame.streamId !== 'string' || !frame.streamId) { this.invalidCarrier(); return; }
+    if (!isRecord(frame) || typeof frame.streamId !== 'string' || !frame.streamId) { this.invalidCarrier(); return; }
     const streamId = frame.streamId;
     const stream = this.streams.get(streamId);
     if (!stream) return;

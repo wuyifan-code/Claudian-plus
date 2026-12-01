@@ -8,6 +8,7 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { isRecord } from '../../../utils/guards';
 import { expandHomePath } from '../../../utils/path';
 import {
   OPENCODE_BUILD_MODE_ID,
@@ -177,7 +178,7 @@ export function buildOpencodeManagedConfig(
       ? baseConfig.$schema
       : 'https://opencode.ai/config.json',
   };
-  const existingAgents = isPlainObject(baseConfig.agent)
+  const existingAgents = isRecord(baseConfig.agent)
     ? { ...baseConfig.agent }
     : {};
   const nextAgents: Record<string, unknown> = { ...existingAgents };
@@ -187,12 +188,12 @@ export function buildOpencodeManagedConfig(
 
   for (const agentConfig of agentConfigs) {
     const existingAgentValue = existingAgents[agentConfig.id];
-    const existingAgent = isPlainObject(existingAgentValue)
+    const existingAgent = isRecord(existingAgentValue)
       ? { ...existingAgentValue }
       : {};
     nextAgents[agentConfig.id] = {
       ...existingAgent,
-      ...(isPlainObject(agentConfig.definition) ? agentConfig.definition : {}),
+      ...(isRecord(agentConfig.definition) ? agentConfig.definition : {}),
       prompt: `{file:${systemPromptPath}}`,
     };
   }
@@ -209,8 +210,8 @@ export function buildOpencodeManagedConfig(
   }
 
   if (portableObsidianMcp) {
-    const mcp = isPlainObject(config.mcp) ? { ...config.mcp } : {};
-    const legacyServers = isPlainObject(mcp.servers) ? mcp.servers : null;
+    const mcp = isRecord(config.mcp) ? { ...config.mcp } : {};
+    const legacyServers = isRecord(mcp.servers) ? mcp.servers : null;
     if (legacyServers) {
       // OpenCode >= 1.18 requires MCP servers as a flat `mcp.<name>` map.
       // Migrate the legacy `mcp.servers.<name>` wrapper without clobbering
@@ -222,10 +223,10 @@ export function buildOpencodeManagedConfig(
         }
       }
     }
-    const existingObsidianServer = isPlainObject(mcp['claudian-plus-obsidian'])
+    const existingObsidianServer = isRecord(mcp['claudian-plus-obsidian'])
       ? mcp['claudian-plus-obsidian']
       : {};
-    const existingEnvironment = isPlainObject(existingObsidianServer.environment)
+    const existingEnvironment = isRecord(existingObsidianServer.environment)
       ? existingObsidianServer.environment
       : {};
     mcp['claudian-plus-obsidian'] = {
@@ -248,7 +249,7 @@ export function buildOpencodeManagedConfig(
     };
     config.mcp = mcp;
 
-    const permission = isPlainObject(config.permission) ? { ...config.permission } : {};
+    const permission = isRecord(config.permission) ? { ...config.permission } : {};
     // OpenCode keeps hyphens when normalizing MCP server names, so these keys
     // match `claudian-plus-obsidian_<tool>` exactly.
     permission['claudian-plus-obsidian_canvas_write'] = 'ask';
@@ -289,16 +290,11 @@ async function loadOpencodeBaseConfig(
   try {
     const rawConfig = await fs.readFile(resolvedPath, 'utf8');
     const parsedConfig = JSON.parse(rawConfig) as unknown;
-    return isPlainObject(parsedConfig) ? parsedConfig : {};
+    return isRecord(parsedConfig) ? parsedConfig : {};
   } catch {
     return {};
   }
 }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function normalizeSystemPrompt(systemPrompt: string): string {
   return systemPrompt.endsWith('\n') ? systemPrompt : `${systemPrompt}\n`;
 }

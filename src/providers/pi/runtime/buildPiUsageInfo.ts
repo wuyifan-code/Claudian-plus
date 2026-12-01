@@ -1,23 +1,24 @@
 import type { UsageInfo } from '../../../core/types';
+import { asRecordOrEmpty, readFiniteNumber } from '../../../utils/guards';
 
 export function buildPiUsageInfo(
   response: unknown,
   model: string | null,
   fallbackContextWindow = 200_000,
 ): UsageInfo | null {
-  const stats = getRecord(response);
-  const contextUsage = getRecord(stats.contextUsage ?? stats.context_usage ?? stats);
-  const providerContextWindow = getNumber(contextUsage.contextWindow)
-    ?? getNumber(contextUsage.context_window)
-    ?? getNumber(contextUsage.window);
+  const stats = asRecordOrEmpty(response);
+  const contextUsage = asRecordOrEmpty(stats.contextUsage ?? stats.context_usage ?? stats);
+  const providerContextWindow = readFiniteNumber(contextUsage.contextWindow)
+    ?? readFiniteNumber(contextUsage.context_window)
+    ?? readFiniteNumber(contextUsage.window);
   const contextWindow = providerContextWindow ?? fallbackContextWindow;
-  const contextTokens = getNumber(contextUsage.contextTokens)
-    ?? getNumber(contextUsage.context_tokens)
-    ?? getNumber(contextUsage.tokens)
-    ?? getNumber(contextUsage.used)
+  const contextTokens = readFiniteNumber(contextUsage.contextTokens)
+    ?? readFiniteNumber(contextUsage.context_tokens)
+    ?? readFiniteNumber(contextUsage.tokens)
+    ?? readFiniteNumber(contextUsage.used)
     ?? 0;
-  const inputTokens = getNumber(contextUsage.inputTokens)
-    ?? getNumber(contextUsage.input_tokens)
+  const inputTokens = readFiniteNumber(contextUsage.inputTokens)
+    ?? readFiniteNumber(contextUsage.input_tokens)
     ?? contextTokens;
 
   if (contextTokens === 0 && inputTokens === 0) {
@@ -25,11 +26,11 @@ export function buildPiUsageInfo(
   }
 
   return {
-    cacheCreationInputTokens: getNumber(contextUsage.cacheCreationInputTokens)
-      ?? getNumber(contextUsage.cache_creation_input_tokens)
+    cacheCreationInputTokens: readFiniteNumber(contextUsage.cacheCreationInputTokens)
+      ?? readFiniteNumber(contextUsage.cache_creation_input_tokens)
       ?? 0,
-    cacheReadInputTokens: getNumber(contextUsage.cacheReadInputTokens)
-      ?? getNumber(contextUsage.cache_read_input_tokens)
+    cacheReadInputTokens: readFiniteNumber(contextUsage.cacheReadInputTokens)
+      ?? readFiniteNumber(contextUsage.cache_read_input_tokens)
       ?? 0,
     contextTokens,
     contextWindow,
@@ -37,7 +38,7 @@ export function buildPiUsageInfo(
     inputTokens,
     ...(model ? { model } : {}),
     percentage: normalizePiUsagePercentage(
-      getNumber(contextUsage.percentage),
+      readFiniteNumber(contextUsage.percentage),
       contextTokens,
       contextWindow,
     ),
@@ -56,14 +57,4 @@ function normalizePiUsagePercentage(
     : rawPercentage;
 
   return Math.min(100, Math.max(0, Math.round(wholePercentage)));
-}
-
-function getRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
-}
-
-function getNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }

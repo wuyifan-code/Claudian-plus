@@ -168,11 +168,6 @@ export function extractBoolean(
   if (typeof val === 'boolean') return val;
   return undefined;
 }
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return value != null && typeof value === 'object' && !Array.isArray(value);
-}
-
 const MAX_SLUG_LENGTH = 64;
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 const YAML_RESERVED_WORDS = new Set(['true', 'false', 'null', 'yes', 'no', 'on', 'off']);

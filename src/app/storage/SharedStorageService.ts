@@ -7,12 +7,8 @@ import { normalizeTabManagerState } from '../../core/bootstrap/tabManagerState';
 import type { AppTabManagerState } from '../../core/providers/types';
 import { CachedVaultAdapter } from '../../core/storage/CachedVaultAdapter';
 import type { VaultFileAdapter } from '../../core/storage/VaultFileAdapter';
+import { isRecord } from '../../utils/guards';
 import { ClaudianPlusSettingsStorage, type StoredClaudianPlusSettings } from '../settings/ClaudianPlusSettingsStorage';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 export class SharedStorageService implements SharedAppStorage {
   readonly claudianPlusSettings: ClaudianPlusSettingsStorage;
   readonly sessions: SessionStorage;

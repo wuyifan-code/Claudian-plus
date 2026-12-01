@@ -1,8 +1,8 @@
 import type { StreamChunk, UsageInfo } from '../../../core/types';
+import { isRecord } from '../../../utils/guards';
 import {
   ANTIGRAVITY_TOOL_STEP_TYPE,
   buildAntigravityToolKey,
-  isRecord,
   readAntigravityToolInfo,
 } from './antigravityToolNormalization';
 

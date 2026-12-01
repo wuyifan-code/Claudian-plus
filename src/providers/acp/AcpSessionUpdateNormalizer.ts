@@ -1,5 +1,6 @@
 import { stripInjectedPromptContext } from '../../core/prompt/injectedContext';
 import type { SlashCommand, StreamChunk } from '../../core/types';
+import { isRecord } from '../../utils/guards';
 import type {
   AcpAvailableCommand,
   AcpContentBlock,
@@ -268,7 +269,7 @@ function normalizeToolName(title?: string | null, kind?: string | null): string 
 }
 
 function normalizeToolInput(rawInput: unknown): Record<string, unknown> {
-  if (isPlainObject(rawInput)) {
+  if (isRecord(rawInput)) {
     return rawInput;
   }
   if (rawInput === undefined) {
@@ -354,11 +355,6 @@ function formatUnknownValue(value: unknown): string {
     return '[unserializable]';
   }
 }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 // Tri-state: undefined when the field is absent, null when present but unparseable, number on success.
 function parseIsoDate(value?: string | null): number | null | undefined {
   if (value === undefined) {

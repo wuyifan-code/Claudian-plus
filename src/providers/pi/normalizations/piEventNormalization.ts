@@ -1,4 +1,5 @@
 import type { StreamChunk } from '../../../core/types';
+import { readString } from '../../../utils/guards';
 import {
   extractPiToolTextContent,
   getPiToolId,
@@ -45,7 +46,7 @@ export function normalizePiRpcEvent(
     case 'auto_retry_end':
       return [{ type: 'notice', content: 'Pi retry finished.', level: 'info' }];
     case 'extension_error':
-      return [{ type: 'notice', content: getString(event.error) ?? 'Pi extension error.', level: 'warning' }];
+      return [{ type: 'notice', content: readString(event.error) ?? 'Pi extension error.', level: 'warning' }];
     default:
       return [];
   }
@@ -74,22 +75,22 @@ function normalizeMessageUpdate(event: Record<string, unknown>): StreamChunk[] {
   const assistantEvent = getNestedRecord(event, 'assistantMessageEvent')
     ?? getNestedRecord(event, 'assistant_message_event')
     ?? event;
-  const textDelta = getString(assistantEvent.text_delta)
-    ?? getString(assistantEvent.textDelta)
+  const textDelta = readString(assistantEvent.text_delta)
+    ?? readString(assistantEvent.textDelta)
     ?? (
       assistantEvent.type === 'text_delta'
-        ? getString(assistantEvent.delta)
+        ? readString(assistantEvent.delta)
         : null
     );
   if (textDelta) {
     return [{ type: 'text', content: textDelta }];
   }
 
-  const thinkingDelta = getString(assistantEvent.thinking_delta)
-    ?? getString(assistantEvent.thinkingDelta)
+  const thinkingDelta = readString(assistantEvent.thinking_delta)
+    ?? readString(assistantEvent.thinkingDelta)
     ?? (
       assistantEvent.type === 'thinking_delta'
-        ? getString(assistantEvent.delta)
+        ? readString(assistantEvent.delta)
         : null
     );
   if (thinkingDelta) {
@@ -172,18 +173,13 @@ function getNestedRecord(
     ? value as Record<string, unknown>
     : null;
 }
-
-function getString(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
 function getStringField(
   records: Array<Record<string, unknown>>,
   keys: string[],
 ): string | null {
   for (const record of records) {
     for (const key of keys) {
-      const value = getString(record[key]);
+      const value = readString(record[key]);
       if (value) {
         return value;
       }

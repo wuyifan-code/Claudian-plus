@@ -12,6 +12,7 @@ import type {
   ToolCallInfo,
 } from '../../../core/types';
 import { extractDiffData } from '../../../utils/diff';
+import { isRecord } from '../../../utils/guards';
 import { readAntigravitySessionState } from '../types';
 import {
   type AntigravityHistoryRecord,
@@ -426,8 +427,4 @@ function buildAssistantMessage(accumulator: AssistantTurnAccumulator): ChatMessa
     message.toolCalls = accumulator.toolCalls;
   }
   return message;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

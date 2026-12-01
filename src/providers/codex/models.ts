@@ -2,6 +2,7 @@ import {
   DEFAULT_REASONING_VALUE,
   resolvePreferredReasoningDefault,
 } from '../../core/providers/reasoning';
+import { isRecord } from '../../utils/guards';
 import { toCodexRuntimeModelId } from './modelSelection';
 import { formatCodexModelLabel } from './types/models';
 
@@ -29,11 +30,6 @@ export interface CodexDiscoveredModel {
 }
 
 const DEFAULT_INPUT_MODALITIES: Array<'text' | 'image'> = ['text', 'image'];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 function normalizeNonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;

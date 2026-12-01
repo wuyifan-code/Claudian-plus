@@ -6,6 +6,7 @@ import { isWriteEditTool, TOOL_ASK_USER_QUESTION } from '../../../core/tools/too
 import type { ChatMessage, ContentBlock, ImageAttachment, ToolCallInfo } from '../../../core/types';
 import { extractUserQuery } from '../../../utils/context';
 import { extractDiffData } from '../../../utils/diff';
+import { isRecord, readString } from '../../../utils/guards';
 import {
   buildImageAttachmentFromBase64,
   parseImageDataUri,
@@ -75,7 +76,7 @@ export function mapOpencodeMessages(
     } catch (error) {
       mappedMessages.push(createOpencodeHydrationDiagnosticMessage({
         ...context,
-        messageId: getString(message.info.id) ?? undefined,
+        messageId: readString(message.info.id) ?? undefined,
         reason: formatUnknownError(error),
       }));
     }
@@ -91,8 +92,8 @@ function hydrateStoredMessages(
   const partsByMessage = new Map<string, StoredRow[]>();
 
   for (const row of partRows) {
-    const messageId = getString(row.message_id);
-    const id = getString(row.id);
+    const messageId = readString(row.message_id);
+    const id = readString(row.id);
     const data = parseJsonObject(row.data);
     if (!messageId || !id || !data) {
       continue;
@@ -104,7 +105,7 @@ function hydrateStoredMessages(
   }
 
   return messageRows.flatMap((row) => {
-    const id = getString(row.id);
+    const id = readString(row.id);
     if (!id) {
       return [];
     }
@@ -130,8 +131,8 @@ function mapStoredMessage(
   message: StoredMessage,
   context: OpencodeHydrationDiagnosticContext,
 ): ChatMessage | null {
-  const role = getString(message.info.role);
-  const id = getString(message.info.id);
+  const role = readString(message.info.role);
+  const id = readString(message.info.id);
   if (!id) {
     return null;
   }
@@ -315,9 +316,9 @@ function buildAssistantContentBlocks(parts: StoredRow[]): ContentBlock[] {
   const blocks: ContentBlock[] = [];
 
   for (const part of parts) {
-    switch (getString(part.type)) {
+    switch (readString(part.type)) {
       case 'reasoning': {
-        const text = getString(part.text)?.trim();
+        const text = readString(part.text)?.trim();
         if (!text) {
           break;
         }
@@ -329,7 +330,7 @@ function buildAssistantContentBlocks(parts: StoredRow[]): ContentBlock[] {
         break;
       }
       case 'text': {
-        const text = getString(part.text);
+        const text = readString(part.text);
         if (!text || getBoolean(part.ignored)) {
           break;
         }
@@ -340,7 +341,7 @@ function buildAssistantContentBlocks(parts: StoredRow[]): ContentBlock[] {
         break;
       }
       case 'tool': {
-        const toolId = getString(part.callID);
+        const toolId = readString(part.callID);
         if (!toolId) {
           break;
         }
@@ -358,21 +359,21 @@ function buildAssistantContentBlocks(parts: StoredRow[]): ContentBlock[] {
 
 function buildAssistantToolCalls(parts: StoredRow[]): ToolCallInfo[] {
   return parts.flatMap((part) => {
-    if (getString(part.type) !== 'tool') {
+    if (readString(part.type) !== 'tool') {
       return [];
     }
 
-    const id = getString(part.callID);
-    const rawName = getString(part.tool);
+    const id = readString(part.callID);
+    const rawName = readString(part.tool);
     const state = getObject(part.state);
-    const status = mapToolStatus(getString(state?.status));
+    const status = mapToolStatus(readString(state?.status));
     if (!id || !rawName || !status) {
       return [];
     }
 
     const input = normalizeOpencodeToolInput(rawName, getObject(state?.input) ?? {});
     const name = normalizeOpencodeToolName(rawName);
-    const result = getString(state?.output) ?? getString(state?.error) ?? undefined;
+    const result = readString(state?.output) ?? readString(state?.error) ?? undefined;
     const toolUseResult = normalizeOpencodeToolUseResult(rawName, input, {
       ...(result ? { output: result } : {}),
       ...(getObject(state?.metadata) ? { metadata: getObject(state?.metadata) } : {}),
@@ -404,8 +405,8 @@ function buildAssistantToolCalls(parts: StoredRow[]): ToolCallInfo[] {
 
 function getJoinedTextParts(parts: StoredRow[]): string {
   return parts
-    .filter((part) => getString(part.type) === 'text' && !getBoolean(part.ignored))
-    .map((part) => getString(part.text) ?? '')
+    .filter((part) => readString(part.type) === 'text' && !getBoolean(part.ignored))
+    .map((part) => readString(part.text) ?? '')
     .join('');
 }
 
@@ -413,12 +414,12 @@ function buildUserImages(parts: StoredRow[], messageId: string): ImageAttachment
   const images: ImageAttachment[] = [];
 
   for (const part of parts) {
-    if (getString(part.type) !== 'file') {
+    if (readString(part.type) !== 'file') {
       continue;
     }
 
-    const parsed = parseImageDataUri(getString(part.url));
-    const mime = getString(part.mime);
+    const parsed = parseImageDataUri(readString(part.url));
+    const mime = readString(part.mime);
     const mediaType = parsed?.mediaType ?? mime;
     const data = parsed?.data;
     if (!data || !mediaType) {
@@ -429,7 +430,7 @@ function buildUserImages(parts: StoredRow[], messageId: string): ImageAttachment
       data,
       id: `opencode-img-${messageId}-${images.length}`,
       mediaType,
-      name: getString(part.filename) ?? getString(part.name) ?? `image-${images.length + 1}.${String(mediaType).split('/')[1] ?? 'img'}`,
+      name: readString(part.filename) ?? readString(part.name) ?? `image-${images.length + 1}.${String(mediaType).split('/')[1] ?? 'img'}`,
     });
     if (image) {
       images.push(image);
@@ -470,28 +471,18 @@ function parseJsonObject(value: unknown): StoredRow | null {
 
   try {
     const parsed = JSON.parse(value) as unknown;
-    return isPlainObject(parsed) ? parsed : null;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function getBoolean(value: unknown): boolean {
   return value === true;
 }
 
 function getObject(value: unknown): StoredRow | null {
-  return isPlainObject(value) ? value : null;
+  return isRecord(value) ? value : null;
 }
-
-function getString(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
 function getNumber(value: unknown): number | null {
   return typeof value === 'number' ? value : null;
 }
@@ -502,7 +493,7 @@ function getNestedNumber(
 ): number | null {
   let current: unknown = value;
   for (const key of keys) {
-    if (!isPlainObject(current)) {
+    if (!isRecord(current)) {
       return null;
     }
     current = current[key];

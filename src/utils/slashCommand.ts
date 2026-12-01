@@ -3,10 +3,10 @@ import {
   extractBoolean,
   extractString,
   extractStringArray,
-  isRecord,
   parseFrontmatter,
   validateSlugName,
 } from './frontmatter';
+import { isRecord } from './guards';
 
 export interface ParsedSlashCommandContent {
   description?: string;

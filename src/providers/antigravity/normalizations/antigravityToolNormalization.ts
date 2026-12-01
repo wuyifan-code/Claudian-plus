@@ -1,3 +1,4 @@
+import { isRecord } from '../../../utils/guards';
 export const ANTIGRAVITY_TOOL_STEP_TYPE = 'tool';
 
 export interface AntigravityToolKeyParts {
@@ -62,8 +63,4 @@ function readToolError(value: unknown): AntigravityToolErrorInfo | null {
     type: typeof value.type === 'string' && value.type.length > 0 ? value.type : 'unknown',
     message: value.message,
   };
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

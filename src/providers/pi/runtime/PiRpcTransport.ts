@@ -1,5 +1,6 @@
 import type { Readable, Writable } from 'node:stream';
 
+import { isRecord } from '../../../utils/guards';
 import { subscribePiJsonlLines, writePiJsonl } from './PiJsonl';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -184,7 +185,7 @@ export class PiRpcTransport {
     let record: PiRpcRecord;
     try {
       const parsed = JSON.parse(line) as unknown;
-      if (!isPlainObject(parsed)) {
+      if (!isRecord(parsed)) {
         return;
       }
       record = parsed;
@@ -236,8 +237,4 @@ export class PiRpcTransport {
     }
     this.pending.clear();
   }
-}
-
-function isPlainObject(value: unknown): value is PiRpcRecord {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

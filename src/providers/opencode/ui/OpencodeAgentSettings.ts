@@ -3,6 +3,7 @@ import { Modal, Notice, setIcon, Setting } from 'obsidian';
 
 import { localeText } from '../../../i18n/i18n';
 import { confirmDelete } from '../../../shared/modals/ConfirmModal';
+import { isRecord } from '../../../utils/guards';
 import type { OpencodeAgentStorage } from '../storage/OpencodeAgentStorage';
 import type { OpencodeAgentDefinition } from '../types/agent';
 
@@ -552,7 +553,7 @@ function parseOptionalJsonObject(
     return parsed.error ? { error: parsed.error } : {};
   }
 
-  if (!isJsonObject(parsed.value)) {
+  if (!isRecord(parsed.value)) {
     return { error: localeText(`${label} 必须是 JSON 对象`, `${label} must be a JSON object`) };
   }
 
@@ -573,8 +574,4 @@ function parseOptionalJsonObjectOfBooleans(
   }
 
   return { value: parsed.value as Record<string, boolean> };
-}
-
-function isJsonObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

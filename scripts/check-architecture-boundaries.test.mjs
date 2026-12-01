@@ -311,6 +311,22 @@ test('features and shared UI do not hardcode concrete provider IDs', () => {
   assert.deepEqual(violations, []);
 });
 
+test('canonical runtime record guards live only in src/utils/guards.ts', () => {
+  const banned = new Set(['isRecord', 'isPlainObject', 'isJsonObject']);
+  const violations = [];
+  for (const [file, content] of graph.rawContents.entries()) {
+    if (file === 'src/utils/guards.ts') continue;
+    const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    for (const stmt of sf.statements) {
+      if (ts.isFunctionDeclaration(stmt) && stmt.name && banned.has(stmt.name.text)) {
+        const line = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
+        violations.push(`${file}:${line} (${stmt.name.text})`);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
 test('no source module statically imports an externalized package at load time', () => {
   // The build externalizes @modelcontextprotocol/sdk (bundling it costs ~835 KB and
   // would blow the bundle ceiling, and the installed plugin folder ships only

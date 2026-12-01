@@ -1,4 +1,5 @@
 import type { StreamChunk } from '../../../core/types';
+import { readNonEmptyString } from '../../../utils/guards';
 import type { PiRpcRecord, PiRpcTransport } from './PiRpcTransport';
 
 export interface PiExtensionUiSelectRequest extends PiRpcRecord {
@@ -49,7 +50,7 @@ export class PiExtensionUiBridge {
       return false;
     }
 
-    const method = getString(request.method) ?? getString(request.action) ?? getString(request.uiType);
+    const method = readNonEmptyString(request.method) ?? readNonEmptyString(request.action) ?? readNonEmptyString(request.uiType);
     switch (method) {
       case 'select':
         this.handleDialog(request, (renderer, signal) =>
@@ -71,7 +72,7 @@ export class PiExtensionUiBridge {
         this.renderer?.notify(request);
         this.emit?.({
           type: 'notice',
-          content: getString(request.message) ?? getString(request.title) ?? 'Pi extension notification.',
+          content: readNonEmptyString(request.message) ?? readNonEmptyString(request.title) ?? 'Pi extension notification.',
           level: 'info',
         });
         return true;
@@ -112,7 +113,7 @@ export class PiExtensionUiBridge {
       signal: AbortSignal,
     ) => Promise<Record<string, unknown>>,
   ): void {
-    const id = getString(request.id);
+    const id = readNonEmptyString(request.id);
     if (!id || !this.renderer) {
       this.sendCancellation(request);
       return;
@@ -137,7 +138,7 @@ export class PiExtensionUiBridge {
   }
 
   private sendCancellation(request: PiRpcRecord): void {
-    const id = getString(request.id);
+    const id = readNonEmptyString(request.id);
     if (id) {
       this.sendResponse(id, { cancelled: true });
     }
@@ -154,8 +155,4 @@ export class PiExtensionUiBridge {
 
 function requireDialogRequest<T extends PiRpcRecord & { id: string }>(request: PiRpcRecord): T {
   return request as T;
-}
-
-function getString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }

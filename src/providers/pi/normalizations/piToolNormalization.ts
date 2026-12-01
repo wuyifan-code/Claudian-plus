@@ -7,6 +7,7 @@ import {
   TOOL_READ,
   TOOL_WRITE,
 } from '../../../core/tools/toolNames';
+import { isRecord } from '../../../utils/guards';
 
 const PI_BUILT_IN_TOOL_NAMES: Record<string, string> = {
   bash: TOOL_BASH,
@@ -30,7 +31,7 @@ export function extractPiToolTextContent(value: unknown): string {
       .join('\n');
   }
 
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return '';
   }
 
@@ -43,10 +44,10 @@ export function extractPiToolTextContent(value: unknown): string {
   if (Array.isArray(value.content)) {
     return extractPiToolTextContent(value.content);
   }
-  if (isPlainObject(value.partialResult)) {
+  if (isRecord(value.partialResult)) {
     return extractPiToolTextContent(value.partialResult.content);
   }
-  if (isPlainObject(value.result)) {
+  if (isRecord(value.result)) {
     return extractPiToolTextContent(value.result.content ?? value.result);
   }
 
@@ -54,7 +55,7 @@ export function extractPiToolTextContent(value: unknown): string {
 }
 
 export function normalizePiToolInput(value: unknown, toolName?: string): Record<string, unknown> {
-  const input = isPlainObject(value) ? { ...value } : {};
+  const input = isRecord(value) ? { ...value } : {};
   const normalizedToolName = toolName ? normalizePiToolName(toolName) : '';
 
   if (
@@ -90,8 +91,4 @@ function firstString(...values: unknown[]): string | undefined {
     }
   }
   return undefined;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

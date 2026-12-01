@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
 import { isPathWithinRoot } from '../../../core/storage/pathContainment';
+import { isRecord } from '../../../utils/guards';
 
 /**
  * Schema version of the provider-owned replay cache. Bump when the record
@@ -268,7 +269,7 @@ function parseAntigravityHistoryRecord(line: string): AntigravityHistoryRecord |
   } catch {
     return null;
   }
-  if (!isPlainObject(parsed)) {
+  if (!isRecord(parsed)) {
     return null;
   }
   if (parsed.v !== ANTIGRAVITY_HISTORY_SCHEMA_VERSION || parsed.provider !== PROVIDER_MARKER) {
@@ -292,7 +293,7 @@ function parseAntigravityHistoryRecord(line: string): AntigravityHistoryRecord |
     case 'tool_use':
       return typeof parsed.toolId === 'string'
         && typeof parsed.toolName === 'string'
-        && isPlainObject(parsed.input)
+        && isRecord(parsed.input)
         ? {
             ...base,
             kind: 'tool_use',
@@ -311,7 +312,7 @@ function parseAntigravityHistoryRecord(line: string): AntigravityHistoryRecord |
             toolId: parsed.toolId,
             content: parsed.content,
             isError: parsed.isError,
-            ...(isPlainObject(parsed.toolUseResult) ? { toolUseResult: parsed.toolUseResult } : {}),
+            ...(isRecord(parsed.toolUseResult) ? { toolUseResult: parsed.toolUseResult } : {}),
           }
         : null;
     default:
@@ -535,8 +536,4 @@ export class AntigravityHistoryStore {
     }).catch(() => undefined);
     return queued;
   }
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

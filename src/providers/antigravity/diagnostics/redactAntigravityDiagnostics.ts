@@ -1,3 +1,4 @@
+import { isRecord, readNonEmptyString } from '../../../utils/guards';
 import type { AntigravityLastFailure } from '../lastFailure';
 import { normalizeAntigravityLastFailure } from '../lastFailure';
 import { ANTIGRAVITY_PROVIDER_ID } from '../runtime/AntigravityLaunchSpec';
@@ -47,18 +48,8 @@ export interface AntigravityDiagnosticsInput {
   pluginVersion?: string | null;
   /** Already-resolved CLI path, or null when resolution failed. */
   resolvedCliPath?: string | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-function readString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-function readBoundedText(value: unknown, fallback: string): string {
-  const text = readString(value);
+}function readBoundedText(value: unknown, fallback: string): string {
+  const text = readNonEmptyString(value);
   return text ? redactAntigravityText(text).slice(0, MAX_TEXT_LENGTH) : fallback;
 }
 
@@ -68,7 +59,7 @@ function readSlug(value: unknown, fallback: string): string {
 
 function projectCli(value: unknown): AntigravityDiagnosticsCliInfo {
   const cli = isRecord(value) ? value : {};
-  const candidate = readString(cli.executable) ?? readString(cli.path) ?? '';
+  const candidate = readNonEmptyString(cli.executable) ?? readNonEmptyString(cli.path) ?? '';
   const executable = redactAntigravityText(basenameAntigravityPath(candidate));
   const resolved = cli.resolved === true && executable !== '';
   return { resolved, executable: resolved ? executable : null };

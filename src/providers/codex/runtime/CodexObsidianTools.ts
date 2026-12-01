@@ -18,6 +18,7 @@ import {
   writeProperties,
 } from '../../../core/obsidian';
 import type { ApprovalCallback, ApprovalDecision } from '../../../core/runtime/types';
+import { isRecord } from '../../../utils/guards';
 import type { CodexDynamicToolRegistration } from './CodexDynamicToolRegistry';
 
 export const CODEX_OBSIDIAN_TOOL_NAMESPACE = 'obsidian';
@@ -29,11 +30,6 @@ const MAX_RESULT_CHARS = 60_000;
 const MAX_WRITE_OPERATIONS = 100;
 
 type JsonRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function objectArguments(value: unknown): JsonRecord {
   if (!isRecord(value)) {
     throw new Error('Tool arguments must be a JSON object.');

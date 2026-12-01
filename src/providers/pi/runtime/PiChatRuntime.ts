@@ -42,6 +42,7 @@ import type {
   UsageInfo,
 } from '../../../core/types';
 import { parseEnvironmentVariables } from '../../../utils/env';
+import { asRecordOrEmpty, readNonEmptyString } from '../../../utils/guards';
 import { getVaultPath } from '../../../utils/path';
 import { PI_PROVIDER_CAPABILITIES } from '../capabilities';
 import {
@@ -943,21 +944,21 @@ export class PiChatRuntime implements ChatRuntime {
 
   private applyStateResponse(response: unknown): void {
     const state = extractStateRecord(response);
-    this.sessionId = getString(state.sessionId)
-      ?? getString(state.session_id)
-      ?? getString(getRecord(state.session)?.id)
+    this.sessionId = readNonEmptyString(state.sessionId)
+      ?? readNonEmptyString(state.session_id)
+      ?? readNonEmptyString(asRecordOrEmpty(state.session)?.id)
       ?? this.sessionId;
-    this.sessionFile = getString(state.sessionFile)
-      ?? getString(state.session_file)
-      ?? getString(state.sessionPath)
-      ?? getString(state.session_path)
-      ?? getString(state.path)
+    this.sessionFile = readNonEmptyString(state.sessionFile)
+      ?? readNonEmptyString(state.session_file)
+      ?? readNonEmptyString(state.sessionPath)
+      ?? readNonEmptyString(state.session_path)
+      ?? readNonEmptyString(state.path)
       ?? this.sessionFile;
-    this.leafEntryId = getString(state.leafEntryId)
-      ?? getString(state.leaf_entry_id)
+    this.leafEntryId = readNonEmptyString(state.leafEntryId)
+      ?? readNonEmptyString(state.leaf_entry_id)
       ?? this.leafEntryId;
-    this.parentSession = getString(state.parentSession)
-      ?? getString(state.parent_session)
+    this.parentSession = readNonEmptyString(state.parentSession)
+      ?? readNonEmptyString(state.parent_session)
       ?? this.parentSession;
   }
 
@@ -1304,24 +1305,24 @@ export class PiChatRuntime implements ChatRuntime {
 function normalizePiRuntimeCommands(response: unknown): SlashCommand[] {
   const records = Array.isArray(response)
     ? response
-    : Array.isArray(getRecord(response).commands)
-    ? getRecord(response).commands as unknown[]
+    : Array.isArray(asRecordOrEmpty(response).commands)
+    ? asRecordOrEmpty(response).commands as unknown[]
     : [];
   const commands: SlashCommand[] = [];
   const seen = new Set<string>();
 
   for (const record of records) {
-    const entry = getRecord(record);
-    const name = getString(entry.name)?.replace(/^\/+/, '');
+    const entry = asRecordOrEmpty(record);
+    const name = readNonEmptyString(entry.name)?.replace(/^\/+/, '');
     if (!name || seen.has(name.toLowerCase())) {
       continue;
     }
 
     seen.add(name.toLowerCase());
-    const source = getString(entry.source);
+    const source = readNonEmptyString(entry.source);
     commands.push({
       content: '',
-      description: getString(entry.description) ?? undefined,
+      description: readNonEmptyString(entry.description) ?? undefined,
       id: `pi:${source ?? 'runtime'}:${name}`,
       kind: source === 'skill' ? 'skill' : 'command',
       name,
@@ -1333,13 +1334,13 @@ function normalizePiRuntimeCommands(response: unknown): SlashCommand[] {
 }
 
 function extractStateRecord(response: unknown): Record<string, unknown> {
-  const record = getRecord(response);
-  return getRecord(record.state ?? record.session ?? response);
+  const record = asRecordOrEmpty(response);
+  return asRecordOrEmpty(record.state ?? record.session ?? response);
 }
 
 function getPiEntryRole(entry: { message?: Record<string, unknown>; type: string }): string | null {
   const message = entry.message ?? {};
-  const role = getString(message.role);
+  const role = readNonEmptyString(message.role);
   if (role) {
     return role;
   }
@@ -1370,14 +1371,4 @@ function findLastPiEntryByRole<T extends { message?: Record<string, unknown>; ty
     }
   }
   return undefined;
-}
-
-function getRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
-}
-
-function getString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }

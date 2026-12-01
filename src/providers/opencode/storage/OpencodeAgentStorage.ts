@@ -1,7 +1,8 @@
 import * as path from 'node:path';
 
 import type { VaultFileAdapter } from '../../../core/storage/VaultFileAdapter';
-import { extractBoolean, isRecord, parseFrontmatter } from '../../../utils/frontmatter';
+import { extractBoolean, parseFrontmatter } from '../../../utils/frontmatter';
+import { isRecord } from '../../../utils/guards';
 import { yamlString } from '../../../utils/slashCommand';
 import {
   OPENCODE_AGENT_KNOWN_KEYS,

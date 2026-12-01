@@ -8,6 +8,7 @@ import { stripInjectedPromptContext } from '../../../core/prompt/injectedContext
 import { isWriteEditTool } from '../../../core/tools/toolNames';
 import type { ChatMessage, ContentBlock, ImageAttachment, ToolCallInfo } from '../../../core/types';
 import { extractDiffData } from '../../../utils/diff';
+import { asRecord, isRecord, readNonEmptyString } from '../../../utils/guards';
 import { buildImageAttachmentFromBase64 } from '../../../utils/imageAttachment';
 import {
   extractPiToolTextContent,
@@ -78,7 +79,7 @@ export function parsePiSessionEntries(content: string): ParsedPiSessionEntries {
     let record: Record<string, unknown>;
     try {
       const parsed = JSON.parse(line) as unknown;
-      if (!isPlainObject(parsed)) {
+      if (!isRecord(parsed)) {
         continue;
       }
       record = parsed;
@@ -86,18 +87,18 @@ export function parsePiSessionEntries(content: string): ParsedPiSessionEntries {
       continue;
     }
 
-    const type = getString(record.type) ?? getString(record.kind) ?? '';
+    const type = readNonEmptyString(record.type) ?? readNonEmptyString(record.kind) ?? '';
     if (type === 'session') {
       header = record;
       continue;
     }
 
-    const message = getRecord(record.message) ?? getRecord(record.data) ?? inferMessageRecord(record);
+    const message = asRecord(record.message) ?? asRecord(record.data) ?? inferMessageRecord(record);
     entries.push({
-      ...(getString(record.id) ? { id: getString(record.id)! } : {}),
+      ...(readNonEmptyString(record.id) ? { id: readNonEmptyString(record.id)! } : {}),
       ...(message ? { message } : {}),
-      ...(getString(record.parentId) ?? getString(record.parent_id)
-        ? { parentId: (getString(record.parentId) ?? getString(record.parent_id))! }
+      ...(readNonEmptyString(record.parentId) ?? readNonEmptyString(record.parent_id)
+        ? { parentId: (readNonEmptyString(record.parentId) ?? readNonEmptyString(record.parent_id))! }
         : {}),
       raw: record,
       type,
@@ -371,7 +372,7 @@ function mapPiSessionEntries(entries: PiSessionEntry[]): ChatMessage[] {
 
 function isAssistantMessageEntry(entry: PiSessionEntry): boolean {
   const message = entry.message ?? entry.raw;
-  return (getString(message.role) ?? inferRole(entry.type)) === 'assistant';
+  return (readNonEmptyString(message.role) ?? inferRole(entry.type)) === 'assistant';
 }
 
 function isBoundaryMessage(message: ChatMessage): boolean {
@@ -416,7 +417,7 @@ function mapPiSessionEntry(
   messages: ChatMessage[],
 ): ChatMessage | null {
   const message = entry.message ?? entry.raw;
-  const role = getString(message.role) ?? inferRole(entry.type);
+  const role = readNonEmptyString(message.role) ?? inferRole(entry.type);
   const timestamp = getTimestamp(message.timestamp ?? entry.raw.timestamp);
 
   if (role === 'user') {
@@ -492,11 +493,11 @@ function extractAssistantContentBlocks(value: unknown): ContentBlock[] {
   const parts = Array.isArray(value) ? value : [{ type: 'text', text: extractTextContent(value) }];
 
   for (const part of parts) {
-    if (!isPlainObject(part)) {
+    if (!isRecord(part)) {
       continue;
     }
 
-    const type = getString(part.type);
+    const type = readNonEmptyString(part.type);
     if (type === 'thinking' || type === 'reasoning') {
       const content = extractTextContent(part.thinking ?? part.text ?? part.content);
       if (content) {
@@ -506,7 +507,7 @@ function extractAssistantContentBlocks(value: unknown): ContentBlock[] {
     }
 
     if (type === 'toolCall' || type === 'tool_call' || type === 'toolUse' || type === 'tool_use') {
-      const toolId = getString(part.id) ?? getString(part.toolCallId) ?? getString(part.callId);
+      const toolId = readNonEmptyString(part.id) ?? readNonEmptyString(part.toolCallId) ?? readNonEmptyString(part.callId);
       if (toolId) {
         blocks.push({ type: 'tool_use', toolId });
       }
@@ -527,17 +528,17 @@ function extractUserImages(value: unknown, messageId: string): ImageAttachment[]
   const images: ImageAttachment[] = [];
 
   for (const part of parts) {
-    if (!isPlainObject(part)) {
+    if (!isRecord(part)) {
       continue;
     }
 
-    const type = getString(part.type);
+    const type = readNonEmptyString(part.type);
     if (type !== 'image') {
       continue;
     }
 
-    const data = getString(part.data);
-    const mediaType = getString(part.mimeType) ?? getString(part.mime_type) ?? getString(part.mediaType);
+    const data = readNonEmptyString(part.data);
+    const mediaType = readNonEmptyString(part.mimeType) ?? readNonEmptyString(part.mime_type) ?? readNonEmptyString(part.mediaType);
     if (!data || !mediaType) {
       continue;
     }
@@ -546,7 +547,7 @@ function extractUserImages(value: unknown, messageId: string): ImageAttachment[]
       data,
       id: `pi-img-${messageId}-${images.length}`,
       mediaType,
-      name: getString(part.name) ?? getString(part.filename) ?? `image-${images.length + 1}.${mediaType.split('/')[1] ?? 'img'}`,
+      name: readNonEmptyString(part.name) ?? readNonEmptyString(part.filename) ?? `image-${images.length + 1}.${mediaType.split('/')[1] ?? 'img'}`,
     });
     if (image) {
       images.push(image);
@@ -559,17 +560,17 @@ function extractUserImages(value: unknown, messageId: string): ImageAttachment[]
 function extractAssistantToolCalls(value: unknown): ToolCallInfo[] {
   const parts = Array.isArray(value) ? value : [];
   return parts.flatMap((part): ToolCallInfo[] => {
-    if (!isPlainObject(part)) {
+    if (!isRecord(part)) {
       return [];
     }
 
-    const type = getString(part.type);
+    const type = readNonEmptyString(part.type);
     if (type !== 'toolCall' && type !== 'tool_call' && type !== 'toolUse' && type !== 'tool_use') {
       return [];
     }
 
-    const id = getString(part.id) ?? getString(part.toolCallId) ?? getString(part.callId);
-    const rawName = getString(part.name) ?? getString(part.tool) ?? getString(part.toolName);
+    const id = readNonEmptyString(part.id) ?? readNonEmptyString(part.toolCallId) ?? readNonEmptyString(part.callId);
+    const rawName = readNonEmptyString(part.name) ?? readNonEmptyString(part.tool) ?? readNonEmptyString(part.toolName);
     if (!id || !rawName) {
       return [];
     }
@@ -600,18 +601,18 @@ function isToolResultEntry(entry: PiSessionEntry): boolean {
   const message = entry.message ?? entry.raw;
   return entry.type === 'toolResult'
     || entry.type === 'tool_result'
-    || getString(message.role) === 'toolResult'
-    || getString(message.role) === 'tool_result';
+    || readNonEmptyString(message.role) === 'toolResult'
+    || readNonEmptyString(message.role) === 'tool_result';
 }
 
 function getToolResultCallId(entry: PiSessionEntry): string | null {
   const message = entry.message ?? entry.raw;
-  return getString(message.toolCallId)
-    ?? getString(message.tool_call_id)
-    ?? getString(message.id)
-    ?? getString(entry.raw.toolCallId)
-    ?? getString(entry.raw.tool_call_id)
-    ?? getString(entry.raw.id);
+  return readNonEmptyString(message.toolCallId)
+    ?? readNonEmptyString(message.tool_call_id)
+    ?? readNonEmptyString(message.id)
+    ?? readNonEmptyString(entry.raw.toolCallId)
+    ?? readNonEmptyString(entry.raw.tool_call_id)
+    ?? readNonEmptyString(entry.raw.id);
 }
 
 function applyToolResult(messages: ChatMessage[], entry: PiSessionEntry): void {
@@ -641,7 +642,7 @@ function applyToolResult(messages: ChatMessage[], entry: PiSessionEntry): void {
 }
 
 function inferMessageRecord(record: Record<string, unknown>): Record<string, unknown> | undefined {
-  return getString(record.role) ? record : undefined;
+  return readNonEmptyString(record.role) ? record : undefined;
 }
 
 function inferRole(type: string): string | null {
@@ -660,7 +661,7 @@ function extractTextContent(value: unknown): string {
     return value.map(extractTextContent).filter(Boolean).join('');
   }
 
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     return '';
   }
 
@@ -758,16 +759,4 @@ function getTimestamp(value: unknown): number {
     }
   }
   return Date.now();
-}
-
-function getRecord(value: unknown): Record<string, unknown> | null {
-  return isPlainObject(value) ? value : null;
-}
-
-function getString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

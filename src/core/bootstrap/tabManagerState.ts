@@ -1,9 +1,5 @@
+import { isRecord } from '../../utils/guards';
 import type { AppTabManagerState } from '../providers/types';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 export function normalizeTabManagerState(data: unknown): AppTabManagerState | null {
   if (!isRecord(data) || !Array.isArray(data.openTabs)) {
     return null;
