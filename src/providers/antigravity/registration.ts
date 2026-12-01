@@ -9,6 +9,7 @@ import { AntigravityConversationHistoryService } from './history/AntigravityConv
 import { createAntigravityChatRuntime } from './runtime/AntigravityChatRuntime';
 import { getAntigravityProviderSettings, updateAntigravityProviderSettings } from './settings';
 import { antigravityChatUIConfig } from './ui/AntigravityChatUIConfig';
+import { antigravitySettingsTabRenderer } from './ui/AntigravitySettingsTab';
 
 /**
  * Shipped Antigravity provider module. Disabled by default and never the
@@ -51,5 +52,8 @@ export const antigravityProviderRegistration: ProviderModule = {
     },
   },
   taskResultInterpreter: new NoopTaskResultInterpreter(),
-  workspace: antigravityWorkspaceRegistration,
+  workspace: {
+    ...antigravityWorkspaceRegistration,
+    settingsTabRenderer: antigravitySettingsTabRenderer,
+  },
 };

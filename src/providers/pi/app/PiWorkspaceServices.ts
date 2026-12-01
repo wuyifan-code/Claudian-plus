@@ -7,7 +7,6 @@ import type {
 } from '../../../core/providers/types';
 import { PiCommandCatalog } from '../commands/PiCommandCatalog';
 import { PiCliResolver } from '../runtime/PiCliResolver';
-import { piSettingsTabRenderer } from '../ui/PiSettingsTab';
 import { PiRuntimeCommandLoader } from './PiRuntimeCommandLoader';
 
 export interface PiWorkspaceServices extends ProviderWorkspaceServices {
@@ -25,7 +24,6 @@ export async function createPiWorkspaceServices(): Promise<PiWorkspaceServices> 
     cliResolver: new PiCliResolver(),
     commandCatalog: new PiCommandCatalog(),
     runtimeCommandLoader: new PiRuntimeCommandLoader(),
-    settingsTabRenderer: piSettingsTabRenderer,
     tabWarmupPolicy: piTabWarmupPolicy,
   };
 }

@@ -2,13 +2,11 @@ import type {
   AgentSkillDocument,
   AgentSkillInput,
   AgentSkillListResult,
+  AgentSkillMutationResult,
 } from '../../core/skills/AgentSkill';
 import type { AgentSkillRepository } from '../../core/skills/AgentSkillRepository';
 
-export interface AgentSkillMutationResult<T> {
-  value: T;
-  refreshFailed: boolean;
-}
+export type { AgentSkillMutationResult };
 
 export type AgentSkillPanelRefresh = () => void | Promise<void>;
 export type AgentSkillsChangedCallback = () => void | Promise<void>;

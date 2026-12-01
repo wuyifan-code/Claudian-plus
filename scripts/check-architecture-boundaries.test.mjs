@@ -2,60 +2,295 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import test from 'node:test';
+import ts from 'typescript';
+
+const ROOT = process.cwd();
+const SOURCE_ROOT = path.join(ROOT, 'src');
+const SHARED_PROVIDER_LAYERS = new Set(['acp']);
 
 function listTypeScriptFiles(root) {
   const files = [];
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const entryPath = path.join(root, entry.name);
-    if (entry.isDirectory()) files.push(...listTypeScriptFiles(entryPath));
-    else if (entry.isFile() && entry.name.endsWith('.ts')) files.push(entryPath);
+    if (entry.isDirectory()) {
+      if (entry.name === 'vendor') continue;
+      files.push(...listTypeScriptFiles(entryPath));
+    } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
+      files.push(entryPath);
+    }
   }
   return files;
 }
 
-function findMatches(roots, pattern) {
-  const matches = [];
-  for (const root of roots) {
-    for (const file of listTypeScriptFiles(root)) {
-      if (pattern.test(fs.readFileSync(file, 'utf8'))) {
-        matches.push(path.relative(process.cwd(), file).split(path.sep).join('/'));
+function toRel(filePath) {
+  return path.relative(ROOT, filePath).split(path.sep).join('/');
+}
+
+function resolveLocalImport(fromFile, specifier) {
+  let candidateBase = null;
+  if (specifier.startsWith('@/')) {
+    candidateBase = path.join(SOURCE_ROOT, specifier.slice(2));
+  } else if (specifier.startsWith('.')) {
+    candidateBase = path.resolve(path.dirname(fromFile), specifier);
+  } else {
+    return null;
+  }
+
+  const candidates = [
+    candidateBase,
+    `${candidateBase}.ts`,
+    `${candidateBase}.tsx`,
+    path.join(candidateBase, 'index.ts'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return toRel(candidate);
+    }
+  }
+  return null;
+}
+
+function getProviderSegment(relPath) {
+  if (!relPath.startsWith('src/providers/')) return null;
+  const parts = relPath.split('/');
+  if (parts.length < 3 || parts[2].endsWith('.ts')) return null;
+  return parts[2];
+}
+
+function isConcreteProviderPath(relPath) {
+  const segment = getProviderSegment(relPath);
+  return segment !== null && !SHARED_PROVIDER_LAYERS.has(segment);
+}
+
+function buildImportGraph() {
+  const files = listTypeScriptFiles(SOURCE_ROOT);
+  const edges = new Map();
+  const externalValueImports = [];
+  const rawContents = new Map();
+
+  for (const file of files) {
+    const rel = toRel(file);
+    const content = fs.readFileSync(file, 'utf8');
+    rawContents.set(rel, content);
+    const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    const fileEdges = [];
+    edges.set(rel, fileEdges);
+
+    for (const stmt of sourceFile.statements) {
+      if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+        const spec = stmt.moduleSpecifier.text;
+        const typeOnly = Boolean(stmt.importClause?.isTypeOnly);
+        const target = resolveLocalImport(file, spec);
+        if (target) {
+          fileEdges.push({ target, typeOnly, dynamic: false });
+        } else if (!typeOnly) {
+          externalValueImports.push({ file: rel, specifier: spec });
+        }
+      } else if (
+        ts.isExportDeclaration(stmt)
+        && stmt.moduleSpecifier
+        && ts.isStringLiteral(stmt.moduleSpecifier)
+      ) {
+        const spec = stmt.moduleSpecifier.text;
+        const typeOnly = Boolean(stmt.isTypeOnly);
+        const target = resolveLocalImport(file, spec);
+        if (target) {
+          fileEdges.push({ target, typeOnly, dynamic: false });
+        } else if (!typeOnly) {
+          externalValueImports.push({ file: rel, specifier: spec });
+        }
+      }
+    }
+
+    function visitDynamicImports(node) {
+      if (
+        ts.isCallExpression(node)
+        && node.expression.kind === ts.SyntaxKind.ImportKeyword
+        && node.arguments.length === 1
+        && ts.isStringLiteral(node.arguments[0])
+      ) {
+        const target = resolveLocalImport(file, node.arguments[0].text);
+        if (target) {
+          fileEdges.push({ target, typeOnly: false, dynamic: true });
+        }
+      }
+      ts.forEachChild(node, visitDynamicImports);
+    }
+    visitDynamicImports(sourceFile);
+  }
+
+  return { edges, externalValueImports, rawContents };
+}
+
+function findValueCycles(edges) {
+  let index = 0;
+  const indices = new Map();
+  const lowlink = new Map();
+  const onStack = new Set();
+  const stack = [];
+  const cycles = [];
+
+  function strongConnect(node) {
+    indices.set(node, index);
+    lowlink.set(node, index);
+    index += 1;
+    stack.push(node);
+    onStack.add(node);
+
+    for (const edge of edges.get(node) ?? []) {
+      if (edge.typeOnly || !edges.has(edge.target)) continue;
+      if (!indices.has(edge.target)) {
+        strongConnect(edge.target);
+        lowlink.set(node, Math.min(lowlink.get(node), lowlink.get(edge.target)));
+      } else if (onStack.has(edge.target)) {
+        lowlink.set(node, Math.min(lowlink.get(node), indices.get(edge.target)));
+      }
+    }
+
+    if (lowlink.get(node) === indices.get(node)) {
+      const component = [];
+      let member;
+      do {
+        member = stack.pop();
+        onStack.delete(member);
+        component.push(member);
+      } while (member !== node);
+      if (component.length > 1) {
+        cycles.push(component.sort());
       }
     }
   }
-  return matches;
+
+  for (const node of edges.keys()) {
+    if (!indices.has(node)) strongConnect(node);
+  }
+  return cycles;
 }
 
-const sourceRoot = path.join(process.cwd(), 'src');
+function findEdgeViolations(edges, fromPredicate, toPredicate) {
+  const violations = [];
+  for (const [from, list] of edges.entries()) {
+    if (!fromPredicate(from)) continue;
+    for (const edge of list) {
+      if (toPredicate(edge, from)) {
+        violations.push(`${from} -> ${edge.target}`);
+      }
+    }
+  }
+  return violations.sort();
+}
 
-test('core is independent from main, features, and concrete providers', () => {
-  const pattern = /from\s+['"][^'"]*(?:main['"]|features\/|providers\/(?:acp|antigravity|claude|codex|dsh|kimi|opencode|pi))/;
-  assert.deepEqual(findMatches([path.join(sourceRoot, 'core')], pattern), []);
+const graph = buildImportGraph();
+
+test('core is independent from main, app, features, shared, and providers', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/core/'),
+    edge => (
+      edge.target === 'src/main.ts'
+      || edge.target.startsWith('src/app/')
+      || edge.target.startsWith('src/features/')
+      || edge.target.startsWith('src/shared/')
+      || edge.target.startsWith('src/providers/')
+    ),
+  );
+  assert.deepEqual(violations, []);
 });
 
-test('providers are independent from main and features', () => {
-  const pattern = /from\s+['"][^'"]*(?:main['"]|features\/)/;
-  assert.deepEqual(findMatches([path.join(sourceRoot, 'providers')], pattern), []);
+test('providers are independent from main, app, and features', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/providers/'),
+    edge => (
+      edge.target === 'src/main.ts'
+      || edge.target.startsWith('src/app/')
+      || edge.target.startsWith('src/features/')
+    ),
+  );
+  assert.deepEqual(violations, []);
+});
+
+test('concrete providers do not import each other outside the shared acp protocol layer', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => isConcreteProviderPath(from),
+    (edge, from) => {
+      if (!edge.target.startsWith('src/providers/')) return false;
+      const fromProvider = getProviderSegment(from);
+      const toProvider = getProviderSegment(edge.target);
+      if (toProvider === null) return true; // concrete provider should not import providers/index.ts
+      if (toProvider === fromProvider) return false;
+      return !SHARED_PROVIDER_LAYERS.has(toProvider);
+    },
+  );
+  assert.deepEqual(violations, []);
 });
 
 test('features are independent from the composition root and app adapters', () => {
-  const pattern = /from\s+['"][^'"]*(?:main['"]|app\/)/;
-  assert.deepEqual(findMatches([path.join(sourceRoot, 'features')], pattern), []);
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/features/'),
+    edge => edge.target === 'src/main.ts' || edge.target.startsWith('src/app/'),
+  );
+  assert.deepEqual(violations, []);
 });
 
-test('features and shared UI are independent from concrete providers', () => {
-  const pattern = /from\s+['"][^'"]*providers\/(?:acp|antigravity|claude|codex|dsh|kimi|opencode|pi)/;
-  assert.deepEqual(findMatches([
-    path.join(sourceRoot, 'features'),
-    path.join(sourceRoot, 'shared'),
-  ], pattern), []);
+test('features and shared UI are independent from providers', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/features/') || from.startsWith('src/shared/'),
+    edge => edge.target.startsWith('src/providers/'),
+  );
+  assert.deepEqual(violations, []);
+});
+
+test('shared UI is independent from features, app adapters, and the composition root', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/shared/'),
+    edge => (
+      edge.target === 'src/main.ts'
+      || edge.target.startsWith('src/app/')
+      || edge.target.startsWith('src/features/')
+    ),
+  );
+  assert.deepEqual(violations, []);
+});
+
+test('utils have no runtime dependencies on upper layers', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/utils/'),
+    edge => {
+      if (edge.target.startsWith('src/utils/') || edge.target.startsWith('src/i18n/')) {
+        return false;
+      }
+      // Type-only imports from core/types are allowed for domain-typed utilities (ADR-006).
+      if (edge.typeOnly && edge.target.startsWith('src/core/types/')) {
+        return false;
+      }
+      return true;
+    },
+  );
+  assert.deepEqual(violations, []);
+});
+
+test('source modules have zero runtime circular dependencies', () => {
+  assert.deepEqual(findValueCycles(graph.edges), []);
 });
 
 test('persisted settings changes use the coordinator boundary', () => {
-  const matches = findMatches([sourceRoot], /\.saveSettings\(\)/).filter(file => ![
+  const allowed = new Set([
     'src/main.ts',
     'src/app/providers/ClaudianPlusProviderHost.ts',
-  ].includes(file));
-  assert.deepEqual(matches, []);
+  ]);
+  const matches = [];
+  for (const [file, content] of graph.rawContents.entries()) {
+    if (!allowed.has(file) && /\.saveSettings\(\)/.test(content)) {
+      matches.push(file);
+    }
+  }
+  assert.deepEqual(matches.sort(), []);
 });
 
 test('no source module statically imports an externalized package at load time', () => {
@@ -66,6 +301,8 @@ test('no source module statically imports an externalized package at load time',
   // inside Obsidian, and the whole plugin refuses to load — exactly the failure
   // observed on 2026-09-18. Value imports must be dynamic (await import); type-only
   // imports erase at compile time and stay allowed.
-  const pattern = /import\s+(?!type\s)[^;]*from\s+['"]@modelcontextprotocol\/sdk\//;
-  assert.deepEqual(findMatches([sourceRoot], pattern), []);
+  const violations = graph.externalValueImports
+    .filter(entry => entry.specifier.startsWith('@modelcontextprotocol/sdk/'))
+    .map(entry => `${entry.file} -> ${entry.specifier}`);
+  assert.deepEqual(violations, []);
 });

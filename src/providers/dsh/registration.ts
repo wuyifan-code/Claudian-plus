@@ -15,6 +15,7 @@ import { DshHistoryService } from './history/DshHistoryService';
 import { DshChatRuntime } from './runtime/DshChatRuntime';
 import { getDshProviderSettings, updateDshProviderSettings } from './settings';
 import { dshChatUIConfig } from './ui/DshChatUIConfig';
+import { dshSettingsTabRenderer } from './ui/DshSettingsTab';
 
 export const dshProviderRegistration: ProviderModule = {
   id: 'dsh',
@@ -41,5 +42,8 @@ export const dshProviderRegistration: ProviderModule = {
     },
   },
   taskResultInterpreter: new NoopTaskResultInterpreter(),
-  workspace: dshWorkspaceRegistration,
+  workspace: {
+    ...dshWorkspaceRegistration,
+    settingsTabRenderer: dshSettingsTabRenderer,
+  },
 };

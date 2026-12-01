@@ -42,6 +42,10 @@ export class ProviderInitializationBoundary {
     this.registrations[providerId] = registration;
   }
 
+  getRegistration(providerId: ProviderId): ProviderWorkspaceRegistration | null {
+    return this.registrations[providerId] ?? null;
+  }
+
   async ensureInitialized(
     plugin: ProviderHost,
     providerId: ProviderId,

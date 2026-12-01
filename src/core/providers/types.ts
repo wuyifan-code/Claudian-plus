@@ -482,6 +482,7 @@ export interface ProviderWorkspaceRegistration<
   TServices extends ProviderWorkspaceServices = ProviderWorkspaceServices,
 > {
   initialize(context: ProviderWorkspaceInitContext): Promise<TServices>;
+  settingsTabRenderer?: ProviderSettingsTabRenderer | null;
 }
 
 export interface ProviderConversationHistoryService {

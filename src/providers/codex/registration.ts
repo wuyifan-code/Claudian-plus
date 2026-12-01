@@ -15,6 +15,7 @@ import {
   updateCodexProviderSettings,
 } from './settings';
 import { codexChatUIConfig } from './ui/CodexChatUIConfig';
+import { codexSettingsTabRenderer } from './ui/CodexSettingsTab';
 
 export const codexProviderRegistration: ProviderModule = {
   id: 'codex',
@@ -50,5 +51,8 @@ export const codexProviderRegistration: ProviderModule = {
   historyService: new CodexConversationHistoryService(),
   taskResultInterpreter: new NoopTaskResultInterpreter(),
   subagentLifecycleAdapter: codexSubagentLifecycleAdapter,
-  workspace: codexWorkspaceRegistration,
+  workspace: {
+    ...codexWorkspaceRegistration,
+    settingsTabRenderer: codexSettingsTabRenderer,
+  },
 };

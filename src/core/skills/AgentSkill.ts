@@ -25,3 +25,8 @@ export interface AgentSkillListResult {
   skills: AgentSkillDocument[];
   diagnostics: AgentSkillDiagnostic[];
 }
+
+export interface AgentSkillMutationResult<T> {
+  value: T;
+  refreshFailed: boolean;
+}

@@ -1,6 +1,10 @@
 import { type App, Modal, Notice, Setting } from 'obsidian';
 
-import type { AgentSkillDocument, AgentSkillInput } from '../../core/skills/AgentSkill';
+import type {
+  AgentSkillDocument,
+  AgentSkillInput,
+  AgentSkillMutationResult,
+} from '../../core/skills/AgentSkill';
 import {
   AgentSkillCollisionError,
   AgentSkillRepositoryError,
@@ -10,7 +14,6 @@ import {
   AgentSkillValidationError,
   validateAgentSkillInput,
 } from '../../core/skills/validateAgentSkill';
-import type { AgentSkillMutationResult } from '../../features/settings/AgentSkillManagementCoordinator';
 import { t } from '../../i18n/i18n';
 
 type AgentSkillSaveHandler = (

@@ -11,6 +11,7 @@ import { PiChatRuntime } from './runtime/PiChatRuntime';
 import { getPiProviderSettings, updatePiProviderSettings } from './settings';
 import { ObsidianPiExtensionUiRenderer } from './ui/ObsidianPiExtensionUiRenderer';
 import { piChatUIConfig } from './ui/PiChatUIConfig';
+import { piSettingsTabRenderer } from './ui/PiSettingsTab';
 
 export const piProviderRegistration: ProviderModule = {
   id: 'pi',
@@ -37,5 +38,8 @@ export const piProviderRegistration: ProviderModule = {
     },
   },
   taskResultInterpreter: new NoopTaskResultInterpreter(),
-  workspace: piWorkspaceRegistration,
+  workspace: {
+    ...piWorkspaceRegistration,
+    settingsTabRenderer: piSettingsTabRenderer,
+  },
 };

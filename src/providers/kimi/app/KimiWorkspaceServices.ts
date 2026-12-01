@@ -6,7 +6,6 @@ import type {
 } from '../../../core/providers/types';
 import { KimiCommandCatalog } from '../commands/KimiCommandCatalog';
 import { KimiCliResolver } from '../runtime/KimiCliResolver';
-import { kimiSettingsTabRenderer } from '../ui/KimiSettingsTab';
 
 export interface KimiWorkspaceServices extends ProviderWorkspaceServices {
   commandCatalog: ProviderCommandCatalog;
@@ -16,7 +15,6 @@ export async function createKimiWorkspaceServices(): Promise<KimiWorkspaceServic
   return {
     commandCatalog: new KimiCommandCatalog(),
     cliResolver: new KimiCliResolver(),
-    settingsTabRenderer: kimiSettingsTabRenderer,
   };
 }
 

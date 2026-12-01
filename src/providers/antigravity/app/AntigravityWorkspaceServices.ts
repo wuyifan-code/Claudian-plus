@@ -10,7 +10,6 @@ import { ANTIGRAVITY_PROVIDER_ID } from '../runtime/AntigravityLaunchSpec';
 import { AntigravityModelCatalogCoordinator } from '../runtime/AntigravityModelCatalogCoordinator';
 import { AntigravityModelDiscoveryService } from '../runtime/AntigravityModelDiscoveryService';
 import { getAntigravityProviderSettings } from '../settings';
-import { antigravitySettingsTabRenderer } from '../ui/AntigravitySettingsTab';
 
 export interface AntigravityWorkspaceServices extends ProviderWorkspaceServices {
   cliResolver: ProviderCliResolver;
@@ -18,9 +17,9 @@ export interface AntigravityWorkspaceServices extends ProviderWorkspaceServices 
 }
 
 /**
- * Builds Antigravity workspace services: CLI resolver, settings tab renderer,
- * and (when a full `ProviderHost` is supplied) CLI model discovery catalog
- * coordination. Never spawns `agy` synchronously during initialization.
+ * Builds Antigravity workspace services: CLI resolver and (when a full
+ * `ProviderHost` is supplied) CLI model discovery catalog coordination.
+ * Never spawns `agy` synchronously during initialization.
  */
 export async function createAntigravityWorkspaceServices(
   plugin?: ProviderHost,
@@ -30,7 +29,6 @@ export async function createAntigravityWorkspaceServices(
   if (!plugin || !plugin.settings) {
     return {
       cliResolver,
-      settingsTabRenderer: antigravitySettingsTabRenderer,
     };
   }
 
@@ -55,7 +53,6 @@ export async function createAntigravityWorkspaceServices(
   return {
     cliResolver,
     modelCatalogCoordinator,
-    settingsTabRenderer: antigravitySettingsTabRenderer,
     refreshModelCatalog: async () => modelCatalogCoordinator.refreshModelCatalog(),
     dispose: () => {
       if (layoutTimer !== null) {

@@ -14,6 +14,7 @@ import { ClaudeChatRuntime } from './runtime/ClaudeChatRuntime';
 import { ClaudeTaskResultInterpreter } from './runtime/ClaudeTaskResultInterpreter';
 import { getClaudeProviderSettings, updateClaudeProviderSettings } from './settings';
 import { claudeChatUIConfig } from './ui/ClaudeChatUIConfig';
+import { claudeSettingsTabRenderer } from './ui/ClaudeSettingsTab';
 
 const LEGACY_CLAUDE_1M_SETTINGS = ['enableOpus1M', 'enableSonnet1M'] as const;
 
@@ -67,5 +68,8 @@ export const claudeProviderRegistration: ProviderModule = {
   createAuxQueryRunner: (plugin) => new ClaudeAuxQueryRunner(plugin),
   historyService: new ClaudeConversationHistoryService(),
   taskResultInterpreter: new ClaudeTaskResultInterpreter(),
-  workspace: claudeWorkspaceRegistration,
+  workspace: {
+    ...claudeWorkspaceRegistration,
+    settingsTabRenderer: claudeSettingsTabRenderer,
+  },
 };

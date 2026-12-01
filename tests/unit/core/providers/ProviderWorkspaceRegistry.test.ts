@@ -196,4 +196,22 @@ describe('ProviderWorkspaceRegistry', () => {
 
     expect(prepareSettings).toHaveBeenCalledTimes(1);
   });
+
+  it('resolves settingsTabRenderer from registration before initialization and allows service override', () => {
+    const registeredRenderer = { render: jest.fn() };
+    const overrideRenderer = { render: jest.fn() };
+
+    ProviderWorkspaceRegistry.register('codex', {
+      initialize: jest.fn(async () => ({})),
+      settingsTabRenderer: registeredRenderer,
+    });
+
+    expect(ProviderWorkspaceRegistry.getSettingsTabRenderer('codex')).toBe(registeredRenderer);
+
+    ProviderWorkspaceRegistry.setServices('codex', {
+      settingsTabRenderer: overrideRenderer,
+    });
+
+    expect(ProviderWorkspaceRegistry.getSettingsTabRenderer('codex')).toBe(overrideRenderer);
+  });
 });

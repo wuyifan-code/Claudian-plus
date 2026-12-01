@@ -7,6 +7,7 @@ import {
   createAntigravityWorkspaceServices,
   maybeGetAntigravityWorkspaceServices,
 } from '@/providers/antigravity/app/AntigravityWorkspaceServices';
+import { antigravityProviderRegistration } from '@/providers/antigravity/registration';
 import { AntigravityCliResolver } from '@/providers/antigravity/runtime/AntigravityCliResolver';
 import { antigravitySettingsTabRenderer } from '@/providers/antigravity/ui/AntigravitySettingsTab';
 
@@ -61,15 +62,15 @@ describe('AntigravityWorkspaceServices', () => {
     jest.clearAllMocks();
   });
 
-  it('initializes CLI resolver, settings tab renderer, and model catalog services when plugin is provided', async () => {
+  it('initializes CLI resolver and model catalog services when plugin is provided', async () => {
     const plugin = createMockPlugin(false);
     const services = await createAntigravityWorkspaceServices(plugin);
 
     expect(services.cliResolver).toBeInstanceOf(AntigravityCliResolver);
-    expect(services.settingsTabRenderer).toBe(antigravitySettingsTabRenderer);
     expect(services.modelCatalogCoordinator).toBeDefined();
     expect(services.refreshModelCatalog).toEqual(expect.any(Function));
     expect(services.dispose).toEqual(expect.any(Function));
+    expect(antigravityProviderRegistration.workspace.settingsTabRenderer).toBe(antigravitySettingsTabRenderer);
   });
 
   it('omits the workspace services the provider cannot honestly serve', async () => {
@@ -89,6 +90,7 @@ describe('AntigravityWorkspaceServices', () => {
   });
 
   it('reports capability-backed entries cleanly through the workspace registry', async () => {
+    ProviderWorkspaceRegistry.register('antigravity', antigravityProviderRegistration.workspace);
     ProviderWorkspaceRegistry.setServices(
       'antigravity',
       await createAntigravityWorkspaceServices(createMockPlugin()),
@@ -115,7 +117,6 @@ describe('AntigravityWorkspaceServices', () => {
   it('registers a workspace entry point that builds services with or without full host metadata', async () => {
     const minimalServices = await antigravityWorkspaceRegistration.initialize({} as never);
     expect(minimalServices.cliResolver).toBeInstanceOf(AntigravityCliResolver);
-    expect(minimalServices.settingsTabRenderer).toBe(antigravitySettingsTabRenderer);
 
     const plugin = createMockPlugin(true);
     const fullServices = await antigravityWorkspaceRegistration.initialize({ plugin } as never);

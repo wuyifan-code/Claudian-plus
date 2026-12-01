@@ -8,7 +8,6 @@ import type { DshModel } from '../models';
 import { DshHost } from '../runtime/DshHost';
 import { createNativeDshConnection } from '../runtime/DshNativeConnection';
 import { getDshProviderSettings, updateDshProviderSettings } from '../settings';
-import { dshSettingsTabRenderer } from '../ui/DshSettingsTab';
 
 export interface DshWorkspaceServices extends ProviderWorkspaceServices {
   dshHost: DshHost;
@@ -116,7 +115,6 @@ export function createDshWorkspaceServices(plugin: ProviderHost): DshWorkspaceSe
   return {
     dshHost,
     cliResolver: new DshCliResolver(),
-    settingsTabRenderer: dshSettingsTabRenderer,
     tabWarmupPolicy: { resolveMode: () => 'none' },
     async refreshModelCatalog() {
       if (!getDshProviderSettings(plugin.settings).enabled) return { changed: false };

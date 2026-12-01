@@ -124,7 +124,9 @@ export class ProviderWorkspaceRegistry {
   }
 
   static getSettingsTabRenderer(providerId: ProviderId): ProviderSettingsTabRenderer | null {
-    return this.getServices(providerId)?.settingsTabRenderer ?? null;
+    return this.getServices(providerId)?.settingsTabRenderer
+      ?? this.boundary.getRegistration(providerId)?.settingsTabRenderer
+      ?? null;
   }
 
   static async prepareSettings(providerId: ProviderId): Promise<void> {

@@ -10,6 +10,7 @@ import { OpencodeAuxQueryRunner } from './runtime/OpencodeAuxQueryRunner';
 import { OpencodeChatRuntime } from './runtime/OpencodeChatRuntime';
 import { getOpencodeProviderSettings, updateOpencodeProviderSettings } from './settings';
 import { opencodeChatUIConfig } from './ui/OpencodeChatUIConfig';
+import { opencodeSettingsTabRenderer } from './ui/OpencodeSettingsTab';
 
 export const opencodeProviderRegistration: ProviderModule = {
   id: 'opencode',
@@ -37,5 +38,8 @@ export const opencodeProviderRegistration: ProviderModule = {
     },
   },
   taskResultInterpreter: new NoopTaskResultInterpreter(),
-  workspace: opencodeWorkspaceRegistration,
+  workspace: {
+    ...opencodeWorkspaceRegistration,
+    settingsTabRenderer: opencodeSettingsTabRenderer,
+  },
 };

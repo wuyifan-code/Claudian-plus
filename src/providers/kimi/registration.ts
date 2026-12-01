@@ -10,6 +10,7 @@ import { KimiAuxQueryRunner } from './runtime/KimiAuxQueryRunner';
 import { KimiChatRuntime } from './runtime/KimiChatRuntime';
 import { getKimiProviderSettings, updateKimiProviderSettings } from './settings';
 import { kimiChatUIConfig } from './ui/KimiChatUIConfig';
+import { kimiSettingsTabRenderer } from './ui/KimiSettingsTab';
 
 export const kimiProviderRegistration: ProviderModule = {
   id: 'kimi',
@@ -38,5 +39,8 @@ export const kimiProviderRegistration: ProviderModule = {
     },
   },
   taskResultInterpreter: new NoopTaskResultInterpreter(),
-  workspace: kimiWorkspaceRegistration,
+  workspace: {
+    ...kimiWorkspaceRegistration,
+    settingsTabRenderer: kimiSettingsTabRenderer,
+  },
 };
