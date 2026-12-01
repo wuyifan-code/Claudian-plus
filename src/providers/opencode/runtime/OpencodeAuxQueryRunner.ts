@@ -18,8 +18,7 @@ import {
   extractAcpSessionModelState,
   selectPermissionOption,
 } from '../../acp';
-import { decodeOpencodeModelId } from '../models';
-import { opencodeChatUIConfig } from '../ui/OpencodeChatUIConfig';
+import { decodeOpencodeModelId, isOpencodeModelSelectionId } from '../models';
 import {
   type OpencodeManagedAgentConfig,
   prepareOpencodeLaunchArtifacts,
@@ -266,7 +265,7 @@ export class OpencodeAuxQueryRunner implements AuxQueryRunner {
     };
 
     this.process = new AcpSubprocess({
-      args: ['acp', `--cwd=${params.cwd}`],
+      args: ['acp'],
       command: params.command,
       cwd: params.cwd,
       env: processEnv,
@@ -336,7 +335,7 @@ export class OpencodeAuxQueryRunner implements AuxQueryRunner {
       if (!trimmed) {
         return undefined;
       }
-      return opencodeChatUIConfig.ownsModel(trimmed, projectedSettings)
+      return isOpencodeModelSelectionId(trimmed)
         ? decodeOpencodeModelId(trimmed) ?? undefined
         : trimmed;
     }
@@ -344,7 +343,7 @@ export class OpencodeAuxQueryRunner implements AuxQueryRunner {
     const selectedModel = typeof projectedSettings.model === 'string'
       ? projectedSettings.model
       : '';
-    return opencodeChatUIConfig.ownsModel(selectedModel, projectedSettings)
+    return isOpencodeModelSelectionId(selectedModel)
       ? decodeOpencodeModelId(selectedModel) ?? undefined
       : undefined;
   }

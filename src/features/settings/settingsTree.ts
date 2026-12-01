@@ -40,7 +40,7 @@ export function buildSettingsTree(options: BuildSettingsTreeOptions): SettingsCa
     },
     {
       id: 'memory',
-      label: t('settings.category.memory') || 'Memory & Consciousness',
+      label: t('settings.category.memory') || 'Memory',
       icon: 'brain',
     },
     {

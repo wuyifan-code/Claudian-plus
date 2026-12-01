@@ -143,4 +143,26 @@ describe('BlobController', () => {
     expect(cost).toBeGreaterThanOrEqual(0);
     c.destroy();
   });
+
+  it('cancels rAF while paused and auto-destroys when container detaches from DOM', () => {
+    const onDetached = jest.fn();
+    const c = new BlobController(container, tick, onDetached);
+    c.start();
+    expect(global.requestAnimationFrame).toHaveBeenCalledTimes(1);
+
+    // Pausing via intersection cancels the pending rAF instead of spinning.
+    intersectionCallback([{ isIntersecting: false } as IntersectionObserverEntry], intersectionObserverInstance);
+    expect(global.cancelAnimationFrame).toHaveBeenCalledTimes(1);
+
+    // Resuming schedules a new rAF.
+    intersectionCallback([{ isIntersecting: true } as IntersectionObserverEntry], intersectionObserverInstance);
+    expect(global.requestAnimationFrame).toHaveBeenCalledTimes(2);
+
+    // Detaching container from DOM auto-destroys on the next frame.
+    container.remove();
+    (global as unknown as { __triggerRaf: (now: number) => void }).__triggerRaf(5000);
+    expect(mockDisconnect).toHaveBeenCalledTimes(1);
+    expect(onDetached).toHaveBeenCalledTimes(1);
+    expect(tick).not.toHaveBeenCalled();
+  });
 });

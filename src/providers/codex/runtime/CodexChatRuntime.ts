@@ -1,7 +1,9 @@
-import * as fs from 'fs';
+import * as fsp from 'node:fs/promises';
+
 import * as os from 'os';
 import * as path from 'path';
 
+import { prependSystemContext } from '../../../core/prompt/injectedContext';
 import {
   buildSystemPrompt,
   computeSystemPromptKey,
@@ -36,7 +38,7 @@ import { CODEX_PROVIDER_CAPABILITIES } from '../capabilities';
 import {
   deriveCodexMemoriesDirFromSessionsRoot,
   deriveCodexSessionsRootFromSessionPath,
-  findCodexSessionFile,
+  findCodexSessionFileAsync,
 } from '../history/CodexHistoryStore';
 import { findCodexModel, getDefaultCodexModel } from '../models';
 import { toCodexRuntimeModelId } from '../modelSelection';
@@ -367,13 +369,13 @@ export class CodexChatRuntime implements ChatRuntime {
     const providerSettings = this.getProviderSettings();
     const model = this.resolveModel(queryOptions, providerSettings);
     const promptSettings = this.getSystemPromptSettings();
-    const [memoryAppendix, consciousnessAppendix, responseFormatAppendix] = await Promise.all([
-      this.plugin.getMemoryInjectionText(originalTurn.prompt),
-      this.plugin.getConsciousnessInjectionText(),
-      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
-    ]);
-    const combinedAppendix = [memoryAppendix, consciousnessAppendix, responseFormatAppendix].filter(Boolean).join('\n\n') || undefined;
-    const promptText = buildSystemPrompt(promptSettings, { memoryAppendix: combinedAppendix });
+    const responseFormatAppendix = await (
+      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null)
+    );
+    const promptText = buildSystemPrompt(
+      promptSettings,
+      responseFormatAppendix ? { appendices: [responseFormatAppendix] } : {},
+    );
 
     const enqueueChunk = (chunk: StreamChunk): void => {
       this.chunkBuffer.push(chunk);
@@ -562,8 +564,10 @@ export class CodexChatRuntime implements ChatRuntime {
         const sessionFilePathHint = threadPath ?? this.session.getSessionFilePath() ?? null;
 
         // Build input
+        const memoryAppendix = await (this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null));
+        const promptForTurn = prependSystemContext(turn.prompt, [memoryAppendix]);
         const skillInputs = await this.resolveSkillInputs(turn.request.text);
-        const turnInputBundle = this.buildInput(turn.prompt, turn.request.images, skillInputs);
+        const turnInputBundle = await this.buildInput(promptForTurn, turn.request.images, skillInputs);
         this.registerActiveInputBundle(turnInputBundle);
 
         // Start turn
@@ -679,7 +683,7 @@ export class CodexChatRuntime implements ChatRuntime {
       transportWithLifecycle?.offClose(transportCloseHandler);
       this.notificationRouter?.endTurn();
 
-      this.cleanupActiveInputBundles();
+      await this.cleanupActiveInputBundles();
       this.currentTurnId = null;
       this.currentQueryThreadId = null;
       this.pendingTurnNotifications = [];
@@ -688,7 +692,7 @@ export class CodexChatRuntime implements ChatRuntime {
       if (!this.session.getSessionFilePath()) {
         const threadId = this.session.getThreadId();
         if (threadId) {
-          const sessionFilePath = findCodexSessionFile(
+          const sessionFilePath = await findCodexSessionFileAsync(
             threadId,
             this.resolveTranscriptRootHost(this.session.getSessionFilePath() ?? this.currentThreadPath) ?? undefined,
           );
@@ -713,7 +717,7 @@ export class CodexChatRuntime implements ChatRuntime {
     }
 
     const skillInputs = await this.resolveSkillInputs(turn.request.text);
-    const inputBundle = this.buildInput(turn.prompt, turn.request.images, skillInputs);
+    const inputBundle = await this.buildInput(turn.prompt, turn.request.images, skillInputs);
     this.registerActiveInputBundle(inputBundle);
 
     try {
@@ -731,7 +735,7 @@ export class CodexChatRuntime implements ChatRuntime {
         && this.currentTurnId === turnId
         && !this.canceled;
     } catch (error) {
-      this.disposeInputBundle(inputBundle);
+      await this.disposeInputBundle(inputBundle);
       throw error;
     }
   }
@@ -903,7 +907,7 @@ export class CodexChatRuntime implements ChatRuntime {
   // -----------------------------------------------------------------------
 
   private teardownState(): void {
-    this.cleanupActiveInputBundles();
+    void this.cleanupActiveInputBundles();
     this.session.reset();
     this.launchSpec = null;
     this.runtimeContext = null;
@@ -936,20 +940,15 @@ export class CodexChatRuntime implements ChatRuntime {
     this.activeInputBundles.add(bundle);
   }
 
-  private disposeInputBundle(bundle: CodexInputBundle): void {
-    if (this.activeInputBundles.delete(bundle)) {
-      bundle.cleanup();
-      return;
-    }
-
-    bundle.cleanup();
+  private async disposeInputBundle(bundle: CodexInputBundle): Promise<void> {
+    this.activeInputBundles.delete(bundle);
+    await bundle.cleanup();
   }
 
-  private cleanupActiveInputBundles(): void {
-    for (const bundle of this.activeInputBundles) {
-      bundle.cleanup();
-    }
+  private async cleanupActiveInputBundles(): Promise<void> {
+    const bundles = [...this.activeInputBundles];
     this.activeInputBundles.clear();
+    await Promise.all(bundles.map((bundle) => bundle.cleanup()));
   }
 
   private setReady(ready: boolean): void {
@@ -1370,32 +1369,36 @@ export class CodexChatRuntime implements ChatRuntime {
     }
   }
 
-  private buildInput(text: string, images?: ImageAttachment[], skills?: SkillInput[]): CodexInputBundle {
+  private async buildInput(
+    text: string,
+    images?: ImageAttachment[],
+    skills?: SkillInput[],
+  ): Promise<CodexInputBundle> {
     const input: UserInput[] = [];
     let tempDir: string | null = null;
 
-    const cleanup = (): void => {
+    const cleanup = async (): Promise<void> => {
       if (!tempDir) {
         return;
       }
 
-      try {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      } catch {
+      const dirToRemove = tempDir;
+      tempDir = null;
+      await fsp.rm(dirToRemove, { recursive: true, force: true }).catch(() => {
         // best-effort cleanup
-      }
+      });
     };
 
     try {
       if (images && images.length > 0) {
-        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claudian-plus-codex-images-'));
+        tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'claudian-plus-codex-images-'));
         for (let i = 0; i < images.length; i++) {
           const img = images[i];
           if (!img.mediaType.startsWith('image/')) continue;
 
           const filename = toAttachmentFilename(img, i);
           const filePath = path.join(tempDir, `${i + 1}-${filename}`);
-          fs.writeFileSync(filePath, Buffer.from(img.data, 'base64'));
+          await fsp.writeFile(filePath, Buffer.from(img.data, 'base64'));
           const targetFilePath = this.mapHostPathToTarget(filePath);
           if (!targetFilePath) {
             throw new Error(`Codex cannot access image attachment path from the selected target: ${filePath}`);
@@ -1414,7 +1417,7 @@ export class CodexChatRuntime implements ChatRuntime {
 
       return { input, cleanup };
     } catch (error) {
-      cleanup();
+      await cleanup();
       throw error;
     }
   }
@@ -1513,7 +1516,7 @@ interface ImageAttachment {
 
 interface CodexInputBundle {
   input: UserInput[];
-  cleanup: () => void;
+  cleanup: () => Promise<void>;
 }
 
 function toAttachmentFilename(attachment: ImageAttachment, index: number): string {

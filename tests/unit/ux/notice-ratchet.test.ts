@@ -65,6 +65,17 @@ function walk(dir: string, accept: (name: string) => boolean): string[] {
   return out;
 }
 
+const fileContentCache = new Map<string, string>();
+
+function readCachedFile(file: string): string {
+  let content = fileContentCache.get(file);
+  if (content === undefined) {
+    content = readFileSync(file, 'utf8');
+    fileContentCache.set(file, content);
+  }
+  return content;
+}
+
 function countMatches(contents: string, pattern: RegExp): number {
   return contents.match(pattern)?.length ?? 0;
 }
@@ -72,7 +83,7 @@ function countMatches(contents: string, pattern: RegExp): number {
 function currentCounts(files: string[], pattern: RegExp): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const file of files) {
-    const count = countMatches(readFileSync(file, 'utf8'), pattern);
+    const count = countMatches(readCachedFile(file), pattern);
     if (count > 0) {
       counts[toPosix(file)] = count;
     }

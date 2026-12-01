@@ -1,17 +1,17 @@
 /* Inline Edit Modal & Floating Diff Preview */
 .claudian-plus-inline-edit-modal {
-  padding: 16px;
+  padding: var(--claudian-plus-space-lg);
   max-width: 650px;
   width: 90vw;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--claudian-plus-space-md);
 }
 
 .claudian-plus-inline-edit-header {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-inline-edit-title-row {
@@ -23,12 +23,12 @@
 .claudian-plus-inline-edit-icon {
   color: var(--interactive-accent);
   display: inline-flex;
-  margin-right: 6px;
+  margin-right: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-inline-edit-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--claudian-plus-font-body-lg);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -39,7 +39,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 4px;
+  padding: var(--claudian-plus-space-xs);
   color: var(--text-muted);
 }
 
@@ -48,7 +48,7 @@
 }
 
 .claudian-plus-inline-edit-context-badge {
-  font-size: 0.8rem;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-muted);
 }
 
@@ -58,12 +58,12 @@
 
 .claudian-plus-inline-edit-input {
   width: 100%;
-  border-radius: var(--radius-s);
+  border-radius: var(--claudian-plus-radius-xs);
   border: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
   color: var(--text-normal);
-  padding: 8px 12px;
-  font-size: 0.9rem;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
+  font-size: var(--claudian-plus-font-body);
   resize: vertical;
 }
 
@@ -75,10 +75,10 @@
   max-height: 250px;
   overflow-y: auto;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
+  border-radius: var(--claudian-plus-radius-xs);
   background-color: var(--background-secondary);
   font-family: var(--font-monospace);
-  font-size: 0.85rem;
+  font-size: var(--claudian-plus-font-caption);
 }
 
 .claudian-plus-diff-lines-list {
@@ -88,7 +88,7 @@
 
 .claudian-plus-diff-line {
   display: flex;
-  padding: 2px 8px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-all;
@@ -120,7 +120,7 @@
 }
 
 .claudian-plus-inline-edit-status {
-  font-size: 0.82rem;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-muted);
   min-height: 1.2rem;
 }
@@ -128,12 +128,12 @@
 .claudian-plus-inline-edit-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
+  gap: var(--claudian-plus-space-sm);
+  margin-top: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-inline-edit-btn {
-  padding: 6px 14px;
-  border-radius: var(--radius-s);
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-md);
+  border-radius: var(--claudian-plus-radius-xs);
   cursor: pointer;
 }

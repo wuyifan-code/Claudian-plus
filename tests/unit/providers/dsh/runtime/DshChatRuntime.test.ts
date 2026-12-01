@@ -1,3 +1,5 @@
+import '@/providers';
+
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { StreamChunk } from '@/core/types';
 import { encodeDshModelId } from '@/providers/dsh/models';
@@ -214,6 +216,30 @@ describe('DshChatRuntime native lifecycle', () => {
     finish(f.lease);
     expect(await result).toEqual([{ type: 'done' }]);
     expect(f.client.call.mock.calls.filter(([method]) => method === 'session/prompt')).toHaveLength(0);
+    f.runtime.cleanup();
+  });
+
+  test('injects global memory inside <system_context> on session/prompt without altering persisted user content', async () => {
+    const f = fixture();
+    (f.plugin.getMemoryInjectionText as jest.Mock).mockResolvedValue('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Prefer concise answers.\n</global_memory>');
+    const turn = f.runtime.prepareTurn({ text: 'hello' });
+    const result: Promise<StreamChunk[]> = (async () => {
+      const chunks: StreamChunk[] = [];
+      for await (const chunk of f.runtime.query(turn)) chunks.push(chunk);
+      return chunks;
+    })();
+    const requestId = await f.untilPrompt();
+    const promptCall = f.client.call.mock.calls.find(([method]) => method === 'session/prompt');
+    const sentText = promptCall?.[1]?.request?.content?.[0]?.text as string;
+    expect(sentText).toContain('<system_context>');
+    expect(sentText).toContain('<global_memory path="~/.claudian-plus/MEMORY.md">');
+    expect(sentText.endsWith('\n\nhello')).toBe(true);
+    expect(turn.persistedContent).toBe('hello');
+    f.event('turn/start', { turn: 1 });
+    f.event('user/message', { id: 'user-1', source: { kind: 'user', rpcId: requestId }, content: [] });
+    f.event('assistant/message', { turn: 1, step: 1, message: { id: 'assistant-1', role: 'assistant', content: [{ type: 'text', text: 'ok' }] } });
+    f.event('turn/end', { turn: 1, reason: { kind: 'completed' } });
+    expect(await result).toEqual([{ type: 'text', content: 'ok' }, { type: 'done' }]);
     f.runtime.cleanup();
   });
 });

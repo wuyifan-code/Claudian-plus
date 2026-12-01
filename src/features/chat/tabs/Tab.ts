@@ -400,9 +400,16 @@ export function refreshTabProviderSelectors(tab: TabData, plugin: FeatureHost): 
   refreshTabProviderUI(tab, plugin);
 }
 
-function refreshTabProviderUI(tab: TabData, plugin: FeatureHost): void {
+function syncInputPlanModeClass(tab: TabData, plugin: FeatureHost): void {
   const capabilities = getTabCapabilities(tab, plugin);
   const permissionMode = getTabPermissionMode(tab, plugin);
+  tab.dom.inputWrapper.toggleClass(
+    'claudian-plus-input-plan-mode',
+    permissionMode === 'plan' && capabilities.supportsPlanMode,
+  );
+}
+
+function refreshTabProviderUI(tab: TabData, plugin: FeatureHost): void {
   tab.ui.modelSelector?.updateDisplay();
   tab.ui.modelSelector?.renderOptions();
   tab.ui.modeSelector?.updateDisplay();
@@ -410,10 +417,7 @@ function refreshTabProviderUI(tab: TabData, plugin: FeatureHost): void {
   tab.ui.thinkingBudgetSelector?.updateDisplay();
   tab.ui.permissionToggle?.updateDisplay();
   tab.ui.serviceTierToggle?.updateDisplay();
-  tab.dom.inputWrapper.toggleClass(
-    'claudian-plus-input-plan-mode',
-    permissionMode === 'plan' && capabilities.supportsPlanMode,
-  );
+  syncInputPlanModeClass(tab, plugin);
 }
 
 /**
@@ -1328,7 +1332,9 @@ function initializeInputToolbar(
     });
   });
 
-  refreshTabProviderUI(tab, plugin);
+  // Toolbar widgets already rendered their initial state during createInputToolbar();
+  // only the plan-mode class on the wrapper remains to sync before gating.
+  syncInputPlanModeClass(tab, plugin);
 
   // Gate provider-specific UI elements
   applyProviderUIGating(tab, plugin);
@@ -2182,10 +2188,25 @@ export async function destroyTab(tab: TabData): Promise<void> {
   tab.state.currentThinkingState = null;
 
   tab.controllers.inputController?.destroyResumeDropdown();
-  tab.ui.fileContextManager?.destroy();
-  tab.ui.imageContextManager?.destroy();
+  tab.ui.fileContextManager?.destroy?.();
+  tab.ui.fileContextManager = null;
+  tab.ui.imageContextManager?.destroy?.();
+  tab.ui.imageContextManager = null;
+  tab.ui.modelSelector?.destroy?.();
+  tab.ui.modelSelector = null;
+  tab.ui.modeSelector = null;
+  tab.ui.thinkingBudgetSelector?.destroy?.();
+  tab.ui.thinkingBudgetSelector = null;
   tab.ui.externalContextSelector?.destroy?.();
   tab.ui.externalContextSelector = null;
+  tab.ui.mcpServerSelector = null;
+  tab.ui.permissionToggle?.destroy?.();
+  tab.ui.permissionToggle = null;
+  tab.ui.serviceTierToggle = null;
+  tab.ui.contextUsageMeter?.destroy?.();
+  tab.ui.contextUsageMeter = null;
+  tab.ui.interruptButton?.destroy?.();
+  tab.ui.interruptButton = null;
   tab.ui.contextTray?.destroy();
   tab.ui.contextTray = null;
   tab.ui.slashCommandDropdown?.destroy();

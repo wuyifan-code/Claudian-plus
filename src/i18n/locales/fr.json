@@ -19,7 +19,8 @@
     "disabled": "Désactivé",
     "platform": "Plateforme",
     "refresh": "Actualiser",
-    "rewind": "Rembobiner"
+    "rewind": "Rembobiner",
+    "undo": "Annuler"
   },
   "feedback": {
     "dismiss": "Dismiss",
@@ -37,7 +38,10 @@
     "actionCopyDiagnostics": "Copy diagnostics",
     "diagnosticsCopied": "Diagnostics copied",
     "diagnosticsFailed": "Could not copy diagnostics",
-    "retryFailed": "Retry failed"
+    "retryFailed": "Retry failed",
+    "memoryUpdated": "Mémoire globale mise à jour ({count})",
+    "memoryUndone": "Modification de la mémoire globale annulée",
+    "memorySaveFailed": "Échec de l’enregistrement de la mémoire globale"
   },
   "chat": {
     "tabs": {
@@ -49,10 +53,6 @@
       "newConversationHere": "Start a new conversation here",
       "windows": "Task windows",
       "historyTitle": "Conversation history",
-      "closedSaved": "Window closed · conversation saved",
-      "reopen": "Reopen",
-      "replacedSaved": "New conversation started · previous one saved",
-      "reopenPrevious": "Back to the previous conversation",
       "limitChooserTitle": "Window limit reached ({count})",
       "limitChooserDesc": "Close one window, then a new one opens",
       "limitChoose": "Close and open a new one"
@@ -188,11 +188,11 @@
     "category": {
       "general": "Général",
       "appearance": "Apparence",
-      "memory": "Mémoire et conscience",
       "providers": "Fournisseurs",
       "agentsSkills": "Agents et compétences",
       "workspace": "Espace de travail",
-      "advanced": "Avancé"
+      "advanced": "Avancé",
+      "memory": "Mémoire"
     },
     "tabs": {
       "general": "Général",
@@ -217,62 +217,6 @@
     "mediaFolder": {
       "name": "Dossier des médias",
       "desc": "Dossier contenant les pièces jointes/images. Lorsque les notes utilisent ![[image.jpg]], Claude cherchera ici. Laisser vide pour la racine du coffre."
-    },
-    "memory": {
-      "heading": "Mémoire",
-      "enabled": {
-        "name": "Activer la mémoire",
-        "desc": "Enregistrer automatiquement les préférences et le contexte de l'utilisateur"
-      },
-      "filePath": {
-        "name": "Chemin du fichier de mémoire",
-        "desc": "Chemin vers le fichier de mémoire (relatif à la racine du coffre)"
-      },
-      "maxChars": {
-        "name": "Caractères d'injection maximum",
-        "desc": "Limite de caractères pour l'injection du fichier de mémoire historique ; la mémoire récupérée utilise le budget de tokens"
-      },
-      "maxTokens": {
-        "name": "Tokens d'injection maximum",
-        "desc": "Budget de tokens pour le contexte de mémoire récupéré injecté dans le prompt système"
-      },
-      "manage": {
-        "name": "Gérer les mémoires",
-        "desc": "Voir ou effacer les mémoires enregistrées"
-      },
-      "viewBtn": "Voir les mémoires",
-      "clearBtn": "Tout effacer",
-      "noFile": "Fichier de mémoire introuvable. Envoyez un message avec 'remember...' pour le créer.",
-      "alreadyEmpty": "Aucune mémoire à effacer",
-      "cleared": "Toutes les mémoires effacées",
-      "saved": "Mémoire enregistrée",
-      "savedMultiple": "{count} mémoires enregistrées",
-      "removed": "Mémoire supprimée",
-      "removedMultiple": "{count} mémoires supprimées",
-      "listCount": "Vous avez {count} mémoires enregistrées"
-    },
-    "consciousness": {
-      "heading": "Conscience",
-      "enabled": {
-        "name": "Mode conscience",
-        "desc": "Activer la mémoire entre sessions et l'évolution des compétences"
-      },
-      "autoMemory": {
-        "name": "Mémoire automatique",
-        "desc": "Maintenir automatiquement le profil utilisateur et la mémoire à long terme"
-      },
-      "viewBtn": "Voir les fichiers de conscience",
-      "clearBtn": "Tout réinitialiser"
-    },
-    "dream": {
-      "heading": "Dream memory",
-      "desc": "While you are idle, a lightweight model call distills short-term logs into long-term memory and your user profile. Runs automatically with consciousness + auto-memory.",
-      "interval": {
-        "name": "Dream interval (hours)",
-        "desc": "Minimum time between automatic consolidation runs"
-      },
-      "runNow": "Run dream now",
-      "runNowDesc": "Consolidate pending short-term memories immediately"
     },
     "systemPrompt": {
       "name": "Prompt système personnalisé",
@@ -617,9 +561,7 @@
         "skills": "Skills",
         "agents": "Sous-agents",
         "mcp": "MCP",
-        "commands": "Commandes",
-        "memory": "Mémoire",
-        "consciousness": "Conscience"
+        "commands": "Commandes"
       },
       "searchPlaceholder": "Rechercher par nom ou chemin",
       "create": "Nouveau",
@@ -663,6 +605,18 @@
     "language": {
       "name": "Langue",
       "desc": "Changer la langue d'affichage de l'interface du plugin"
+    },
+    "antigravity": {
+      "visibleModelsDesc": "Choisissez les modèles de base Antigravity affichés dans le sélecteur de discussion. L'effort se règle depuis le curseur du chat.",
+      "emptyCatalog": "Aucun modèle Antigravity découvert pour l'instant. Actualisez ou développez pour voir les modèles par défaut.",
+      "loadingCatalog": "Découverte des modèles Antigravity...",
+      "failedCatalog": "Échec de la découverte des modèles Antigravity.",
+      "searchModels": "Rechercher des modèles par nom ou ID...",
+      "manualModelDesc": "ID de modèle optionnel passé à `agy --model`. Laissez vide pour choisir depuis le sélecteur de discussion.",
+      "environmentHeading": "Environnement",
+      "environmentName": "Variables d'environnement",
+      "environmentDesc": "Variables d'environnement supplémentaires passées à Antigravity (`agy`). Utile pour les proxys ou les répertoires `PATH` personnalisés.",
+      "environmentPlaceholder": "HTTPS_PROXY=http://127.0.0.1:7890"
     },
     "codex": {
       "enableProvider": {
@@ -822,6 +776,37 @@
       "name": "Chat font size",
       "desc": "Scales answers and messages only. The appearance setting scales editor text.",
       "follow": "Follow the theme"
+    },
+    "memory": {
+      "heading": "Mémoire globale",
+      "enabled": {
+        "name": "Activer la mémoire globale",
+        "desc": "Injecte ~/.claudian-plus/MEMORY.md et mémorise silencieusement les préférences et corrections durables sur tous les fournisseurs"
+      },
+      "maxLines": {
+        "name": "Limite de lignes",
+        "desc": "Nombre maximal de lignes de MEMORY.md injectées par tour (au tour suivant ; 200 par défaut)"
+      },
+      "status": {
+        "name": "Fichier mémoire",
+        "loading": "Chargement...",
+        "summary": "{path} · {entries} entrées · {lines} lignes",
+        "empty": "{path} · Vide",
+        "loadFailed": "Impossible de charger l’état de la mémoire"
+      },
+      "manage": {
+        "name": "Gérer la mémoire globale",
+        "desc": "Consulter, modifier ou effacer ~/.claudian-plus/MEMORY.md",
+        "editBtn": "Modifier la mémoire",
+        "clearBtn": "Effacer la mémoire"
+      },
+      "clearConfirm": "Effacer toutes les entrées de ~/.claudian-plus/MEMORY.md ? Une sauvegarde sera créée dans MEMORY.md.bak.",
+      "cleared": "Mémoire globale effacée",
+      "alreadyEmpty": "La mémoire globale est déjà vide",
+      "saved": "Mémoire globale enregistrée",
+      "saveFailed": "Échec de l’enregistrement de la mémoire globale",
+      "modalTitle": "Mémoire globale (MEMORY.md)",
+      "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
     }
   }
 }

@@ -81,6 +81,30 @@ describe('SelectionController', () => {
   let originalDocument: any;
   let originalCSS: any;
 
+  function createMockDocument(extra: Record<string, any> = {}) {
+    const docListeners = new Map<string, Set<(...args: unknown[]) => void>>();
+    return {
+      activeElement: null,
+      addEventListener: jest.fn((event: string, listener: (...args: unknown[]) => void) => {
+        const handlers = docListeners.get(event) ?? new Set<(...args: unknown[]) => void>();
+        handlers.add(listener);
+        docListeners.set(event, handlers);
+      }),
+      removeEventListener: jest.fn((event: string, listener: (...args: unknown[]) => void) => {
+        docListeners.get(event)?.delete(listener);
+      }),
+      triggerSelectionChange: () => {
+        docListeners.get('selectionchange')?.forEach(handler => handler());
+        jest.advanceTimersByTime(80);
+      },
+      ...extra,
+    };
+  }
+
+  function triggerSelectionUpdate() {
+    (global as any).document.triggerSelectionChange?.();
+  }
+
   beforeEach(() => {
     // Mock Highlight constructor for CSS Custom Highlight API tests
     (global as any).Highlight = jest.fn((...ranges: any[]) => ({ ranges }));
@@ -110,17 +134,30 @@ describe('SelectionController', () => {
       cm: editorView,
     };
 
+    const workspaceListeners = new Map<string, Set<(...args: unknown[]) => void>>();
     const view = { editor, getMode: () => 'source', file: { path: 'notes/test.md' } };
     app = {
       workspace: {
         getActiveViewOfType: jest.fn().mockReturnValue(view),
+        on: jest.fn((event: string, cb: (...args: unknown[]) => void) => {
+          const set = workspaceListeners.get(event) ?? new Set();
+          set.add(cb);
+          workspaceListeners.set(event, set);
+          return { event, cb };
+        }),
+        offref: jest.fn((ref: { event: string; cb: (...args: unknown[]) => void }) => {
+          workspaceListeners.get(ref.event)?.delete(ref.cb);
+        }),
+        trigger: (event: string, ...args: unknown[]) => {
+          workspaceListeners.get(event)?.forEach(cb => cb(...args));
+        },
       },
     };
 
     controller = new SelectionController(app, contextTray as any, inputEl, undefined, focusScopeEl);
 
     originalDocument = (global as any).document;
-    (global as any).document = { activeElement: null };
+    (global as any).document = createMockDocument();
   });
 
   afterEach(() => {
@@ -133,7 +170,7 @@ describe('SelectionController', () => {
 
   it('captures selection and updates indicator', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     expect(controller.hasSelection()).toBe(true);
     expect(controller.getContext()).toEqual({
@@ -154,11 +191,11 @@ describe('SelectionController', () => {
 
   it('clears selection immediately when deselected without input handoff intent', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     editor.getSelection.mockReturnValue('');
     (global as any).document.activeElement = null;
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     expect(controller.hasSelection()).toBe(false);
     expect(contextTray.clearItems).toHaveBeenCalledWith('editor-selection');
@@ -167,7 +204,7 @@ describe('SelectionController', () => {
 
   it('clears a sticky selection from the tray remove action', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     const items = contextTray.setItems.mock.calls[0][1];
     items[0].onRemove();
@@ -178,14 +215,14 @@ describe('SelectionController', () => {
 
   it('preserves selection when focus moves into the chat sidebar', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
     expect(controller.hasSelection()).toBe(true);
 
     app.workspace.getActiveViewOfType.mockReturnValue(null);
     const sidebarButton = {};
     focusScopeEl.addContainedNode(sidebarButton);
     (global as any).document.activeElement = sidebarButton;
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     expect(controller.hasSelection()).toBe(true);
     expect(contextTray.clearItems).not.toHaveBeenCalledWith('editor-selection');
@@ -204,12 +241,12 @@ describe('SelectionController', () => {
     );
 
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
     expect(controller.hasSelection()).toBe(true);
 
     app.workspace.getActiveViewOfType.mockReturnValue(null);
     (global as any).document.activeElement = inputEl;
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     expect(controller.hasSelection()).toBe(true);
     expect(contextTray.clearItems).not.toHaveBeenCalledWith('editor-selection');
@@ -230,12 +267,12 @@ describe('SelectionController', () => {
     );
 
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
     expect(controller.hasSelection()).toBe(true);
 
     app.workspace.getActiveViewOfType.mockReturnValue(null);
     (global as any).document.activeElement = historyButton;
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     expect(controller.hasSelection()).toBe(true);
     expect(contextTray.clearItems).not.toHaveBeenCalledWith('editor-selection');
@@ -251,7 +288,7 @@ describe('SelectionController', () => {
       [focusScopeEl, footerScopeEl],
     );
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
     (showSelectionHighlight as jest.Mock).mockClear();
 
     footerScopeEl.trigger('focusin', { relatedTarget: null });
@@ -271,7 +308,7 @@ describe('SelectionController', () => {
       [focusScopeEl, footerScopeEl],
     );
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
     (showSelectionHighlight as jest.Mock).mockClear();
 
     focusScopeEl.trigger('focusin', { relatedTarget: footerButton });
@@ -281,7 +318,7 @@ describe('SelectionController', () => {
 
   it('shows fake highlight when focus moves to another sidebar control in edit mode', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     const sidebarButton = {};
     focusScopeEl.addContainedNode(sidebarButton);
@@ -296,12 +333,12 @@ describe('SelectionController', () => {
 
   it('clears selection when focus leaves markdown and the chat sidebar is not focused', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
     expect(controller.hasSelection()).toBe(true);
 
     app.workspace.getActiveViewOfType.mockReturnValue(null);
     (global as any).document.activeElement = null;
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     expect(controller.hasSelection()).toBe(false);
     expect(contextTray.clearItems).toHaveBeenCalledWith('editor-selection');
@@ -310,7 +347,7 @@ describe('SelectionController', () => {
 
   it('preserves selection when input focus arrives after a slow editor blur handoff', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     inputEl.trigger('pointerdown');
     editor.getSelection.mockReturnValue('');
@@ -321,7 +358,7 @@ describe('SelectionController', () => {
     expect(controller.hasSelection()).toBe(true);
 
     (global as any).document.activeElement = inputEl;
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     expect(controller.hasSelection()).toBe(true);
     expect(hideSelectionHighlight).not.toHaveBeenCalled();
@@ -329,7 +366,7 @@ describe('SelectionController', () => {
 
   it('clears selection after handoff grace expires when input never receives focus', () => {
     controller.start();
-    jest.advanceTimersByTime(250);
+    triggerSelectionUpdate();
 
     inputEl.trigger('pointerdown');
     editor.getSelection.mockReturnValue('');
@@ -363,13 +400,10 @@ describe('SelectionController', () => {
     it('captures selection via document.getSelection() in reading mode', () => {
       const anchorNode = {};
       const mockSel = createMockDOMSelection('reading selection', anchorNode);
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(mockSel),
-      };
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(mockSel) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(controller.hasSelection()).toBe(true);
       expect(controller.getContext()).toEqual({
@@ -385,15 +419,12 @@ describe('SelectionController', () => {
 
     it('preserves raw reading mode text and omits line metadata', () => {
       const anchorNode = {};
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(
           createMockDOMSelection('  reading selection\nsecond line  ', anchorNode),
-        ),
-      };
+        ) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(controller.getContext()).toEqual({
         notePath: 'notes/reading.md',
@@ -409,15 +440,12 @@ describe('SelectionController', () => {
     it('prefers native DOM selection in reading mode, falls back to CSS Highlight API when lost', () => {
       const anchorNode = {};
       const mockSel = createMockDOMSelection('reading selection', anchorNode);
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(mockSel),
-      };
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(mockSel) });
       const mockHighlights = { set: jest.fn(), delete: jest.fn() };
       (global as any).CSS = { highlights: mockHighlights };
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       controller.showHighlight();
       expect(mockHighlights.set).not.toHaveBeenCalled();
@@ -444,15 +472,12 @@ describe('SelectionController', () => {
       const mockSel = createMockDOMSelection('reading selection', anchorNode);
       const sidebarButton = {};
       focusScopeEl.addContainedNode(sidebarButton);
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(mockSel),
-      };
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(mockSel) });
       const mockHighlights = { set: jest.fn(), delete: jest.fn() };
       (global as any).CSS = { highlights: mockHighlights };
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       (global as any).document.activeElement = sidebarButton;
       controller.showHighlight();
@@ -465,21 +490,18 @@ describe('SelectionController', () => {
 
     it('clears selection when deselected in reading mode', () => {
       const anchorNode = {};
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(
           createMockDOMSelection('reading selection', anchorNode),
-        ),
-      };
+        ) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
       expect(controller.hasSelection()).toBe(true);
 
       (global as any).document.getSelection.mockReturnValue(
         createMockDOMSelection('', null),
       );
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(controller.hasSelection()).toBe(false);
       expect(contextTray.clearItems).toHaveBeenCalledWith('editor-selection');
@@ -487,44 +509,38 @@ describe('SelectionController', () => {
 
     it('preserves reading mode selection when input is focused', () => {
       const anchorNode = {};
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(
           createMockDOMSelection('reading selection', anchorNode),
-        ),
-      };
+        ) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
       expect(controller.hasSelection()).toBe(true);
 
       (global as any).document.getSelection.mockReturnValue(
         createMockDOMSelection('', null),
       );
       (global as any).document.activeElement = inputEl;
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(controller.hasSelection()).toBe(true);
     });
 
     it('preserves reading mode selection when sidebar gets focus', () => {
       const anchorNode = {};
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(
           createMockDOMSelection('reading selection', anchorNode),
-        ),
-      };
+        ) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
       expect(controller.hasSelection()).toBe(true);
 
       app.workspace.getActiveViewOfType.mockReturnValue(null);
       const sidebarButton = {};
       focusScopeEl.addContainedNode(sidebarButton);
       (global as any).document.activeElement = sidebarButton;
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(controller.hasSelection()).toBe(true);
       expect(contextTray.clearItems).not.toHaveBeenCalledWith('editor-selection');
@@ -532,22 +548,19 @@ describe('SelectionController', () => {
 
     it('clears CSS highlight when reading mode selection is deselected', () => {
       const anchorNode = {};
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(
           createMockDOMSelection('reading selection', anchorNode),
-        ),
-      };
+        ) });
       const mockHighlights = { set: jest.fn(), delete: jest.fn() };
       (global as any).CSS = { highlights: mockHighlights };
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       (global as any).document.getSelection.mockReturnValue(
         createMockDOMSelection('', null),
       );
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(mockHighlights.delete).toHaveBeenCalledWith('claudian-plus-selection');
     });
@@ -555,13 +568,10 @@ describe('SelectionController', () => {
     it('skips CSS highlight for disconnected DOM ranges', () => {
       const anchorNode = {};
       const mockSel = createMockDOMSelection('reading selection', anchorNode);
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(mockSel),
-      };
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(mockSel) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       mockSel._range.startContainer.isConnected = false;
       const mockHighlights = { set: jest.fn(), delete: jest.fn() };
@@ -587,18 +597,15 @@ describe('SelectionController', () => {
         endOffset: 10,
       });
       let currentSelection = createMockDOMSelection('repeat', firstAnchorNode, undefined, firstRange);
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn(() => currentSelection),
-      };
+      (global as any).document = createMockDocument({ getSelection: jest.fn(() => currentSelection) });
       const mockHighlights = { set: jest.fn(), delete: jest.fn() };
       (global as any).CSS = { highlights: mockHighlights };
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       currentSelection = createMockDOMSelection('repeat', secondAnchorNode, undefined, secondRange);
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       (global as any).document.activeElement = inputEl;
       controller.showHighlight();
@@ -612,15 +619,12 @@ describe('SelectionController', () => {
     it('ignores selection outside the view container', () => {
       containerEl.contains.mockReturnValue(false);
       const anchorNode = {};
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(
           createMockDOMSelection('outside selection', anchorNode),
-        ),
-      };
+        ) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(controller.hasSelection()).toBe(false);
     });
@@ -629,15 +633,12 @@ describe('SelectionController', () => {
       const anchorNode = {};
       const focusNode = {};
       containerEl.contains.mockImplementation((node: unknown) => node === focusNode);
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
+      (global as any).document = createMockDocument({ getSelection: jest.fn().mockReturnValue(
           createMockDOMSelection('reading selection', anchorNode, focusNode),
-        ),
-      };
+        ) });
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       expect(controller.hasSelection()).toBe(true);
     });
@@ -647,20 +648,17 @@ describe('SelectionController', () => {
       app.workspace.getActiveViewOfType.mockReturnValue(sourceView);
 
       controller.start();
-      jest.advanceTimersByTime(250);
+      triggerSelectionUpdate();
 
       const previewAnchorNode = {};
       readingView.file.path = 'notes/test.md';
       app.workspace.getActiveViewOfType.mockReturnValue(readingView);
-      (global as any).document = {
-        activeElement: null,
-        getSelection: jest.fn().mockReturnValue(
-          createMockDOMSelection('selected text', previewAnchorNode),
-        ),
-      };
+      (global as any).document.getSelection = jest.fn().mockReturnValue(
+        createMockDOMSelection('selected text', previewAnchorNode),
+      );
       (showSelectionHighlight as jest.Mock).mockClear();
 
-      jest.advanceTimersByTime(250);
+      app.workspace.trigger('layout-change');
       controller.showHighlight();
 
       expect(controller.getContext()).toEqual({
@@ -673,4 +671,11 @@ describe('SelectionController', () => {
     });
   });
 
+
+  it('does not register a background setInterval on start', () => {
+    const intervalSpy = jest.spyOn(globalThis, 'setInterval');
+    controller.start();
+    expect(intervalSpy).not.toHaveBeenCalled();
+    intervalSpy.mockRestore();
+  });
 });

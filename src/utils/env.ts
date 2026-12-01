@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { exec, execSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,6 +9,7 @@ const isWindows = process.platform === 'win32';
 const PATH_SEPARATOR = isWindows ? ';' : ':';
 const NODE_EXECUTABLE = isWindows ? 'node.exe' : 'node';
 let cachedDeviceSettingsKey: string | null = null;
+let cachedLegacyHostnameKey: string | null = null;
 
 function getHomeDir(): string {
   return process.env.HOME || process.env.USERPROFILE || '';
@@ -117,10 +118,14 @@ function getExtraBinaryPaths(): string[] {
     paths.push(path.join(programFiles, 'Docker', 'Docker', 'resources', 'bin'));
 
     // User bin (if exists)
+    if (localAppData) {
+      paths.push(path.join(localAppData, 'agy', 'bin'));
+    }
     if (home) {
       paths.push(path.join(home, '.local', 'bin'));
       paths.push(path.join(home, '.bun', 'bin'));
       paths.push(path.join(home, '.opencode', 'bin'));
+      paths.push(path.join(home, '.kimi-code', 'bin'));
     }
 
     paths.push(...getAppProvidedCliPaths());
@@ -406,11 +411,15 @@ export function getHostnameKey(): string {
 }
 
 export function getLegacyHostnameKey(): string {
-  try {
-    return os.hostname();
-  } catch {
-    return '';
+  if (cachedLegacyHostnameKey !== null) {
+    return cachedLegacyHostnameKey;
   }
+  try {
+    cachedLegacyHostnameKey = os.hostname();
+  } catch {
+    cachedLegacyHostnameKey = '';
+  }
+  return cachedLegacyHostnameKey;
 }
 
 export function migrateLegacyHostnameKeyedMap<T extends string>(
@@ -474,13 +483,69 @@ export function formatContextLimit(tokens: number): string {
   }
   return tokens.toLocaleString();
 }
+const WINDOWS_PROXY_QUERY_CMD =
+  'reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable && reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer';
+
 let cachedSystemProxyResult: Record<string, string> | null = null;
 let cachedSystemProxyTime = 0;
+let inFlightSystemProxyPromise: Promise<Record<string, string>> | null = null;
 const PROXY_CACHE_TTL_MS = 30_000;
 
 export interface ResolveSystemProxyOptions {
   queryRegistry?: () => string;
   forceRefresh?: boolean;
+}
+
+export interface ResolveSystemProxyAsyncOptions {
+  queryRegistryAsync?: () => Promise<string>;
+  forceRefresh?: boolean;
+}
+
+function hasExplicitProxyConfig(baseEnv: Record<string, string | undefined>): boolean {
+  return Boolean(
+    baseEnv.HTTP_PROXY ||
+    baseEnv.http_proxy ||
+    baseEnv.HTTPS_PROXY ||
+    baseEnv.https_proxy ||
+    baseEnv.ALL_PROXY ||
+    baseEnv.all_proxy
+  );
+}
+
+function parseRegistryProxyOutput(stdout: string, cacheTime: number): Record<string, string> {
+  const enableMatch = stdout.match(/ProxyEnable\s+REG_DWORD\s+0x([0-9a-fA-F]+)/i);
+  const isProxyEnabled = enableMatch && parseInt(enableMatch[1], 16) === 1;
+
+  if (!isProxyEnabled) {
+    cachedSystemProxyResult = {};
+    cachedSystemProxyTime = cacheTime;
+    return {};
+  }
+
+  const serverMatch = stdout.match(/ProxyServer\s+REG_SZ\s+([^\r\n]+)/i);
+  if (!serverMatch) {
+    cachedSystemProxyResult = {};
+    cachedSystemProxyTime = cacheTime;
+    return {};
+  }
+
+  const { httpProxy, httpsProxy } = parseWindowsProxyServerString(serverMatch[1]);
+  const proxyEnv: Record<string, string> = {};
+
+  if (httpProxy) {
+    proxyEnv.HTTP_PROXY = httpProxy;
+    proxyEnv.http_proxy = httpProxy;
+  }
+  if (httpsProxy) {
+    proxyEnv.HTTPS_PROXY = httpsProxy;
+    proxyEnv.https_proxy = httpsProxy;
+    proxyEnv.ALL_PROXY = httpsProxy;
+    proxyEnv.all_proxy = httpsProxy;
+  }
+
+  cachedSystemProxyResult = proxyEnv;
+  cachedSystemProxyTime = cacheTime;
+  return { ...proxyEnv };
 }
 
 export function parseWindowsProxyServerString(rawServer: string): { httpProxy?: string; httpsProxy?: string } {
@@ -518,16 +583,7 @@ export function resolveSystemProxyEnvironment(
   baseEnv: Record<string, string | undefined> = process.env,
   options?: ResolveSystemProxyOptions,
 ): Record<string, string> {
-  const hasExplicitProxy = Boolean(
-    baseEnv.HTTP_PROXY ||
-    baseEnv.http_proxy ||
-    baseEnv.HTTPS_PROXY ||
-    baseEnv.https_proxy ||
-    baseEnv.ALL_PROXY ||
-    baseEnv.all_proxy
-  );
-
-  if (hasExplicitProxy) {
+  if (hasExplicitProxyConfig(baseEnv)) {
     return {};
   }
 
@@ -543,48 +599,73 @@ export function resolveSystemProxyEnvironment(
   try {
     const queryFn = options?.queryRegistry ?? (() => {
       return execSync(
-        'reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable && reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer',
+        WINDOWS_PROXY_QUERY_CMD,
         { encoding: 'utf-8', timeout: 1500, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }
       );
     });
 
-    const stdout = queryFn();
-    const enableMatch = stdout.match(/ProxyEnable\s+REG_DWORD\s+0x([0-9a-fA-F]+)/i);
-    const isProxyEnabled = enableMatch && parseInt(enableMatch[1], 16) === 1;
-
-    if (!isProxyEnabled) {
-      cachedSystemProxyResult = {};
-      cachedSystemProxyTime = now;
-      return {};
-    }
-
-    const serverMatch = stdout.match(/ProxyServer\s+REG_SZ\s+([^\r\n]+)/i);
-    if (!serverMatch) {
-      cachedSystemProxyResult = {};
-      cachedSystemProxyTime = now;
-      return {};
-    }
-
-    const { httpProxy, httpsProxy } = parseWindowsProxyServerString(serverMatch[1]);
-    const proxyEnv: Record<string, string> = {};
-
-    if (httpProxy) {
-      proxyEnv.HTTP_PROXY = httpProxy;
-      proxyEnv.http_proxy = httpProxy;
-    }
-    if (httpsProxy) {
-      proxyEnv.HTTPS_PROXY = httpsProxy;
-      proxyEnv.https_proxy = httpsProxy;
-      proxyEnv.ALL_PROXY = httpsProxy;
-      proxyEnv.all_proxy = httpsProxy;
-    }
-
-    cachedSystemProxyResult = proxyEnv;
-    cachedSystemProxyTime = now;
-    return { ...proxyEnv };
+    return parseRegistryProxyOutput(queryFn(), now);
   } catch {
     cachedSystemProxyResult = {};
     cachedSystemProxyTime = now;
     return {};
   }
+}
+
+function execCommandAsync(cmd: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (typeof exec !== 'function') {
+      reject(new Error('child_process.exec unavailable'));
+      return;
+    }
+    exec(cmd, { encoding: 'utf-8', timeout: 1500, windowsHide: true }, (error, stdout) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(stdout ?? '');
+    });
+  });
+}
+
+export async function resolveSystemProxyEnvironmentAsync(
+  baseEnv: Record<string, string | undefined> = process.env,
+  options?: ResolveSystemProxyAsyncOptions,
+): Promise<Record<string, string>> {
+  if (hasExplicitProxyConfig(baseEnv)) {
+    return {};
+  }
+
+  if (process.platform !== 'win32' && !options?.queryRegistryAsync) {
+    return {};
+  }
+
+  const now = Date.now();
+  if (!options?.forceRefresh && cachedSystemProxyResult !== null && (now - cachedSystemProxyTime < PROXY_CACHE_TTL_MS)) {
+    return { ...cachedSystemProxyResult };
+  }
+
+  const runQuery = async (): Promise<Record<string, string>> => {
+    try {
+      const stdout = options?.queryRegistryAsync
+        ? await options.queryRegistryAsync()
+        : await execCommandAsync(WINDOWS_PROXY_QUERY_CMD);
+      return parseRegistryProxyOutput(stdout, Date.now());
+    } catch {
+      cachedSystemProxyResult = {};
+      cachedSystemProxyTime = Date.now();
+      return {};
+    }
+  };
+
+  if (options?.queryRegistryAsync || options?.forceRefresh) {
+    return runQuery();
+  }
+
+  if (!inFlightSystemProxyPromise) {
+    inFlightSystemProxyPromise = runQuery().finally(() => {
+      inFlightSystemProxyPromise = null;
+    });
+  }
+  return { ...(await inFlightSystemProxyPromise) };
 }

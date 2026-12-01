@@ -6,6 +6,7 @@ import {
   isBuiltInCommandSupported,
 } from '../../../core/commands/builtInCommands';
 import type { ActiveContextObserver } from '../../../core/context/ActiveContextObserver';
+import { extractMemoryOperations, type MemoryDirectiveOp } from '../../../core/memory';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import {
   DEFAULT_CHAT_PROVIDER_ID,
@@ -229,47 +230,6 @@ export class InputController {
     return false;
   }
 
-  /**
-   * Extract memories from user message and save them to the memory store.
-   * Also handles forget/remove requests and list requests.
-   * This is a fire-and-forget operation that doesn't block the main flow.
-   */
-  private async extractAndSaveMemories(message: string): Promise<void> {
-    try {
-      const { plugin } = this.deps;
-      if (!plugin.settings.memoryEnabled) {
-        return;
-      }
-
-      const coordinator = plugin.getMemoryCoordinator?.();
-      if (!coordinator) {
-        // V2 is the only production memory pipeline; without it there is
-        // nothing to do at input time (no regex-based implicit extraction).
-        return;
-      }
-
-      const vaultId = plugin.app?.vault?.getName() || 'default-vault';
-      const result = await coordinator.handleExplicitCommand(message, { vaultId });
-      if (result.handled) {
-        if (result.action === 'remember' || result.action === 'correct') {
-          feedbackBus.success('memory.saved', t('settings.memory.saved'));
-        } else if (result.action === 'forget') {
-          if (result.unmatched) {
-            feedbackBus.info('memory.forget.empty', t('settings.memory.alreadyEmpty'));
-          } else {
-            feedbackBus.success('memory.forget.removed', result.removedCount === 1
-              ? t('settings.memory.removed')
-              : t('settings.memory.removedMultiple').replace('{count}', String(result.removedCount)));
-          }
-        } else if (result.action === 'list') {
-          feedbackBus.info('memory.list', t('settings.memory.listCount').replace('{count}', String(result.total)));
-        }
-      }
-    } catch {
-      // Silently ignore memory extraction errors - don't affect main flow
-    }
-  }
-
   // ============================================
   // Message Sending
   // ============================================
@@ -430,9 +390,6 @@ export class InputController {
     state.addMessage(userMsg);
     state.hasPendingConversationSave = true;
     renderer.addMessage(userMsg);
-
-    // Extract and save memories from user message (async, non-blocking)
-    void this.extractAndSaveMemories(content);
 
     try {
       await this.triggerTitleGeneration();
@@ -647,39 +604,10 @@ export class InputController {
 
         await streamController.finalizeCurrentThinkingBlock(finalAssistantMsg);
         await streamController.finalizeCurrentTextBlock(finalAssistantMsg);
-        this.deps.getSubagentManager().resetStreamingState();
-
-        // Save turn episode to Memory V2 if enabled
-        if (plugin.settings.memoryEnabled) {
-          const coordinator = plugin.getMemoryCoordinator?.();
-          if (coordinator) {
-            const vaultId = plugin.app?.vault?.getName() || 'default-vault';
-            const convId = state.currentConversationId || 'unknown-conv';
-            const episodeToolCalls = finalAssistantMsg.toolCalls?.map((tc) => ({
-              name: tc.name,
-              input: tc.input,
-              output: typeof tc.result === 'string' ? tc.result : tc.result ? JSON.stringify(tc.result) : undefined,
-              status: tc.status === 'completed' ? 'succeeded' : tc.status === 'error' ? 'failed' : 'unknown',
-            }));
-
-            void coordinator.recordTurnCompleted({
-              providerId: this.getActiveProviderId(),
-              conversationId: convId,
-              messageId: finalAssistantMsg.id,
-              userContent: displayContent,
-              assistantContent: finalAssistantMsg.content || '',
-              toolCalls: episodeToolCalls,
-              scope: {
-                vaultId,
-                activeFilePath: plugin.getActiveChatContext?.()?.activeFilePath,
-              },
-            }).catch(() => {});
-
-            if (plugin.settings.consciousnessAutoMemory) {
-              void coordinator.processPendingJobs().catch(() => {});
-            }
-          }
+        if (!didCancelThisTurn) {
+          await this.applyAssistantMemoryDirectives(finalAssistantMsg);
         }
+        this.deps.getSubagentManager().resetStreamingState();
 
         // Auto-hide completed todo panel on response end
         // Panel reappears only when new TodoWrite tool is called
@@ -763,6 +691,64 @@ export class InputController {
 
       this.activeStreamingAssistantMessage = null;
       this.resetProviderMessageBoundaryState();
+    }
+  }
+
+  private async applyAssistantMemoryDirectives(msg: ChatMessage): Promise<void> {
+    const { plugin } = this.deps;
+    if (!plugin.settings.memoryEnabled) {
+      return;
+    }
+
+    const store = plugin.getGlobalMemoryStore?.();
+    if (!store) {
+      return;
+    }
+
+    const textParts = (msg.contentBlocks ?? [])
+      .filter((block): block is { type: 'text'; content: string } => block.type === 'text')
+      .map((block) => block.content);
+    const assistantText = textParts.length > 0 ? textParts.join('\n\n') : (msg.content || '');
+    const ops = extractMemoryOperations(assistantText);
+    if (ops.length === 0) {
+      return;
+    }
+
+    try {
+      const result = await store.applyOperations(ops);
+      if (!result.changed) {
+        return;
+      }
+
+      const detail = result.appliedOps
+        .slice(0, 3)
+        .map((op: MemoryDirectiveOp) => (op.action === 'remove' ? `-${op.match}` : op.content))
+        .join('; ');
+      feedbackBus.success(
+        'memory.updated',
+        t('feedback.memoryUpdated', { count: result.appliedOps.length }),
+        {
+          detail: detail || undefined,
+          actions: [
+            {
+              id: 'undo',
+              label: t('common.undo'),
+              run: async () => {
+                await store.restoreContent(result.previousContent);
+                feedbackBus.info('memory.undone', t('feedback.memoryUndone'));
+              },
+            },
+          ],
+        },
+      );
+    } catch (error) {
+      const errText = error instanceof Error ? error.message : String(error);
+      feedbackBus.retryable(
+        'memory.saveFailed',
+        t('feedback.memorySaveFailed'),
+        () => this.applyAssistantMemoryDirectives(msg),
+        { detail: errText },
+      );
     }
   }
 
@@ -1945,52 +1931,6 @@ export class InputController {
           return;
         }
         await this.deps.onForkAll();
-        break;
-      }
-      case 'remember': {
-        const ruleContent = args.trim();
-        if (!ruleContent) {
-          feedbackBus.info('memory.remember.missing-rule', 'Please specify a rule to remember: /remember <rule>');
-          return;
-        }
-        try {
-          const coordinator = this.deps.plugin.getMemoryCoordinator?.();
-          if (coordinator) {
-            const vaultId = this.deps.plugin.app?.vault?.getName() || 'default-vault';
-            await coordinator.handleExplicitCommand(`remember: ${ruleContent}`, { vaultId });
-            feedbackBus.success('memory.remember.done', `Remembered: "${ruleContent}"`);
-          } else {
-            feedbackBus.blocked('memory.unavailable', 'Memory system is unavailable.');
-          }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          feedbackBus.retryable('memory.save.failed', `Failed to save memory: ${msg}`, () => { void this.deps.plugin.getMemoryCoordinator?.()?.handleExplicitCommand(`remember: ${ruleContent}`, { vaultId: this.deps.plugin.app?.vault?.getName() || 'default-vault' }); });
-        }
-        break;
-      }
-      case 'forget': {
-        const keyword = args.trim();
-        if (!keyword) {
-          feedbackBus.info('memory.forget.missing-keyword', 'Please specify a keyword or rule to forget: /forget <keyword>');
-          return;
-        }
-        try {
-          const coordinator = this.deps.plugin.getMemoryCoordinator?.();
-          if (!coordinator) {
-            feedbackBus.blocked('memory.unavailable', 'Memory system is unavailable.');
-            return;
-          }
-          const vaultId = this.deps.plugin.app?.vault?.getName() || 'default-vault';
-          const result = await coordinator.handleExplicitCommand(`forget: ${keyword}`, { vaultId });
-          if (result.handled && result.action === 'forget' && !result.unmatched && result.removedCount > 0) {
-            feedbackBus.success('memory.forget.done', `Forgot ${result.removedCount} memor${result.removedCount > 1 ? 'ies' : 'y'} matching "${keyword}"`);
-          } else {
-            feedbackBus.info('memory.forget.none', `No matching memory found for "${keyword}"`);
-          }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          feedbackBus.retryable('memory.forget.failed', `Failed to forget rule: ${msg}`, () => { void this.deps.plugin.getMemoryCoordinator?.()?.handleExplicitCommand(`forget: ${keyword}`, { vaultId: this.deps.plugin.app?.vault?.getName() || 'default-vault' }); });
-        }
         break;
       }
       default: {

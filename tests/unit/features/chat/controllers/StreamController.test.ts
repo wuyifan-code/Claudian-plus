@@ -140,6 +140,7 @@ function createMockDeps(): StreamControllerDeps {
       renderContent: jest.fn(),
       addTextCopyButton: jest.fn(),
       consumeStreamingVisualChange: jest.fn().mockReturnValue(true),
+      finalizeStreamingMarkdown: jest.fn(),
     } as any,
     subagentManager: {
       isAsyncTask: jest.fn().mockReturnValue(false),
@@ -255,7 +256,8 @@ describe('StreamController - Text Content', () => {
       expect(deps.renderer.renderContent).toHaveBeenCalledTimes(1);
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         deps.state.currentTextEl,
-        'Hello World'
+        'Hello World',
+        { streaming: true }
       );
     });
 
@@ -283,7 +285,11 @@ describe('StreamController - Text Content', () => {
       jest.advanceTimersByTime(16);
       await Promise.resolve();
 
-      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(newTextEl, 'new text');
+      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(
+        newTextEl,
+        'new text',
+        { streaming: true }
+      );
     });
 
     it('should defer math rendering during live text renders', async () => {
@@ -297,7 +303,7 @@ describe('StreamController - Text Content', () => {
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         deps.state.currentTextEl,
         'Euler: $e^{i\\pi} + 1 = 0$',
-        { deferMath: true }
+        { streaming: true, deferMath: true }
       );
     });
 
@@ -312,7 +318,7 @@ describe('StreamController - Text Content', () => {
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         deps.state.currentTextEl,
         'Euler: \\(e^{i\\pi} + 1 = 0\\)',
-        { deferMath: true }
+        { streaming: true, deferMath: true }
       );
     });
 
@@ -327,7 +333,8 @@ describe('StreamController - Text Content', () => {
 
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         deps.state.currentTextEl,
-        'Euler: $e^{i\\pi} + 1 = 0$'
+        'Euler: $e^{i\\pi} + 1 = 0$',
+        { streaming: true }
       );
     });
 
@@ -339,8 +346,10 @@ describe('StreamController - Text Content', () => {
 
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         expect.anything(),
-        'Hello'
+        'Hello',
+        { streaming: true }
       );
+      expect(deps.renderer.finalizeStreamingMarkdown).toHaveBeenCalledTimes(1);
       expect(deps.renderer.addTextCopyButton).toHaveBeenCalledWith(
         expect.anything(),
         'Hello'
@@ -361,13 +370,14 @@ describe('StreamController - Text Content', () => {
         1,
         expect.anything(),
         'Final $x^2$',
-        { deferMath: true }
+        { streaming: true, deferMath: true }
       );
       expect(deps.renderer.renderContent).toHaveBeenNthCalledWith(
         2,
         expect.anything(),
         'Final $x^2$'
       );
+      expect(deps.renderer.finalizeStreamingMarkdown).not.toHaveBeenCalled();
       expect(deps.renderer.addTextCopyButton).toHaveBeenCalledWith(
         expect.anything(),
         'Final $x^2$'
@@ -1633,7 +1643,7 @@ describe('StreamController - Text Content', () => {
       await Promise.resolve();
 
       expect(deps.renderer.renderContent).toHaveBeenCalledTimes(1);
-      expect(deps.renderer.renderContent).toHaveBeenCalledWith(contentEl, 'Let me think');
+      expect(deps.renderer.renderContent).toHaveBeenCalledWith(contentEl, 'Let me think', { streaming: true });
     });
 
     it('renders new thinking after a reset interrupts an earlier async render', async () => {
@@ -1668,7 +1678,11 @@ describe('StreamController - Text Content', () => {
       jest.advanceTimersByTime(16);
       await Promise.resolve();
 
-      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(newThinkingEl, 'new thinking');
+      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(
+        newThinkingEl,
+        'new thinking',
+        { streaming: true }
+      );
     });
 
     it('should defer math rendering during live thinking renders', async () => {
@@ -1691,7 +1705,7 @@ describe('StreamController - Text Content', () => {
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         contentEl,
         'Reasoning $x^2$',
-        { deferMath: true }
+        { streaming: true, deferMath: true }
       );
     });
 
@@ -1714,13 +1728,14 @@ describe('StreamController - Text Content', () => {
         1,
         contentEl,
         'Reasoning $x^2$',
-        { deferMath: true }
+        { streaming: true, deferMath: true }
       );
       expect(deps.renderer.renderContent).toHaveBeenNthCalledWith(
         2,
         contentEl,
         'Reasoning $x^2$'
       );
+      expect(deps.renderer.finalizeStreamingMarkdown).not.toHaveBeenCalled();
       expect(msg.contentBlocks).toContainEqual(
         expect.objectContaining({ type: 'thinking', content: 'Reasoning $x^2$' })
       );
@@ -1734,8 +1749,10 @@ describe('StreamController - Text Content', () => {
 
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         expect.anything(),
-        'Reasoning'
+        'Reasoning',
+        { streaming: true }
       );
+      expect(deps.renderer.finalizeStreamingMarkdown).toHaveBeenCalledTimes(1);
       expect(msg.contentBlocks).toContainEqual(
         expect.objectContaining({ type: 'thinking', content: 'Reasoning' })
       );
@@ -2447,7 +2464,8 @@ describe('StreamController - Text Content', () => {
       expect(deps.renderer.renderContent).toHaveBeenCalledTimes(2);
       expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(
         expect.anything(),
-        'one two three four five six '
+        'one two three four five six ',
+        { streaming: true }
       );
     });
 
@@ -2465,7 +2483,8 @@ describe('StreamController - Text Content', () => {
 
       expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(
         expect.anything(),
-        'first half tail ending with final char'
+        'first half tail ending with final char',
+        { streaming: true }
       );
       expect(msg.contentBlocks).toContainEqual({
         type: 'text',
@@ -2483,7 +2502,8 @@ describe('StreamController - Text Content', () => {
 
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         expect.anything(),
-        'partial answer before stop'
+        'partial answer before stop',
+        { streaming: true }
       );
       expect(msg.contentBlocks).toContainEqual({
         type: 'text',
@@ -2508,7 +2528,8 @@ describe('StreamController - Text Content', () => {
 
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         expect.anything(),
-        'body before tool gated tail'
+        'body before tool gated tail',
+        { streaming: true }
       );
       expect(msg.contentBlocks!.map(block => block.type)).toEqual(['text', 'tool_use']);
     });
@@ -2533,7 +2554,8 @@ describe('StreamController - Text Content', () => {
 
       expect(deps.renderer.renderContent).toHaveBeenCalledWith(
         expect.anything(),
-        'background data'
+        'background data',
+        { streaming: true }
       );
     });
 
@@ -3143,6 +3165,54 @@ describe('StreamController - Plan Mode', () => {
       );
 
       expect(msg.toolCalls![0].status).toBe('blocked');
+    });
+
+    it('does not schedule auto-scroll on usage chunks', async () => {
+      const scrollSpy = jest.spyOn(controller as any, 'scrollToBottom');
+      const msg = createTestMessage();
+
+      await controller.handleStreamChunk(
+        { type: 'usage', usage: createMockUsage() },
+        msg
+      );
+
+      expect(scrollSpy).not.toHaveBeenCalled();
+    });
+
+    it('passes stripMemoryDirective only for assistant text and re-renders claudian- fences on finalize', async () => {
+      const localDeps = createMockDeps();
+      const localController = new StreamController(localDeps);
+      const msg = createTestMessage();
+
+      localDeps.state.currentThinkingState = {
+        container: createMockEl(),
+        contentEl: createMockEl(),
+        content: '```claudian-memory\n{"ops":[]}\n```',
+        startTime: Date.now(),
+      } as any;
+      await (localController as any).renderPendingThinking();
+      expect(localDeps.renderer.renderContent).toHaveBeenLastCalledWith(
+        expect.anything(),
+        '```claudian-memory\n{"ops":[]}\n```',
+        expect.not.objectContaining({ stripMemoryDirective: true }),
+      );
+
+      localDeps.state.currentTextEl = createMockEl() as any;
+      localDeps.state.currentTextContent = 'Reply\n\n```claudian-memory\n{"ops":[]}\n```';
+      await (localController as any).renderPendingText();
+      expect(localDeps.renderer.renderContent).toHaveBeenLastCalledWith(
+        localDeps.state.currentTextEl,
+        localDeps.state.currentTextContent,
+        expect.objectContaining({ streaming: true, stripMemoryDirective: true }),
+      );
+
+      (localDeps.renderer.renderContent as jest.Mock).mockClear();
+      await localController.finalizeCurrentTextBlock(msg);
+      expect(localDeps.renderer.renderContent).toHaveBeenCalledWith(
+        expect.anything(),
+        'Reply\n\n```claudian-memory\n{"ops":[]}\n```',
+        expect.objectContaining({ stripMemoryDirective: true }),
+      );
     });
   });
 });

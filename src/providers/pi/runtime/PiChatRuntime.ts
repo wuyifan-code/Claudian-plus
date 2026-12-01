@@ -48,6 +48,7 @@ import {
   createPiForkSessionFile,
   findPiSessionFileAsync,
   parsePiSessionEntries,
+  type PiSessionEntry,
   resolvePiActivePath,
 } from '../history/PiHistoryStore';
 import {
@@ -139,8 +140,6 @@ export class PiChatRuntime implements ChatRuntime {
   readonly providerId = 'pi' as const;
 
   private activeTurn: ActiveTurn | null = null;
-  /** Prompt of the in-flight turn, so memory retrieval can see the user message. */
-  private memoryQueryPrompt: string | undefined;
   private conversationId: string | null = null;
   private conversationGeneration = 0;
   private currentLaunchKey: string | null = null;
@@ -161,6 +160,9 @@ export class PiChatRuntime implements ChatRuntime {
   private lifecycleGeneration = 0;
   private readonly readyListeners = new Set<(ready: boolean) => void>();
   private sessionFile: string | null = null;
+  private sessionFileOffset = 0;
+  private sessionFileOffsetPath: string | null = null;
+  private cachedSessionEntries: PiSessionEntry[] = [];
   private sessionId: string | null = null;
   private sessionInvalidated = false;
   private sessionResetPromise: Promise<void> | null = null;
@@ -236,6 +238,9 @@ export class PiChatRuntime implements ChatRuntime {
     this.conversationId = nextConversationId;
     this.sessionId = nextSessionId;
     this.sessionFile = nextSessionFile;
+    if (this.sessionFileOffsetPath !== nextSessionFile) {
+      this.resetSessionFileReadCache();
+    }
     this.leafEntryId = isPendingFork ? null : state.leafEntryId ?? null;
     this.parentSession = isPendingFork ? null : state.parentSession ?? null;
     this.pendingFork = nextPendingFork;
@@ -315,13 +320,7 @@ export class PiChatRuntime implements ChatRuntime {
 
     const hasSessionTarget = Boolean(this.sessionId || this.sessionFile);
     const promptSettings = this.getSystemPromptSettings(cwd);
-    const [memoryAppendix, consciousnessAppendix, responseFormatAppendix] = await Promise.all([
-      this.plugin.getMemoryInjectionText(this.memoryQueryPrompt),
-      this.plugin.getConsciousnessInjectionText(),
-      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
-    ]);
-    const combinedAppendix = [memoryAppendix, consciousnessAppendix, responseFormatAppendix].filter(Boolean).join('\n\n') || undefined;
-    const systemPrompt = buildSystemPrompt(promptSettings, { memoryAppendix: combinedAppendix });
+    const systemPrompt = buildSystemPrompt(promptSettings);
     const obsidianBridge = this.plugin.ensureObsidianToolBridge
       ? await this.plugin.ensureObsidianToolBridge().catch(() => undefined)
       : undefined;
@@ -353,7 +352,7 @@ export class PiChatRuntime implements ChatRuntime {
       cwd,
       envText: runtimeEnvText,
       noSession,
-      promptKey: computeSystemPromptKey(promptSettings, { memoryAppendix: memoryAppendix ?? undefined }),
+      promptKey: computeSystemPromptKey(promptSettings),
       systemPrompt,
       toolMode: resolvePiToolMode(settings.toolMode, sandboxMode),
       obsidianExtensionPath,
@@ -424,7 +423,6 @@ export class PiChatRuntime implements ChatRuntime {
     if (queryOptions?.model) {
       this.setCurrentConversationModel(queryOptions.model);
     }
-    this.memoryQueryPrompt = turn.prompt;
     const conversationGeneration = this.conversationGeneration;
     this.currentTurnMetadata = {};
     let isReady: boolean;
@@ -460,9 +458,15 @@ export class PiChatRuntime implements ChatRuntime {
     const shouldBootstrapHistory = (conversationHistory?.length ?? 0) > 0
       && !this.sessionId
       && !this.sessionFile;
+    const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+      this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
+      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+    ]);
+    const appendices = [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[];
     const promptText = buildPiPromptText(
       turn.request,
       shouldBootstrapHistory ? conversationHistory : [],
+      appendices,
     );
     const images = buildPiPromptImages(turn.request.images);
 
@@ -538,6 +542,7 @@ export class PiChatRuntime implements ChatRuntime {
     this.sessionInvalidated = true;
     this.sessionId = null;
     this.sessionFile = null;
+    this.resetSessionFileReadCache();
     this.leafEntryId = null;
     this.parentSession = null;
     this.pendingFork = null;
@@ -1001,6 +1006,7 @@ export class PiChatRuntime implements ChatRuntime {
     }
     this.sessionId = forkedSession.sessionId;
     this.sessionFile = forkedSession.sessionFile;
+    this.resetSessionFileReadCache();
     this.leafEntryId = forkedSession.leafEntryId;
     this.parentSession = forkedSession.parentSession;
     this.pendingFork = null;
@@ -1008,6 +1014,67 @@ export class PiChatRuntime implements ChatRuntime {
     this.sessionInvalidated = false;
     this.currentSessionTarget = null;
     return true;
+  }
+
+  private resetSessionFileReadCache(): void {
+    this.sessionFileOffset = 0;
+    this.sessionFileOffsetPath = null;
+    this.cachedSessionEntries = [];
+  }
+
+  private async readSessionEntriesIncremental(sessionFile: string): Promise<PiSessionEntry[]> {
+    const stat = await fsp.stat(sessionFile);
+    const isSameFile = this.sessionFileOffsetPath === sessionFile;
+    if (!isSameFile || stat.size < this.sessionFileOffset) {
+      this.sessionFileOffsetPath = sessionFile;
+      this.sessionFileOffset = 0;
+      this.cachedSessionEntries = [];
+    }
+
+    if (stat.size === this.sessionFileOffset) {
+      return this.cachedSessionEntries;
+    }
+
+    const bytesToRead = stat.size - this.sessionFileOffset;
+    const handle = await fsp.open(sessionFile, 'r');
+    let chunk: Buffer;
+    let bytesRead: number;
+    try {
+      chunk = Buffer.allocUnsafe(bytesToRead);
+      const result = await handle.read(chunk, 0, bytesToRead, this.sessionFileOffset);
+      bytesRead = result.bytesRead;
+    } finally {
+      await handle.close();
+    }
+
+    if (bytesRead <= 0) {
+      return this.cachedSessionEntries;
+    }
+
+    const validBuffer = chunk.subarray(0, bytesRead);
+    const lastNewline = validBuffer.lastIndexOf(0x0a);
+    let sliceEnd = bytesRead;
+    if (lastNewline < validBuffer.length - 1) {
+      const trailingStart = lastNewline >= 0 ? lastNewline + 1 : 0;
+      const trailingText = validBuffer.subarray(trailingStart).toString('utf-8').trim();
+      if (trailingText.length > 0) {
+        try {
+          JSON.parse(trailingText);
+        } catch {
+          sliceEnd = lastNewline >= 0 ? lastNewline + 1 : 0;
+        }
+      }
+    }
+    if (sliceEnd <= 0) {
+      return this.cachedSessionEntries;
+    }
+    const tailContent = validBuffer.subarray(0, sliceEnd).toString('utf-8');
+    const parsedEntries = parsePiSessionEntries(tailContent).entries;
+    this.sessionFileOffset += sliceEnd;
+    if (parsedEntries.length > 0) {
+      this.cachedSessionEntries.push(...parsedEntries);
+    }
+    return this.cachedSessionEntries;
   }
 
   private async resolveCurrentLeafEntryId(
@@ -1021,8 +1088,7 @@ export class PiChatRuntime implements ChatRuntime {
     }
 
     try {
-      const content = await fsp.readFile(this.sessionFile, 'utf-8');
-      const entries = parsePiSessionEntries(content).entries;
+      const entries = await this.readSessionEntriesIncremental(this.sessionFile);
       const activePath = resolvePiActivePath(entries);
       const leafEntryId = getLastPiEntryId(activePath);
       if (!this.isConversationCurrent(conversationGeneration)) {
@@ -1044,8 +1110,7 @@ export class PiChatRuntime implements ChatRuntime {
     }
 
     try {
-      const content = await fsp.readFile(this.sessionFile, 'utf-8');
-      const entries = parsePiSessionEntries(content).entries;
+      const entries = await this.readSessionEntriesIncremental(this.sessionFile);
       const activePath = resolvePiActivePath(entries);
       if (
         activePath.length === 0

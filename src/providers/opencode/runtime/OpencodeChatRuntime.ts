@@ -62,7 +62,10 @@ import {
   extractAcpSessionThoughtLevelState,
   mapApprovalDecision,
 } from '../../acp';
-import { normalizeApprovalInput } from '../../acp/permissionPresentation';
+import {
+  createAcpPermissionPresentation,
+  normalizeApprovalInput,
+} from '../../acp/permissionPresentation';
 import { OPENCODE_PROVIDER_CAPABILITIES } from '../capabilities';
 import { updateOpencodeDiscoveryState } from '../discoveryState';
 import {
@@ -161,8 +164,6 @@ export class OpencodeChatRuntime implements ChatRuntime {
   readonly providerId = 'opencode' as const;
 
   private activeTurn: ActiveTurn | null = null;
-  /** Prompt of the in-flight turn, so memory retrieval can see the user message. */
-  private memoryQueryPrompt: string | undefined;
   private approvalCallback: ApprovalCallback | null = null;
   private connection: AcpClientConnection | null = null;
   private connectionGeneration = 0;
@@ -369,19 +370,12 @@ export class OpencodeChatRuntime implements ChatRuntime {
       runtimeEnv.CLAUDIAN_PLUS_OBSIDIAN_BRIDGE_TOKEN = obsidianBridge.token;
     }
     const promptSettings = this.getSystemPromptSettings(cwd);
-    const [memoryAppendix, consciousnessAppendix, responseFormatAppendix] = await Promise.all([
-      this.plugin.getMemoryInjectionText(this.memoryQueryPrompt),
-      this.plugin.getConsciousnessInjectionText(),
-      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
-    ]);
-    const combinedAppendix = [memoryAppendix, consciousnessAppendix, responseFormatAppendix].filter(Boolean).join('\n\n') || undefined;
     const artifacts = await prepareOpencodeLaunchArtifacts({
       runtimeEnv,
       nodeExecutable,
       obsidianBridge,
       settings: promptSettings,
       workspaceRoot: cwd,
-      memoryAppendix: combinedAppendix,
     });
     if (!this.isReadinessCurrent(lifecycleGeneration, conversationGeneration)) {
       return false;
@@ -466,7 +460,6 @@ export class OpencodeChatRuntime implements ChatRuntime {
       yield { type: 'done' };
       return;
     }
-    this.memoryQueryPrompt = turn.prompt;
     if (queryOptions?.model) {
       this.setCurrentConversationModel(queryOptions.model);
     }
@@ -555,10 +548,17 @@ export class OpencodeChatRuntime implements ChatRuntime {
       return;
     }
 
+    const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+      this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
+      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+    ]);
+    const appendices = [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[];
+
     const promptPromise = this.connection.prompt({
       prompt: buildOpencodePromptBlocks(
         turn.request,
         shouldBootstrapHistory ? previousMessages : [],
+        appendices,
       ),
       sessionId,
     }).then((response) => {
@@ -1676,157 +1676,64 @@ export class OpencodeChatRuntime implements ChatRuntime {
 }
 
 
-function buildOpencodePermissionPresentation(
-  rawTitle: string | null | undefined,
-  input: Record<string, unknown>,
-  locations: Array<{ path: string }> | null | undefined,
-): {
-  blockedPath?: string;
-  decisionReason?: string;
-  description: string;
-  toolName: string;
-} {
-  const permissionId = normalizePermissionId(rawTitle);
-  const blockedPath = extractPermissionPath(input, locations);
-
-  switch (permissionId) {
-    case 'bash':
-      return {
-        decisionReason: 'Command execution permission required',
-        description: 'OpenCode wants to run a shell command.',
-        toolName: 'bash',
-      };
-    case 'codesearch':
-      return {
-        description: 'OpenCode wants to search indexed code outside the active buffer.',
-        toolName: 'codesearch',
-      };
-    case 'doom_loop': {
-      const repeatedTool = typeof input.tool === 'string' ? input.tool.trim() : '';
-      return {
-        decisionReason: 'OpenCode detected repeated identical tool calls',
-        description: repeatedTool
-          ? `Allow another repeated \`${repeatedTool}\` call.`
-          : 'Allow another repeated tool call.',
-        toolName: 'Doom Loop Guard',
-      };
+const buildOpencodePermissionPresentation = createAcpPermissionPresentation({
+  agentName: 'OpenCode',
+  resolveCustomCase(permissionId, { blockedPath, input }) {
+    switch (permissionId) {
+      case 'codesearch':
+        return {
+          description: 'OpenCode wants to search indexed code outside the active buffer.',
+          toolName: 'codesearch',
+        };
+      case 'doom_loop': {
+        const repeatedTool = typeof input.tool === 'string' ? input.tool.trim() : '';
+        return {
+          decisionReason: 'OpenCode detected repeated identical tool calls',
+          description: repeatedTool
+            ? `Allow another repeated \`${repeatedTool}\` call.`
+            : 'Allow another repeated tool call.',
+          toolName: 'Doom Loop Guard',
+        };
+      }
+      case 'external_directory':
+        return {
+          ...(blockedPath ? { blockedPath } : {}),
+          decisionReason: 'Path is outside the session working directory',
+          description: blockedPath
+            ? 'OpenCode wants to access a path outside the working directory.'
+            : 'OpenCode wants to access files outside the working directory.',
+          toolName: 'External Directory',
+        };
+      case 'lsp':
+        return {
+          description: 'OpenCode wants to query language server data.',
+          toolName: 'lsp',
+        };
+      case 'plan_enter':
+        return {
+          description: 'OpenCode wants to switch this session into planning mode.',
+          toolName: 'Enter Plan Mode',
+        };
+      case 'plan_exit':
+        return {
+          description: 'OpenCode wants to leave planning mode and resume implementation.',
+          toolName: 'Exit Plan Mode',
+        };
+      case 'workflow_tool_approval': {
+        const summary = summarizeWorkflowTools(input);
+        return {
+          decisionReason: 'Session-level workflow approval requested',
+          description: summary
+            ? `Pre-approve workflow tools for this session: ${summary}.`
+            : 'Pre-approve workflow tools for this session.',
+          toolName: 'Workflow Approval',
+        };
+      }
+      default:
+        return null;
     }
-    case 'edit':
-      return {
-        ...(blockedPath ? { blockedPath } : {}),
-        decisionReason: 'File write permission required',
-        description: blockedPath
-          ? 'OpenCode wants to modify this file.'
-          : 'OpenCode wants to apply file changes.',
-        toolName: 'edit',
-      };
-    case 'external_directory':
-      return {
-        ...(blockedPath ? { blockedPath } : {}),
-        decisionReason: 'Path is outside the session working directory',
-        description: blockedPath
-          ? 'OpenCode wants to access a path outside the working directory.'
-          : 'OpenCode wants to access files outside the working directory.',
-        toolName: 'External Directory',
-      };
-    case 'glob':
-      return {
-        description: 'OpenCode wants to scan file paths with a glob pattern.',
-        toolName: 'glob',
-      };
-    case 'grep':
-      return {
-        description: 'OpenCode wants to search file contents with a pattern.',
-        toolName: 'grep',
-      };
-    case 'lsp':
-      return {
-        description: 'OpenCode wants to query language server data.',
-        toolName: 'lsp',
-      };
-    case 'plan_enter':
-      return {
-        description: 'OpenCode wants to switch this session into planning mode.',
-        toolName: 'Enter Plan Mode',
-      };
-    case 'plan_exit':
-      return {
-        description: 'OpenCode wants to leave planning mode and resume implementation.',
-        toolName: 'Exit Plan Mode',
-      };
-    case 'question':
-      return {
-        description: 'OpenCode wants to ask you a direct question before continuing.',
-        toolName: 'Ask Question',
-      };
-    case 'read':
-      return {
-        ...(blockedPath ? { blockedPath } : {}),
-        description: blockedPath
-          ? 'OpenCode wants to read this path.'
-          : 'OpenCode wants to read project files.',
-        toolName: 'read',
-      };
-    case 'skill':
-      return {
-        description: 'OpenCode wants to load a skill into the current session.',
-        toolName: 'skill',
-      };
-    case 'todowrite':
-      return {
-        description: 'OpenCode wants to update the shared task list.',
-        toolName: 'todowrite',
-      };
-    case 'webfetch':
-      return {
-        description: 'OpenCode wants to fetch content from a URL.',
-        toolName: 'webfetch',
-      };
-    case 'websearch':
-      return {
-        description: 'OpenCode wants to search the web.',
-        toolName: 'websearch',
-      };
-    case 'workflow_tool_approval': {
-      const summary = summarizeWorkflowTools(input);
-      return {
-        decisionReason: 'Session-level workflow approval requested',
-        description: summary
-          ? `Pre-approve workflow tools for this session: ${summary}.`
-          : 'Pre-approve workflow tools for this session.',
-        toolName: 'Workflow Approval',
-      };
-    }
-    default:
-      return {
-        ...(blockedPath ? { blockedPath } : {}),
-        description: blockedPath
-          ? `OpenCode wants permission to use ${formatPermissionLabel(permissionId)} on this path.`
-          : `OpenCode wants permission to use ${formatPermissionLabel(permissionId)}.`,
-        toolName: formatPermissionLabel(permissionId),
-      };
-  }
-}
-
-function normalizePermissionId(value: string | null | undefined): string {
-  return value?.trim().toLowerCase() || 'tool';
-}
-
-function extractPermissionPath(
-  input: Record<string, unknown>,
-  locations: Array<{ path: string }> | null | undefined,
-): string | undefined {
-  const candidateKeys = ['filepath', 'filePath', 'path', 'parentDir'];
-  for (const key of candidateKeys) {
-    const value = input[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  const locationPath = locations?.find((location) => location.path.trim())?.path;
-  return locationPath?.trim() || undefined;
-}
+  },
+});
 
 function summarizeWorkflowTools(input: Record<string, unknown>): string {
   const tools = Array.isArray(input.tools) ? input.tools : [];
@@ -1867,12 +1774,4 @@ function summarizeWorkflowTools(input: Record<string, unknown>): string {
   }
 
   return `${names.slice(0, 3).join(', ')} +${names.length - 3} more`;
-}
-
-function formatPermissionLabel(permissionId: string): string {
-  return permissionId
-    .split(/[_\s]+/)
-    .filter(Boolean)
-    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-    .join(' ');
 }

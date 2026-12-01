@@ -3,7 +3,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 /* Effort / budget container (shared layout) */
@@ -11,12 +11,12 @@
 .claudian-plus-thinking-budget {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-thinking-label-text {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter Variable", Inter, system-ui, sans-serif;
-  font-size: 11.5px;
+  font-family: var(--claudian-plus-font-sans);
+  font-size: var(--claudian-plus-font-2xs);
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -25,26 +25,26 @@
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 6px;
+  border-radius: var(--claudian-plus-radius-sm);
 }
 
 /* Current selection: plain accent text that sits right after the model name. */
 .claudian-plus-thinking-current {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
   height: 24px;
-  padding: 0 2px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter Variable", Inter, system-ui, sans-serif;
-  font-size: 12px;
+  padding: 0 var(--claudian-plus-space-2xs);
+  font-family: var(--claudian-plus-font-sans);
+  font-size: var(--claudian-plus-font-caption);
   color: var(--interactive-accent);
   font-weight: 600;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--claudian-plus-radius-xs);
   white-space: nowrap;
   background: transparent;
   border: none;
-  transition: color 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast);
   user-select: none;
 }
 
@@ -57,26 +57,26 @@
 .claudian-plus-thinking-options {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + var(--claudian-plus-space-xs));
   margin-bottom: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--claudian-plus-space-2xs);
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--claudian-plus-radius-md);
   box-shadow: var(--claudian-plus-shadow-lg);
-  padding: 4px;
+  padding: var(--claudian-plus-space-xs);
   min-width: 104px;
-  z-index: 1001;
+  z-index: var(--claudian-plus-z-floating-high);
   opacity: 0;
   visibility: hidden;
   transform: translateY(4px) scale(0.98);
   transform-origin: bottom left;
-  transition: opacity 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-              visibility 0.15s ease;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter Variable", Inter, system-ui, sans-serif;
+  transition: opacity var(--claudian-plus-transition-fast),
+              transform var(--claudian-plus-transition-fast),
+              visibility var(--claudian-plus-transition-fast);
+  font-family: var(--claudian-plus-font-sans);
 }
 
 /* Expand on hover or when is-open (budget lists only; the effort slider opens on click) */
@@ -98,12 +98,12 @@
 }
 
 .claudian-plus-thinking-gear {
-  padding: 4px 8px;
-  font-size: 11.5px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-muted);
   cursor: pointer;
-  border-radius: 5px;
-  transition: background 0.1s ease, color 0.1s ease;
+  border-radius: var(--claudian-plus-radius-sm);
+  transition: background var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast);
   white-space: nowrap;
 }
 
@@ -121,35 +121,5 @@
 .claudian-plus-thinking-current.is-ultra {
   color: var(--interactive-accent);
   font-weight: 600;
-}
-
-/* Dedicated Ultra thinking effort badge styling */
-.claudian-plus-thinking-gear--ultra {
-  position: relative;
-  font-weight: 600;
-  color: var(--interactive-accent);
-  background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--interactive-accent) 25%, transparent);
-}
-
-.claudian-plus-thinking-gear--ultra::after {
-  content: '✦';
-  display: inline-block;
-  margin-left: 5px;
-  font-size: 10px;
-  color: var(--interactive-accent);
-  vertical-align: middle;
-}
-
-.claudian-plus-thinking-gear--ultra:hover {
-  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
-  color: var(--interactive-accent);
-  border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-}
-
-.claudian-plus-thinking-gear--ultra.selected {
-  background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--interactive-accent) 30%, transparent);
 }
 

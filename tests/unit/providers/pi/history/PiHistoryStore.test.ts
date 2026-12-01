@@ -4,7 +4,6 @@ import * as path from 'node:path';
 
 import {
   createPiForkSessionFile,
-  findPiSessionFile,
   findPiSessionFileAsync,
   findSessionFileInRootAsync,
   parsePiSessionContent,
@@ -612,14 +611,13 @@ describe('PiHistoryStore', () => {
       }
     });
 
-    it('sync and async findPiSessionFile agree on a workspace session root', async () => {
+    it('finds a session file in the workspace session root', async () => {
       const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-search-workspace-'));
       const sessionDir = path.join(cwd, '.pi', 'agent', 'sessions');
       await fs.mkdir(sessionDir, { recursive: true });
       const sessionFile = path.join(sessionDir, 'sess-xyz.jsonl');
       await fs.writeFile(sessionFile, '{}');
 
-      expect(findPiSessionFile('sess-xyz', cwd)).toBe(sessionFile);
       expect(await findPiSessionFileAsync('sess-xyz', cwd)).toBe(sessionFile);
     });
   });

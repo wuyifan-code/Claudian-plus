@@ -306,6 +306,16 @@ export class ConversationRepository {
       return null;
     }
 
+    const previousSelectedModel = conversation.selectedModel;
+    const previousSearchText = conversation.searchText ?? '';
+    const previousSessionId = conversation.sessionId;
+    const previousTitle = conversation.title;
+    const previousUsage = conversation.usage;
+    const previousMessageCount = conversation.messages.length;
+    const previousProviderStateSnapshot = conversation.providerState
+      ? JSON.stringify(conversation.providerState)
+      : undefined;
+
     // Reconcile must run first: it may relocate the session and mutate
     // `sessionId`/`providerState`, both of which the history read needs.
     const reconcileSpan = StartupProfiler.start(`hydrate:reconcile-session:${conversation.providerId}`);
@@ -333,7 +343,18 @@ export class ConversationRepository {
     // hydration never blocks the active-tab handoff on serialization; the
     // tail preserves write ordering, delete() flushes it, and isPersistable
     // keeps stale branches from writing.
-    void this.save(conversation);
+    const nextSearchText = getConversationSearchText(conversation) ?? '';
+    const didChange =
+      conversation.selectedModel !== previousSelectedModel
+      || nextSearchText !== previousSearchText
+      || conversation.sessionId !== previousSessionId
+      || conversation.title !== previousTitle
+      || conversation.usage !== previousUsage
+      || conversation.messages.length !== previousMessageCount
+      || (conversation.providerState ? JSON.stringify(conversation.providerState) : undefined) !== previousProviderStateSnapshot;
+    if (didChange) {
+      void this.save(conversation);
+    }
     return conversation;
   }
 

@@ -1171,11 +1171,6 @@ export function buildExecutionRunSummary(opts: ExecutionRunSummaryOptions): stri
   return parts.join(' · ');
 }
 
-export interface ToolCallRenderOptions {
-  initiallyExpanded?: boolean;
-  collapsedByDefault?: boolean;
-}
-
 /** For stored (non-streaming) tool calls — collapsed by default. */
 export function renderStoredToolCall(
   parentEl: HTMLElement,

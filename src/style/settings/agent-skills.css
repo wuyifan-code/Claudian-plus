@@ -1,18 +1,8 @@
-.claudian-plus-agent-skills-help {
-  padding: 0 12px;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-}
-
-.claudian-plus-agent-skills-help p {
-  margin: 0 0 8px;
-}
-
 .claudian-plus-agent-skill-instructions {
   box-sizing: border-box;
   width: 100%;
   min-height: 220px;
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
   resize: vertical;
   font-family: var(--font-monospace);
 }
@@ -20,20 +10,20 @@
 .claudian-plus-agent-skill-modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--claudian-plus-space-sm);
+  margin-top: var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-agent-skills-diagnostics {
-  margin-top: 12px;
-  padding: 12px;
+  margin-top: var(--claudian-plus-space-md);
+  padding: var(--claudian-plus-space-md);
   border: 1px solid var(--background-modifier-error);
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--background-modifier-error-hover);
 }
 
 .claudian-plus-agent-skills-diagnostics-title {
-  margin-bottom: 8px;
+  margin-bottom: var(--claudian-plus-space-sm);
   color: var(--text-error);
   font-weight: var(--font-semibold);
 }
@@ -41,14 +31,14 @@
 .claudian-plus-agent-skills-diagnostic {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
+  gap: var(--claudian-plus-space-xs);
+  margin-top: var(--claudian-plus-space-sm);
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-font-body);
 }
 
 .claudian-plus-agent-skills-error {
-  padding: 12px;
+  padding: var(--claudian-plus-space-md);
   color: var(--text-error);
 }
 

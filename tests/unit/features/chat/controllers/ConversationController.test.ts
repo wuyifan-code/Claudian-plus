@@ -1381,6 +1381,27 @@ describe('ConversationController', () => {
           'Delete',
         ]);
       });
+
+      it('preserves the search input element across history search keystrokes', () => {
+        const container = createMockEl();
+        (deps.plugin.getConversationList as jest.Mock).mockReturnValue([
+          { id: 'conv-1', title: 'Alpha Note', createdAt: 1000, lastResponseAt: 2000 },
+          { id: 'conv-2', title: 'Beta Note', createdAt: 2000, lastResponseAt: 1000 },
+        ]);
+
+        controller.renderHistoryDropdown(container, { onSelectConversation: jest.fn() });
+
+        const searchInput = container.querySelector('.claudian-plus-history-search') as any;
+        expect(searchInput).not.toBeNull();
+
+        searchInput.value = 'Beta';
+        searchInput.dispatchEvent('input');
+
+        expect(container.querySelector('.claudian-plus-history-search')).toBe(searchInput);
+        const items = container.children[1].querySelectorAll('.claudian-plus-history-item');
+        expect(items).toHaveLength(1);
+        expect(items[0].querySelector('.claudian-plus-history-item-title')?.textContent).toBe('Beta Note');
+      });
     });
   });
 

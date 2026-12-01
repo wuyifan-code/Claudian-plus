@@ -1,6 +1,11 @@
 import { NoopTaskResultInterpreter } from '../../core/providers/NoopTaskResultInterpreter';
+import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspaceRegistry';
 import type { ProviderModule } from '../../core/providers/types';
-import { dshWorkspaceRegistration, getDshWorkspaceServices } from './app/DshWorkspaceServices';
+import {
+  dshWorkspaceRegistration,
+  type DshWorkspaceServices,
+  getDshWorkspaceServices,
+} from './app/DshWorkspaceServices';
 import { DshInstructionRefineService } from './auxiliary/DshInstructionRefineService';
 import { DshTitleGenerationService } from './auxiliary/DshTitleGenerationService';
 import { dshProviderCapabilities } from './capabilities';
@@ -21,7 +26,10 @@ export const dshProviderRegistration: ProviderModule = {
   createInstructionRefineService: () => new DshInstructionRefineService(),
   createTitleGenerationService: () => new DshTitleGenerationService(),
   environmentKeyPatterns: [/^DSH_/i],
-  historyService: new DshHistoryService(async () => createDshHistoryReader(getDshWorkspaceServices().dshHost)),
+  historyService: new DshHistoryService(
+    async () => createDshHistoryReader(getDshWorkspaceServices().dshHost),
+    () => (ProviderWorkspaceRegistry.getIfInitialized('dsh') as DshWorkspaceServices | null)?.dshHost.isConnected() ?? false,
+  ),
   isEnabled: settings => getDshProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => updateDshProviderSettings(settings, { enabled }),
   settingsReconciler: dshSettingsReconciler,

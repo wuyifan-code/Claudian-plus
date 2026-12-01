@@ -2,6 +2,10 @@ export interface AcpPermissionPresentationConfig {
   agentName: string;
   /** Enables the workflow/goal cases and the subagent alias for this agent. */
   extendedToolCases?: boolean;
+  resolveCustomCase?: (
+    permissionId: string,
+    context: { blockedPath?: string; input: Record<string, unknown> },
+  ) => AcpPermissionPresentationResult | null;
 }
 
 export interface AcpPermissionPresentationResult {
@@ -22,11 +26,16 @@ export function createAcpPermissionPresentation(
   input: Record<string, unknown>,
   locations: Array<{ path: string }> | null | undefined,
 ) => AcpPermissionPresentationResult {
-  const { agentName, extendedToolCases } = config;
+  const { agentName, extendedToolCases, resolveCustomCase } = config;
 
   return (rawTitle, input, locations) => {
     const permissionId = normalizePermissionId(rawTitle);
     const blockedPath = extractPermissionPath(input, locations);
+
+    const customResult = resolveCustomCase?.(permissionId, { blockedPath, input });
+    if (customResult) {
+      return customResult;
+    }
 
     if (extendedToolCases) {
       switch (permissionId) {

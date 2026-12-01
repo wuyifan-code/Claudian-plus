@@ -907,5 +907,42 @@ describe('MentionDropdownController', () => {
 
       localController.destroy();
     });
+
+    it('reuses precomputed vault index when vault files and folders arrays stay unchanged', () => {
+      const files = [
+        { path: 'notes/alpha.md', name: 'alpha.md', stat: { mtime: 200 } },
+        { path: 'notes/beta.md', name: 'beta.md', stat: { mtime: 100 } },
+      ] as any[];
+      const folders = [{ name: 'notes', path: 'notes' }];
+      const localCallbacks = createMockCallbacks({
+        getCachedVaultFiles: jest.fn().mockReturnValue(files),
+        getCachedVaultFolders: jest.fn().mockReturnValue(folders),
+      });
+      const localInput = createMockInput();
+      const localController = new MentionDropdownController(createMockEl(), localInput, localCallbacks);
+      const lowerSpy = jest.spyOn(String.prototype, 'toLowerCase');
+
+      try {
+        localInput.value = '@al';
+        localInput.selectionStart = 3;
+        localController.handleInputChange();
+        jest.advanceTimersByTime(200);
+        const firstCalls = lowerSpy.mock.calls.length;
+        expect(getLatestDropdownRenderOptions().items.map((item: any) => item.path)).toEqual(['notes/alpha.md']);
+
+        lowerSpy.mockClear();
+        localInput.value = '@be';
+        localInput.selectionStart = 3;
+        localController.handleInputChange();
+        jest.advanceTimersByTime(200);
+        const secondCalls = lowerSpy.mock.calls.length;
+
+        expect(getLatestDropdownRenderOptions().items.map((item: any) => item.path)).toEqual(['notes/beta.md']);
+        expect(secondCalls).toBeLessThan(firstCalls);
+      } finally {
+        lowerSpy.mockRestore();
+        localController.destroy();
+      }
+    });
   });
 });

@@ -29,3 +29,33 @@ export function stripInjectedPromptContext(text: string): string {
 export function hasInjectedPromptContext(text: string): boolean {
   return /<system_context>/i.test(text);
 }
+
+/** Formats non-empty appendices inside `<system_context>` tags, or null if empty. */
+export function formatSystemContextBlock(
+  appendices: readonly (string | null | undefined)[],
+): string | null {
+  const body = appendices
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .map((value) => value.trim())
+    .join('\n\n');
+  if (!body) {
+    return null;
+  }
+  return `<system_context>\n${body}\n</system_context>`;
+}
+
+/**
+ * Prepends non-empty appendices wrapped in `<system_context>` before `prompt`.
+ * Used across all providers so dynamic per-turn context never alters the
+ * cached system prompt key and is stripped uniformly on replay.
+ */
+export function prependSystemContext(
+  prompt: string,
+  appendices: readonly (string | null | undefined)[],
+): string {
+  const block = formatSystemContextBlock(appendices);
+  if (!block) {
+    return prompt;
+  }
+  return prompt ? `${block}\n\n${prompt}` : block;
+}

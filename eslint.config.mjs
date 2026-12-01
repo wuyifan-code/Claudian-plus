@@ -124,14 +124,9 @@ export default defineConfig([
   },
   {
     files: [
-      'src/providers/claude/runtime/ClaudeChatRuntime.ts',
-      'src/InlineEditService.ts',
-      'src/InstructionRefineService.ts',
-      'src/images/**/*.ts',
-      'src/prompt/**/*.ts',
-      'src/sdk/**/*.ts',
-      'src/security/**/*.ts',
-      'src/tools/**/*.ts',
+      'src/core/**/*.ts',
+      'src/providers/*/runtime/**/*.ts',
+      'src/features/inline-edit/InlineEditService.ts',
     ],
     rules: {
       'no-restricted-imports': [

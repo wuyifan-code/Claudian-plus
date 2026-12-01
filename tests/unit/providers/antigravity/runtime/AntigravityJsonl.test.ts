@@ -9,10 +9,15 @@ import {
   parseAntigravityJsonlStream,
 } from '@/providers/antigravity/runtime/AntigravityJsonl';
 
-const FIXTURES_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures', 'antigravity', 'jsonl');
+const JSONL_FIXTURES_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures', 'antigravity', 'jsonl');
+const EVENT_FIXTURES_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures', 'antigravity', 'events');
 
 function readFixtureBytes(name: string): Buffer {
-  return fs.readFileSync(path.join(FIXTURES_DIR, name));
+  const jsonlPath = path.join(JSONL_FIXTURES_DIR, name);
+  if (fs.existsSync(jsonlPath)) {
+    return fs.readFileSync(jsonlPath);
+  }
+  return fs.readFileSync(path.join(EVENT_FIXTURES_DIR, name));
 }
 
 function toByteStream(...chunks: Uint8Array[]): AsyncIterable<Uint8Array> {

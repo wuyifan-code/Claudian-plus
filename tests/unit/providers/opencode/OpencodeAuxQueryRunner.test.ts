@@ -194,6 +194,7 @@ describe('OpencodeAuxQueryRunner', () => {
     }, 'Generate a title')).resolves.toBe('Fix title now');
 
     expect(MockAcpSubprocess).toHaveBeenCalledWith(expect.objectContaining({
+      args: ['acp'],
       command: 'opencode',
     }));
   });

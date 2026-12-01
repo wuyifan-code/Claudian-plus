@@ -3,8 +3,8 @@
   color: var(--text-accent);
   text-decoration: none;
   cursor: pointer;
-  border-radius: 3px;
-  transition: color 0.15s ease;
+  border-radius: var(--claudian-plus-radius-2xs);
+  transition: color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-file-link:hover {

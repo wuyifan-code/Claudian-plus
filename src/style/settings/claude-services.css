@@ -1,18 +1,18 @@
 .claudian-plus-claude-services {
-  margin-top: 18px;
+  margin-top: var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-claude-service-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-claude-service-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: var(--claudian-plus-space-md);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-md);
   background: var(--background-secondary);
@@ -30,10 +30,10 @@
 
 .claudian-plus-claude-service-meta {
   overflow: hidden;
-  margin-top: 3px;
+  margin-top: var(--claudian-plus-space-2xs);
   color: var(--text-muted);
   font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -43,12 +43,12 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-settings-action-row {
   justify-content: flex-end;
-  margin-top: 16px;
+  margin-top: var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-settings-action-row .setting-item-description {
@@ -57,11 +57,11 @@
 }
 
 .claudian-plus-settings-empty-state {
-  padding: 12px;
+  padding: var(--claudian-plus-space-md);
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-md);
   color: var(--text-faint);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-font-body);
   text-align: center;
 }
 

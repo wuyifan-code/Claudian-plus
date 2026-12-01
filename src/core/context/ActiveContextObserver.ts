@@ -3,6 +3,7 @@ import { MarkdownView } from 'obsidian';
 
 import type { CanvasData } from '../obsidian/canvas';
 import {
+  buildInlinksIndex,
   extractCanvasContext,
   extractDocumentContext,
   extractFocusContext,
@@ -66,7 +67,9 @@ export class ActiveContextObserver {
   private isStarted = false;
   private isDisposed = false;
   private currentFilePath: string | null = null;
-  private cachedDocumentContent: { path: string; content: string } | null = null;
+  private cachedDocumentContent: { path: string; content: string; lines?: string[] } | null = null;
+  private cachedInlinksIndex: Map<string, string[]> | null = null;
+  private cachedResolvedLinksRef: Record<string, Record<string, number>> | null | undefined = undefined;
 
   constructor(app: App, options: ActiveContextObserverOptions = {}) {
     this.app = app;
@@ -113,9 +116,19 @@ export class ActiveContextObserver {
     if (this.app.metadataCache?.on) {
       const metaRef = this.app.metadataCache.on('changed', () => {
         this.invalidateDocumentCache();
+        this.invalidateInlinksCache();
         this.scheduleRefresh();
       });
       if (metaRef) this.eventRefs.push(metaRef);
+
+      const resolvedRef = (this.app.metadataCache as unknown as { on?: (event: string, cb: () => void) => EventRef }).on?.(
+        'resolved',
+        () => {
+          this.invalidateInlinksCache();
+          this.scheduleRefresh();
+        },
+      );
+      if (resolvedRef) this.eventRefs.push(resolvedRef);
     }
 
     // Polling interval for editor cursor/selection movements when active
@@ -148,6 +161,8 @@ export class ActiveContextObserver {
       }
     }
     this.eventRefs = [];
+    this.invalidateDocumentCache();
+    this.invalidateInlinksCache();
   }
 
   dispose(): void {
@@ -279,6 +294,39 @@ export class ActiveContextObserver {
     this.cachedDocumentContent = null;
   }
 
+  private getDocumentLines(path: string, content: string): string[] {
+    if (!content) return [];
+    if (this.cachedDocumentContent && this.cachedDocumentContent.path === path && this.cachedDocumentContent.lines) {
+      return this.cachedDocumentContent.lines;
+    }
+    const lines = content.split(/\r?\n/);
+    if (this.cachedDocumentContent && this.cachedDocumentContent.path === path) {
+      this.cachedDocumentContent.lines = lines;
+    }
+    return lines;
+  }
+
+  private invalidateInlinksCache(): void {
+    this.cachedInlinksIndex = null;
+    this.cachedResolvedLinksRef = undefined;
+  }
+
+  private getInlinksIndex(
+    resolvedLinks?: Record<string, Record<string, number>> | null,
+  ): Map<string, string[]> | null {
+    if (!resolvedLinks) {
+      this.cachedInlinksIndex = null;
+      this.cachedResolvedLinksRef = resolvedLinks;
+      return null;
+    }
+    if (this.cachedInlinksIndex && this.cachedResolvedLinksRef === resolvedLinks) {
+      return this.cachedInlinksIndex;
+    }
+    this.cachedInlinksIndex = buildInlinksIndex(resolvedLinks);
+    this.cachedResolvedLinksRef = resolvedLinks;
+    return this.cachedInlinksIndex;
+  }
+
   /** Applies a persisted per-file mode when the observed file changes. */
   private syncModeForFile(path: string): boolean {
     if (this.currentFilePath === path) return true;
@@ -314,6 +362,8 @@ export class ActiveContextObserver {
       const fileCache = this.app.metadataCache?.getFileCache?.(file);
       const editor = markdownView.editor;
       const fullContent = this.getDocumentContent(file.path, editor);
+      const hasSelection = Boolean((editor.getSelection?.() ?? '').trim().length > 0);
+      const documentLines = hasSelection ? undefined : this.getDocumentLines(file.path, fullContent);
 
       const document = extractDocumentContext(
         {
@@ -323,17 +373,21 @@ export class ActiveContextObserver {
         },
         fileCache,
         fullContent,
+        documentLines?.length,
       );
 
       const focus = extractFocusContext(
         editor,
         fileCache?.headings,
         fullContent,
+        documentLines,
       );
 
+      const resolvedLinks = this.app.metadataCache?.resolvedLinks;
       const graph = extractGraphContext(
         file.path,
-        this.app.metadataCache?.resolvedLinks,
+        resolvedLinks,
+        this.getInlinksIndex(resolvedLinks),
       );
 
       const nextSnapshot: AmbientContextSnapshot = {
@@ -365,8 +419,9 @@ export class ActiveContextObserver {
       const activeNodeId = selectedNode?.id;
 
       const canvasContext = extractCanvasContext(canvasData, activeNodeId);
+      const resolvedLinks = this.app.metadataCache?.resolvedLinks;
       const graphContext = canvasFile
-        ? extractGraphContext(canvasFile.path, this.app.metadataCache?.resolvedLinks)
+        ? extractGraphContext(canvasFile.path, resolvedLinks, this.getInlinksIndex(resolvedLinks))
         : { inlinks: [], outlinks: [] };
 
       if (canvasContext) {
@@ -411,12 +466,28 @@ export class ActiveContextObserver {
     }
   }
 
+  private isArrayEqual(a?: string[], b?: string[]): boolean {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
   private isSnapshotEqual(a: AmbientContextSnapshot, b: AmbientContextSnapshot): boolean {
     if (a.mode !== b.mode) return false;
     if (a.document?.path !== b.document?.path) return false;
+    if (a.document?.wordCount !== b.document?.wordCount) return false;
+    if (a.document?.lineCount !== b.document?.lineCount) return false;
+    if ((a.document?.tableOfContents?.length ?? 0) !== (b.document?.tableOfContents?.length ?? 0)) return false;
+    if (!this.isArrayEqual(a.document?.tags, b.document?.tags)) return false;
     if (a.focus?.type !== b.focus?.type) return false;
     if (a.focus?.content !== b.focus?.content) return false;
     if (a.focus?.range?.startLine !== b.focus?.range?.startLine || a.focus?.range?.endLine !== b.focus?.range?.endLine) return false;
+    if (!this.isArrayEqual(a.graph?.inlinks, b.graph?.inlinks)) return false;
+    if (!this.isArrayEqual(a.graph?.outlinks, b.graph?.outlinks)) return false;
+    if (a.graph?.canvasContext?.activeNodeId !== b.graph?.canvasContext?.activeNodeId) return false;
     return true;
   }
 

@@ -116,4 +116,11 @@ describe('DSH native cold history', () => {
     expect(await service.getConversationSessionAvailability(conversation(), '/vault')).toBe('available');
     expect(port.call).toHaveBeenCalledWith('session/projections', { request: { sessionId: 'native' } });
   });
+
+  it('returns unknown without booting a cold host when availability check guard returns false', async () => {
+    const resolve = jest.fn();
+    const service = new DshHistoryService(resolve, () => false);
+    expect(await service.getConversationSessionAvailability(conversation(), '/vault')).toBe('unknown');
+    expect(resolve).not.toHaveBeenCalled();
+  });
 });

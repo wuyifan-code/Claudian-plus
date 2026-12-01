@@ -61,6 +61,14 @@ export class MentionDropdownController {
   private preScanTimer: number | null = null;
   private preScanTimerWindow: Window | null = null;
   private destroyed = false;
+  private vaultIndexCache: {
+    filesRef: TFile[];
+    filesLen: number;
+    foldersRef: Array<Pick<FolderMentionItem, 'name' | 'path'>>;
+    foldersLen: number;
+    folders: Array<{ name: string; path: string; nameLower: string; pathLower: string; mtime: number }>;
+    files: Array<{ file: TFile; name: string; path: string; nameLower: string; pathLower: string; mtime: number }>;
+  } | null = null;
 
   constructor(
     containerEl: HTMLElement,
@@ -147,6 +155,7 @@ export class MentionDropdownController {
     this.mcpLoadPromise = null;
     this.agentService = null;
     this.mcpManager = null;
+    this.vaultIndexCache = null;
     this.dropdown.destroy();
   }
 
@@ -460,6 +469,65 @@ export class MentionDropdownController {
     });
   }
 
+  private getPrecomputedVaultIndex() {
+    const allFiles = this.callbacks.getCachedVaultFiles();
+    const allFolders = this.callbacks.getCachedVaultFolders();
+    if (
+      this.vaultIndexCache
+      && this.vaultIndexCache.filesRef === allFiles
+      && this.vaultIndexCache.filesLen === allFiles.length
+      && this.vaultIndexCache.foldersRef === allFolders
+      && this.vaultIndexCache.foldersLen === allFolders.length
+    ) {
+      return this.vaultIndexCache;
+    }
+
+    const folderMtimeMap = new Map<string, number>();
+    const files = allFiles.map((f) => {
+      const mtime = f.stat.mtime;
+      let slashIdx = f.path.indexOf('/');
+      while (slashIdx !== -1) {
+        const folderPath = f.path.slice(0, slashIdx);
+        const existing = folderMtimeMap.get(folderPath) ?? 0;
+        if (mtime > existing) {
+          folderMtimeMap.set(folderPath, mtime);
+        }
+        slashIdx = f.path.indexOf('/', slashIdx + 1);
+      }
+      return {
+        file: f,
+        name: f.name,
+        path: f.path,
+        nameLower: f.name.toLowerCase(),
+        pathLower: f.path.toLowerCase(),
+        mtime,
+      };
+    });
+
+    const folders: Array<{ name: string; path: string; nameLower: string; pathLower: string; mtime: number }> = [];
+    for (const f of allFolders) {
+      const normalizedPath = f.path.replace(/\\/g, '/').replace(/\/+$/, '');
+      if (normalizedPath.length === 0) continue;
+      folders.push({
+        name: f.name,
+        path: normalizedPath,
+        nameLower: f.name.toLowerCase(),
+        pathLower: normalizedPath.toLowerCase(),
+        mtime: folderMtimeMap.get(normalizedPath) ?? 0,
+      });
+    }
+
+    this.vaultIndexCache = {
+      filesRef: allFiles,
+      filesLen: allFiles.length,
+      foldersRef: allFolders,
+      foldersLen: allFolders.length,
+      folders,
+      files,
+    };
+    return this.vaultIndexCache;
+  }
+
   private appendVaultItems(searchLower: string): number {
     type ScoredItem =
       | { type: 'folder'; name: string; path: string; startsWithQuery: boolean; mtime: number }
@@ -472,56 +540,40 @@ export class MentionDropdownController {
       return a.path.localeCompare(b.path);
     };
 
-    const allFiles = this.callbacks.getCachedVaultFiles();
+    const { folders, files } = this.getPrecomputedVaultIndex();
 
-    // Derive folder mtime from the most recently modified file within each folder
-    const folderMtimeMap = new Map<string, number>();
-    for (const f of allFiles) {
-      const parts = f.path.split('/');
-      for (let i = 1; i < parts.length; i++) {
-        const folderPath = parts.slice(0, i).join('/');
-        const existing = folderMtimeMap.get(folderPath) ?? 0;
-        if (f.stat.mtime > existing) {
-          folderMtimeMap.set(folderPath, f.stat.mtime);
-        }
+    const scoredFolders: ScoredItem[] = [];
+    for (const f of folders) {
+      if (f.pathLower.includes(searchLower) || f.nameLower.includes(searchLower)) {
+        scoredFolders.push({
+          type: 'folder',
+          name: f.name,
+          path: f.path,
+          startsWithQuery: f.nameLower.startsWith(searchLower),
+          mtime: f.mtime,
+        });
       }
     }
+    scoredFolders.sort(compare);
+    const topFolders = scoredFolders.slice(0, 50);
 
-    const scoredFolders: ScoredItem[] = this.callbacks.getCachedVaultFolders()
-      .map(f => ({
-        name: f.name,
-        path: f.path.replace(/\\/g, '/').replace(/\/+$/, ''),
-      }))
-      .filter(f =>
-        f.path.length > 0 &&
-        (f.path.toLowerCase().includes(searchLower) || f.name.toLowerCase().includes(searchLower))
-      )
-      .map(f => ({
-        type: 'folder' as const,
-        name: f.name,
-        path: f.path,
-        startsWithQuery: f.name.toLowerCase().startsWith(searchLower),
-        mtime: folderMtimeMap.get(f.path) ?? 0,
-      }))
-      .sort(compare)
-      .slice(0, 50);
+    const scoredFiles: ScoredItem[] = [];
+    for (const f of files) {
+      if (f.pathLower.includes(searchLower) || f.nameLower.includes(searchLower)) {
+        scoredFiles.push({
+          type: 'file',
+          name: f.name,
+          path: f.path,
+          file: f.file,
+          startsWithQuery: f.nameLower.startsWith(searchLower),
+          mtime: f.mtime,
+        });
+      }
+    }
+    scoredFiles.sort(compare);
+    const topFiles = scoredFiles.slice(0, 100);
 
-    const scoredFiles: ScoredItem[] = allFiles
-      .filter(f =>
-        f.path.toLowerCase().includes(searchLower) || f.name.toLowerCase().includes(searchLower)
-      )
-      .map(f => ({
-        type: 'file' as const,
-        name: f.name,
-        path: f.path,
-        file: f,
-        startsWithQuery: f.name.toLowerCase().startsWith(searchLower),
-        mtime: f.stat.mtime,
-      }))
-      .sort(compare)
-      .slice(0, 100);
-
-    const merged = [...scoredFolders, ...scoredFiles].sort(compare);
+    const merged = [...topFolders, ...topFiles].sort(compare);
 
     for (const item of merged) {
       if (item.type === 'folder') {

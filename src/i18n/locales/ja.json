@@ -19,7 +19,8 @@
     "disabled": "無効",
     "platform": "プラットフォーム",
     "refresh": "更新",
-    "rewind": "巻き戻し"
+    "rewind": "巻き戻し",
+    "undo": "元に戻す"
   },
   "feedback": {
     "dismiss": "Dismiss",
@@ -37,7 +38,10 @@
     "actionCopyDiagnostics": "Copy diagnostics",
     "diagnosticsCopied": "Diagnostics copied",
     "diagnosticsFailed": "Could not copy diagnostics",
-    "retryFailed": "Retry failed"
+    "retryFailed": "Retry failed",
+    "memoryUpdated": "グローバルメモリを更新しました（{count} 件）",
+    "memoryUndone": "グローバルメモリの変更を元に戻しました",
+    "memorySaveFailed": "グローバルメモリの保存に失敗しました"
   },
   "chat": {
     "tabs": {
@@ -49,10 +53,6 @@
       "newConversationHere": "Start a new conversation here",
       "windows": "Task windows",
       "historyTitle": "Conversation history",
-      "closedSaved": "Window closed · conversation saved",
-      "reopen": "Reopen",
-      "replacedSaved": "New conversation started · previous one saved",
-      "reopenPrevious": "Back to the previous conversation",
       "limitChooserTitle": "Window limit reached ({count})",
       "limitChooserDesc": "Close one window, then a new one opens",
       "limitChoose": "Close and open a new one"
@@ -188,11 +188,11 @@
     "category": {
       "general": "一般",
       "appearance": "外観",
-      "memory": "記憶と意識",
       "providers": "プロバイダー",
       "agentsSkills": "エージェントとスキル",
       "workspace": "ワークスペース",
-      "advanced": "高度な設定"
+      "advanced": "高度な設定",
+      "memory": "メモリ"
     },
     "tabs": {
       "general": "一般",
@@ -217,62 +217,6 @@
     "mediaFolder": {
       "name": "メディアフォルダ",
       "desc": "添付ファイル/画像を格納するフォルダ。ノートが ![[image.jpg]] を使用する場合、Claude はここで探します。空欄でリポジトリのルートを使用。"
-    },
-    "memory": {
-      "heading": "メモリ",
-      "enabled": {
-        "name": "メモリを有効化",
-        "desc": "会話からユーザーの設定とコンテキストを自動的に保存"
-      },
-      "filePath": {
-        "name": "メモリファイルパス",
-        "desc": "メモリファイルへのパス（リポジトリルートからの相対パス）"
-      },
-      "maxChars": {
-        "name": "最大注入文字数",
-        "desc": "旧メモリファイル注入の文字数上限。検索されたメモリはトークン予算を使用"
-      },
-      "maxTokens": {
-        "name": "最大注入トークン数",
-        "desc": "システムプロンプトに注入される検索済みメモリコンテキストのトークン予算"
-      },
-      "manage": {
-        "name": "メモリを管理",
-        "desc": "保存されたメモリを表示または削除"
-      },
-      "viewBtn": "メモリを表示",
-      "clearBtn": "すべて削除",
-      "noFile": "メモリファイルが見つかりません。'remember...' を含むメッセージを送信して作成してください。",
-      "alreadyEmpty": "削除するメモリがありません",
-      "cleared": "すべてのメモリを削除しました",
-      "saved": "メモリを保存しました",
-      "savedMultiple": "{count} 件のメモリを保存しました",
-      "removed": "メモリを削除しました",
-      "removedMultiple": "{count} 件のメモリを削除しました",
-      "listCount": "{count} 件のメモリが保存されています"
-    },
-    "consciousness": {
-      "heading": "意識",
-      "enabled": {
-        "name": "意識モード",
-        "desc": "セッション間メモリとスキル進化を有効化"
-      },
-      "autoMemory": {
-        "name": "自動メモリ",
-        "desc": "ユーザープロファイルと長期メモリを自動維持"
-      },
-      "viewBtn": "意識ファイルを表示",
-      "clearBtn": "すべてリセット"
-    },
-    "dream": {
-      "heading": "Dream memory",
-      "desc": "While you are idle, a lightweight model call distills short-term logs into long-term memory and your user profile. Runs automatically with consciousness + auto-memory.",
-      "interval": {
-        "name": "Dream interval (hours)",
-        "desc": "Minimum time between automatic consolidation runs"
-      },
-      "runNow": "Run dream now",
-      "runNowDesc": "Consolidate pending short-term memories immediately"
     },
     "systemPrompt": {
       "name": "カスタムシステムプロンプト",
@@ -617,9 +561,7 @@
         "skills": "スキル",
         "agents": "サブエージェント",
         "mcp": "MCP",
-        "commands": "コマンド",
-        "memory": "メモリ",
-        "consciousness": "意識"
+        "commands": "コマンド"
       },
       "searchPlaceholder": "名前またはパスで検索",
       "create": "新規",
@@ -663,6 +605,18 @@
     "language": {
       "name": "言語",
       "desc": "プラグインインターフェースの表示言語を変更"
+    },
+    "antigravity": {
+      "visibleModelsDesc": "チャットモデル選択に表示する Antigravity ベースモデルを選択します。思考強度はチャットスライダーで調整できます。",
+      "emptyCatalog": "Antigravity モデルはまだ取得されていません。更新して取得するか、展開して既定モデルを確認してください。",
+      "loadingCatalog": "Antigravity モデルを探索中...",
+      "failedCatalog": "Antigravity モデルの探索に失敗しました。",
+      "searchModels": "名前または ID でモデルを検索...",
+      "manualModelDesc": "`agy --model` に渡す任意のオーバーライドモデル ID。空にするとチャットセレクターのモデルを使用します。",
+      "environmentHeading": "環境",
+      "environmentName": "環境変数",
+      "environmentDesc": "Antigravity (`agy`) に渡す追加の環境変数。プロキシやカスタム `PATH` ディレクトリに便利です。",
+      "environmentPlaceholder": "HTTPS_PROXY=http://127.0.0.1:7890"
     },
     "codex": {
       "enableProvider": {
@@ -822,6 +776,37 @@
       "name": "Chat font size",
       "desc": "Scales answers and messages only. The appearance setting scales editor text.",
       "follow": "Follow the theme"
+    },
+    "memory": {
+      "heading": "グローバルメモリ",
+      "enabled": {
+        "name": "グローバルメモリを有効化",
+        "desc": "~/.claudian-plus/MEMORY.md を注入し、すべてのプロバイダーで長期的な設定や修正内容を静かに記録します"
+      },
+      "maxLines": {
+        "name": "コンテキスト行数上限",
+        "desc": "ターンごとに MEMORY.md から注入する最大行数（次のターンから適用、既定 200）"
+      },
+      "status": {
+        "name": "メモリファイル",
+        "loading": "読み込み中...",
+        "summary": "{path} · {entries} 件 · {lines} 行",
+        "empty": "{path} · 空",
+        "loadFailed": "メモリ状態の読み込みに失敗しました"
+      },
+      "manage": {
+        "name": "グローバルメモリを管理",
+        "desc": "~/.claudian-plus/MEMORY.md を確認・編集・クリア",
+        "editBtn": "メモリを編集",
+        "clearBtn": "メモリをクリア"
+      },
+      "clearConfirm": "~/.claudian-plus/MEMORY.md の全エントリを削除しますか？MEMORY.md.bak にバックアップが保存されます。",
+      "cleared": "グローバルメモリをクリアしました",
+      "alreadyEmpty": "グローバルメモリは既に空です",
+      "saved": "グローバルメモリを保存しました",
+      "saveFailed": "グローバルメモリの保存に失敗しました",
+      "modalTitle": "グローバルメモリ (MEMORY.md)",
+      "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
     }
   }
 }

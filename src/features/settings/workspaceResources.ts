@@ -4,7 +4,7 @@ import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspac
 import type { ProviderId } from '../../core/providers/types';
 import type { AgentSkillListResult } from '../../core/skills/AgentSkill';
 
-export type WorkspaceResourceSection = 'skills' | 'agents' | 'mcp' | 'commands' | 'memory' | 'consciousness';
+export type WorkspaceResourceSection = 'skills' | 'agents' | 'mcp' | 'commands';
 
 /** Row key prefix identifying shared .agents/skills rows loaded via loadSharedSkills. */
 export const SHARED_SKILL_ROW_KEY_PREFIX = 'shared-agent-skill:';

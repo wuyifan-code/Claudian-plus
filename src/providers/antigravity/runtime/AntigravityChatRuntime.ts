@@ -1,6 +1,8 @@
 import * as path from 'node:path';
 
+import { getProviderSettingsSnapshotWithModel } from '../../../core/providers/conversationModel';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { ProviderCapabilities } from '../../../core/providers/types';
 import type { ChatRuntime } from '../../../core/runtime/ChatRuntime';
 import type {
@@ -25,7 +27,6 @@ import type {
   SlashCommand,
   StreamChunk,
 } from '../../../core/types';
-import { parseEnvironmentVariables, resolveSystemProxyEnvironment } from '../../../utils/env';
 import { getVaultPath } from '../../../utils/path';
 import {
   AntigravityConversationHistoryService,
@@ -38,7 +39,8 @@ import type { AntigravityFailureCategory } from '../lastFailure';
 import {
   DEFAULT_ANTIGRAVITY_MODEL_ID,
   encodeAntigravityModelSelectionId,
-  toAntigravityRuntimeModelId,
+  resolveAntigravityBaseModelRawId,
+  resolveAntigravityRuntimeLaunchSelection,
 } from '../models';
 import { getAntigravityProviderSettings, recordAntigravityLastFailure } from '../settings';
 import {
@@ -49,6 +51,7 @@ import {
   writeAntigravitySessionState,
 } from '../types';
 import { AntigravityCliResolver } from './AntigravityCliResolver';
+import { buildAntigravitySubprocessEnvAsync } from './antigravityEnv';
 import { AntigravityJsonlLimitError, parseAntigravityJsonlStream } from './AntigravityJsonl';
 import {
   ANTIGRAVITY_PROVIDER_ID,
@@ -445,9 +448,13 @@ export class AntigravityChatRuntime implements ChatRuntime {
     }
     const settings = getAntigravityProviderSettings(this.plugin.settings);
     if (settings.manualModelId && settings.manualModelId.trim()) {
-      return encodeAntigravityModelSelectionId(settings.manualModelId.trim());
+      return encodeAntigravityModelSelectionId(
+        resolveAntigravityBaseModelRawId(settings.manualModelId.trim(), settings.discoveredModels),
+      );
     }
-    return encodeAntigravityModelSelectionId(DEFAULT_ANTIGRAVITY_MODEL_ID);
+    return encodeAntigravityModelSelectionId(
+      resolveAntigravityBaseModelRawId(DEFAULT_ANTIGRAVITY_MODEL_ID, settings.discoveredModels),
+    );
   }
 
   isReady(): boolean {
@@ -544,18 +551,56 @@ export class AntigravityChatRuntime implements ChatRuntime {
     return cliPath;
   }
 
-  private resolveRuntimeModelId(queryOptions?: ChatRuntimeQueryOptions): string | null {
-    const selected = queryOptions?.model ?? this.currentConversationModel ?? null;
-    if (selected && selected.trim()) {
-      return toAntigravityRuntimeModelId(selected.trim()) || null;
+  private resolveScopedEffortLevel(
+    selectedModel: string,
+    settingsBag: Record<string, unknown>,
+    settings: ReturnType<typeof getAntigravityProviderSettings>,
+  ): string | null {
+    const registeredIds = ProviderRegistry.getRegisteredProviderIds();
+    if (
+      registeredIds.includes(ANTIGRAVITY_PROVIDER_ID)
+      && registeredIds.includes('claude')
+    ) {
+      const snapshot = getProviderSettingsSnapshotWithModel(
+        settingsBag,
+        ANTIGRAVITY_PROVIDER_ID,
+        selectedModel,
+      );
+      if (typeof snapshot.effortLevel === 'string' && snapshot.effortLevel.trim()) {
+        return snapshot.effortLevel.trim();
+      }
     }
 
-    const settings = getAntigravityProviderSettings(this.plugin.settings);
-    if (settings.manualModelId && settings.manualModelId.trim()) {
-      return toAntigravityRuntimeModelId(settings.manualModelId.trim()) || null;
+    const baseRawId = resolveAntigravityBaseModelRawId(selectedModel, settings.discoveredModels);
+    const preferred = settings.preferredThinkingByModel[baseRawId];
+    if (typeof preferred === 'string' && preferred.trim()) {
+      return preferred.trim();
     }
 
-    return DEFAULT_ANTIGRAVITY_MODEL_ID;
+    if (typeof settingsBag.effortLevel === 'string' && settingsBag.effortLevel.trim()) {
+      const bagModel = typeof settingsBag.model === 'string' ? settingsBag.model.trim() : '';
+      if (!bagModel || resolveAntigravityBaseModelRawId(bagModel, settings.discoveredModels) === baseRawId) {
+        return settingsBag.effortLevel.trim();
+      }
+    }
+
+    return null;
+  }
+
+  private resolveRuntimeLaunchSelection(
+    queryOptions?: ChatRuntimeQueryOptions,
+  ): { model: string | null; effort: string | null } {
+    const settingsBag = this.plugin.settings;
+    const settings = getAntigravityProviderSettings(settingsBag);
+    const explicit = queryOptions?.model ?? this.currentConversationModel ?? null;
+    const selected = (explicit && explicit.trim())
+      ? explicit.trim()
+      : (settings.manualModelId && settings.manualModelId.trim())
+        ? settings.manualModelId.trim()
+        : DEFAULT_ANTIGRAVITY_MODEL_ID;
+
+    const scopedEffort = this.resolveScopedEffortLevel(selected, settingsBag, settings);
+    return resolveAntigravityRuntimeLaunchSelection(selected, scopedEffort, settings.discoveredModels);
   }
 
   private setReady(ready: boolean): void {
@@ -616,31 +661,28 @@ export class AntigravityChatRuntime implements ChatRuntime {
         settings.autoApproveTools !== false,
         resolveSandboxMode(pluginSettings),
       );
-      const providerEnv = parseEnvironmentVariables(settings.environmentVariables);
-      const activeEnv = typeof this.plugin.getActiveEnvironmentVariables === 'function'
-        ? parseEnvironmentVariables(this.plugin.getActiveEnvironmentVariables('antigravity'))
-        : {};
-      const customEnv = {
-        ...activeEnv,
-        ...providerEnv,
-      };
-      const systemProxyEnv = resolveSystemProxyEnvironment({ ...process.env, ...customEnv });
-      const env: NodeJS.ProcessEnv = {
-        ...process.env,
-        ...systemProxyEnv,
-        ...customEnv,
-      };
+      const env = await buildAntigravitySubprocessEnvAsync(this.plugin, settings.environmentVariables);
+      const launchSelection = this.resolveRuntimeLaunchSelection(queryOptions);
       const addDirs: string[] = [];
       if (vaultPath && path.resolve(vaultPath).toLowerCase() !== path.resolve(cwd).toLowerCase()) {
         addDirs.push(vaultPath);
       }
+      const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+        this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
+        this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+      ]);
+      const appendices = [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[];
+      const prompt = appendices.length > 0
+        ? buildAntigravityPrompt(turn.request, [], appendices)
+        : turn.prompt;
       const launchSpec: AntigravityLaunchSpec = buildAntigravityLaunchSpec({
         command: cliPath,
         cwd,
         addDirs,
-        prompt: turn.prompt,
+        prompt,
         conversationId: this.confirmedSessionState?.conversationId ?? null,
-        model: this.resolveRuntimeModelId(queryOptions),
+        model: launchSelection.model,
+        effort: launchSelection.effort,
         printTimeout: '0s',
         env,
         allowDangerouslySkipPermissions,

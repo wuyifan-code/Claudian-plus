@@ -2,6 +2,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+jest.mock('@/utils/env', () => {
+  const actual = jest.requireActual('@/utils/env') as Record<string, unknown>;
+  return {
+    ...actual,
+    resolveSystemProxyEnvironmentAsync: jest.fn().mockResolvedValue({}),
+  };
+});
+
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { ChatRuntimeConversationState, PreparedChatTurn } from '@/core/runtime/types';
 import type { ChatTurnRequest } from '@/core/runtime/types';
@@ -293,6 +301,7 @@ function createHarness(options: HarnessOptions = {}): RuntimeHarness {
     applyEnvironmentVariablesBatch: jest.fn(async () => {}),
     getResolvedProviderCliPath: jest.fn(async () => 'C:/fake/agy.cmd'),
     getMemoryInjectionText: jest.fn(async () => null),
+    getResponseFormatInjectionText: jest.fn(async () => null),
     getConsciousnessInjectionText: jest.fn(async () => null),
   } as unknown as ProviderHost;
 
@@ -965,6 +974,42 @@ describe('AntigravityChatRuntime', () => {
       expect(spec.env.AGY_TEST_FLAG).toBe('1');
       expect(spec.cwd).toBe('D:/vault');
     });
+
+    it('resolves base model + preferred effort into variant slug or --effort flag', async () => {
+      const { runtime, fakes } = createHarness({
+        providerConfigOverrides: {
+          preferredThinkingByModel: {
+            'gemini-4-hydrogen': 'xhigh',
+            'gemini-acp-pro': 'high',
+          },
+          discoveredModels: [
+            { rawId: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)' },
+            { rawId: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (XHigh)' },
+            {
+              rawId: 'gemini-acp-pro',
+              label: 'Gemini ACP Pro',
+              supportedReasoningEfforts: ['low', 'medium', 'high'],
+              defaultReasoningEffort: 'medium',
+            },
+          ],
+        },
+      });
+      syncConversation(runtime, makeConversation('tab-a'));
+
+      const q1 = collect(runtime.query(makeTurn('Prompt 1'), [], { model: 'antigravity/gemini-4-hydrogen' }));
+      await flush();
+      fakes[0].playSuccessfulTurn('conv-variant', 'Answer 1');
+      await q1;
+      expect(fakes[0].spec.args[fakes[0].spec.args.indexOf('--model') + 1]).toBe('gemini-4-hydrogen-xhigh');
+      expect(fakes[0].spec.args).not.toContain('--effort');
+
+      const q2 = collect(runtime.query(makeTurn('Prompt 2'), [], { model: 'antigravity/gemini-acp-pro' }));
+      await flush();
+      fakes[1].playSuccessfulTurn('conv-acp', 'Answer 2');
+      await q2;
+      expect(fakes[1].spec.args[fakes[1].spec.args.indexOf('--model') + 1]).toBe('gemini-acp-pro');
+      expect(fakes[1].spec.args[fakes[1].spec.args.indexOf('--effort') + 1]).toBe('high');
+    });
   });
 
   describe('history replay cache wiring', () => {
@@ -1085,6 +1130,32 @@ describe('AntigravityChatRuntime', () => {
       // re-encoded as a bulk transcript.
       const spec = harness.fakes[0].spec;
       expect(spec.args[spec.args.indexOf('-p') + 1]).toBe('Only this message');
+    });
+
+    it('injects global memory and generative UI instructions via <system_context> into the dispatched Antigravity prompt', async () => {
+      const harness = createHarness();
+      (harness.plugin.getMemoryInjectionText as jest.Mock).mockResolvedValue(
+        '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Use bun test\n</global_memory>',
+      );
+      (harness.plugin.getResponseFormatInjectionText as jest.Mock).mockResolvedValue(
+        '## Response form\nUse ```claudian-ui for interactive widgets.',
+      );
+
+      const turn = makeTurn('Run checks');
+      const queryPromise = collect(harness.runtime.query(turn));
+      await waitForSubprocesses(harness.fakes, 1);
+      harness.fakes[0].playSuccessfulTurn('conv-mem-1', 'Done.');
+      const chunks = await queryPromise;
+
+      expect(chunks).toContainEqual({ type: 'text', content: 'Done.' });
+      expect(turn.request.text).toBe('Run checks');
+      expect(turn.prompt).not.toContain('<system_context>');
+      const spec = harness.fakes[0].spec;
+      const sentPrompt = spec.args[spec.args.indexOf('-p') + 1];
+      expect(sentPrompt).toContain('<system_context>');
+      expect(sentPrompt).toContain('<global_memory path="~/.claudian-plus/MEMORY.md">');
+      expect(sentPrompt).toContain('```claudian-ui');
+      expect(sentPrompt).toContain('\n\nRun checks\n\n[System Guidance:');
     });
   });
 });

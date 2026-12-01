@@ -1,7 +1,7 @@
 .claudian-plus-thinking {
   color: var(--text-muted);
   font-style: normal;
-  padding: 4px 0;
+  padding: var(--claudian-plus-space-xs) 0;
   text-align: start;
   animation: none;
 }
@@ -17,36 +17,36 @@
 }
 
 .claudian-plus-thinking-block {
-  margin: 4px 0;
+  margin: var(--claudian-plus-space-xs) 0;
   color: var(--text-muted);
 }
 
 .claudian-plus-text-block+.claudian-plus-thinking-block {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-thinking-block+.claudian-plus-text-block {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-thinking-block+.claudian-plus-tool-call {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-tool-call+.claudian-plus-thinking-block {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-thinking-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
   min-height: 24px;
-  padding: 2px 0;
+  padding: var(--claudian-plus-space-2xs) 0;
   cursor: pointer;
   overflow: hidden;
   color: var(--text-faint);
-  transition: color 120ms ease;
+  transition: color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-thinking-blob {
@@ -65,26 +65,26 @@
 
 .claudian-plus-thinking-label {
   flex: 1;
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   font-weight: var(--font-normal);
   color: currentColor;
 }
 
 /* Thinking block content - tree-branch style */
 .claudian-plus-thinking-content {
-  padding: 3px 0;
-  padding-inline-start: 14px;
-  font-size: 12px;
+  padding: var(--claudian-plus-space-2xs) 0;
+  padding-inline-start: var(--claudian-plus-space-md);
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1.5;
   color: var(--text-muted);
   max-height: 400px;
   overflow-y: auto;
   border-inline-start: 1px solid var(--background-modifier-border);
-  margin-inline-start: 6px;
+  margin-inline-start: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-thinking-content p {
-  margin: 0 0 8px 0;
+  margin: 0 0 var(--claudian-plus-space-sm) 0;
 }
 
 .claudian-plus-thinking-content p:last-child {
@@ -92,15 +92,15 @@
 }
 
 .claudian-plus-thinking-content .claudian-plus-code-wrapper {
-  margin: 8px 0;
+  margin: var(--claudian-plus-space-sm) 0;
 }
 
 .claudian-plus-thinking-content .claudian-plus-code-wrapper pre {
-  padding: 8px 10px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border-radius: var(--claudian-plus-radius-xs);
 }
 
 .claudian-plus-thinking-content code {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
 }

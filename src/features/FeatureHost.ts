@@ -1,16 +1,5 @@
 import type { ObsidianMcpServerHandle } from '../core/mcp/ObsidianMcpServer';
-import type {
-  ConsciousnessEngine,
-  MemoryStore,
-  MicroDreamCoordinator,
-  MindStore,
-  VaultKnowledgeEngine,
-} from '../core/memory';
-import type {
-  MemoryCoordinator,
-  MemoryRepository,
-  MemoryRetriever,
-} from '../core/memory/v2';
+import type { GlobalMemoryStore } from '../core/memory';
 import type { ProviderHost } from '../core/providers/ProviderHost';
 import type { AppTabManagerState, ProviderId } from '../core/providers/types';
 import type { ChatRuntime } from '../core/runtime/ChatRuntime';
@@ -57,33 +46,12 @@ export interface FeatureHost extends ProviderHost {
    * plugin persists with its settings instead of the renderer storage.
    */
   getRuntimeStateStore(): RuntimeStateStore;
-  /** Get the mind store for legacy mind entries and migration. */
-  getMindStore(): MindStore;
 
-  /** Get the micro-dream coordinator for session synthesis. */
-  getMicroDreamCoordinator(): MicroDreamCoordinator;
-
-  /** Get the memory store for the memory.md export view. */
-  getMemoryStore(): MemoryStore;
-
-
-  /** Get the consciousness engine for awareness features. */
-  getConsciousnessEngine(): ConsciousnessEngine;
-
-  /** Get the unified memory repository (V2). */
-  getMemoryRepository(): MemoryRepository;
-
-  /** Get the memory coordinator for turn ingestion and background dreams (V2). */
-  getMemoryCoordinator(): MemoryCoordinator;
-
-  /** Get the memory retriever for task-focused context packet generation (V2). */
-  getMemoryRetriever(): MemoryRetriever;
+  /** Get the global ~/.claudian-plus/MEMORY.md store. */
+  getGlobalMemoryStore?(): GlobalMemoryStore;
 
   /** Get active chat context including current provider, model, and active file. */
   getActiveChatContext?(): { providerId: ProviderId; model: string | null; activeFilePath?: string } | null;
-
-  /** Get the vault knowledge index for awareness reset and retrieval features. */
-  getVaultKnowledgeEngine(): VaultKnowledgeEngine;
 
   /** Expose native Obsidian tools via local SSE MCP server for Claude Code. */
   ensureObsidianMcpServer?(): Promise<ObsidianMcpServerHandle>;

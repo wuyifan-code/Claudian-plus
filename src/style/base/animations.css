@@ -18,22 +18,22 @@
 @keyframes external-context-glow {
   0%,
   100% {
-    filter: drop-shadow(0 0 2px rgba(var(--claudian-plus-brand-rgb), 0.4));
+    opacity: 0.72;
   }
 
   50% {
-    filter: drop-shadow(0 0 6px rgba(var(--claudian-plus-brand-rgb), 0.8));
+    opacity: 1;
   }
 }
 
 @keyframes mcp-glow {
   0%,
   100% {
-    filter: drop-shadow(0 0 2px rgba(var(--claudian-plus-brand-pi-rgb), 0.4));
+    opacity: 0.72;
   }
 
   50% {
-    filter: drop-shadow(0 0 8px rgba(var(--claudian-plus-brand-pi-rgb), 0.9));
+    opacity: 1;
   }
 }
 

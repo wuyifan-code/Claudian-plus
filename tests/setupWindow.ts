@@ -1,15 +1,35 @@
+import { readFileSync } from 'node:fs';
+
 type TestWindow = typeof globalThis & {
+  __CLAUDIAN_REGISTER_BUILT_IN_PROVIDERS__?: boolean;
   cancelAnimationFrame?: (handle: number) => void;
   requestAnimationFrame?: (callback: FrameRequestCallback) => number;
 };
 
-// Register built-in providers after each test module has been evaluated.
-// Importing providers at setup-file time eagerly loads every concrete runtime
-// before a test's `jest.mock(...)` declarations can take effect. That made
-// tests which mock CLI/process boundaries spawn the host's real executables.
+function suiteOptedIntoBuiltInProviders(): boolean {
+  if ((globalThis as TestWindow).__CLAUDIAN_REGISTER_BUILT_IN_PROVIDERS__ === true) {
+    return true;
+  }
+  const testPath = typeof expect?.getState === 'function' ? expect.getState().testPath : undefined;
+  if (!testPath) {
+    return false;
+  }
+  try {
+    return /['"]@\/providers(?:\/index)?['"]/.test(readFileSync(testPath, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+// Register built-in providers after each opted-in test module has been evaluated.
+// Suites opt in by importing `@/providers` (or setting `__CLAUDIAN_REGISTER_BUILT_IN_PROVIDERS__`).
 // Keeping registration in a lifecycle hook preserves the production contract
-// while allowing per-suite mocks to replace provider modules safely.
+// while allowing per-suite mocks to replace provider modules safely and avoiding
+// loading all seven provider graphs into unrelated unit tests.
 beforeAll(() => {
+  if (!suiteOptedIntoBuiltInProviders()) {
+    return;
+  }
   // A few subprocess unit suites intentionally replace `node:child_process`
   // with a minimal mock. Provider registration imports the Codex WSL resolver,
   // which legitimately needs `execFile`; do not eagerly load that unrelated

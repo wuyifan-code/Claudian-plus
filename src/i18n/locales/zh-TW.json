@@ -19,7 +19,8 @@
     "disabled": "已禁用",
     "platform": "平台",
     "refresh": "重新整理",
-    "rewind": "回退"
+    "rewind": "回退",
+    "undo": "復原"
   },
   "feedback": {
     "dismiss": "關閉",
@@ -37,7 +38,10 @@
     "actionCopyDiagnostics": "複製診斷資訊",
     "diagnosticsCopied": "診斷資訊已複製",
     "diagnosticsFailed": "複製診斷資訊失敗",
-    "retryFailed": "重試失敗"
+    "retryFailed": "重試失敗",
+    "memoryUpdated": "全域記憶已更新（{count} 項）",
+    "memoryUndone": "已復原全域記憶變更",
+    "memorySaveFailed": "儲存全域記憶失敗"
   },
   "chat": {
     "tabs": {
@@ -49,10 +53,6 @@
       "newConversationHere": "在此窗口開新對話",
       "windows": "任務視窗",
       "historyTitle": "歷史對話",
-      "closedSaved": "窗口已關閉，對話已儲存",
-      "reopen": "重新開啟",
-      "replacedSaved": "已開始新對話，上一個對話已儲存",
-      "reopenPrevious": "回到上一個對話",
       "limitChooserTitle": "已達到 {count} 個窗口上限",
       "limitChooserDesc": "先關一個，再新建",
       "limitChoose": "關閉並新建"
@@ -188,11 +188,11 @@
     "category": {
       "general": "通用",
       "appearance": "外觀",
-      "memory": "記憶",
       "providers": "提供商",
       "agentsSkills": "智能體",
       "workspace": "工作區",
-      "advanced": "進階"
+      "advanced": "進階",
+      "memory": "記憶"
     },
     "tabs": {
       "general": "一般",
@@ -239,62 +239,6 @@
     "mediaFolder": {
       "name": "媒體資料夾",
       "desc": "存放附件/圖片的資料夾。當筆記使用 ![[image.jpg]] 時，Claude 會在此查找。留空使用儲存庫根目錄。"
-    },
-    "memory": {
-      "heading": "記憶",
-      "enabled": {
-        "name": "啟用記憶",
-        "desc": "自動從對話中儲存使用者偏好和上下文"
-      },
-      "filePath": {
-        "name": "記憶檔案路徑",
-        "desc": "記憶檔案的路徑（相對於儲存庫根目錄）"
-      },
-      "maxChars": {
-        "name": "最大注入字元數",
-        "desc": "舊版記憶檔案注入的字元上限；檢索式記憶使用 Token 預算"
-      },
-      "maxTokens": {
-        "name": "最大注入 Token 數",
-        "desc": "檢索式記憶上下文注入系統提示詞的 Token 預算"
-      },
-      "manage": {
-        "name": "管理記憶",
-        "desc": "檢視或清除已儲存的記憶"
-      },
-      "viewBtn": "檢視記憶",
-      "clearBtn": "清除全部",
-      "noFile": "記憶檔案不存在。傳送包含「記住...」的訊息來建立它。",
-      "alreadyEmpty": "沒有記憶可清除",
-      "cleared": "已清除所有記憶",
-      "saved": "記憶已儲存",
-      "savedMultiple": "已儲存 {count} 條記憶",
-      "removed": "記憶已刪除",
-      "removedMultiple": "已刪除 {count} 條記憶",
-      "listCount": "你已儲存 {count} 條記憶"
-    },
-    "consciousness": {
-      "heading": "意識",
-      "enabled": {
-        "name": "意識模式",
-        "desc": "啟用跨工作階段記憶與技能進化能力"
-      },
-      "autoMemory": {
-        "name": "自動記憶",
-        "desc": "自動維護使用者畫像與長期記憶"
-      },
-      "viewBtn": "檢視意識檔案",
-      "clearBtn": "重設全部"
-    },
-    "dream": {
-      "heading": "夢境記憶 (Dream Memory)",
-      "desc": "閒置時透過一次輕量模型呼叫，把短時對話記錄蒸餾為長期記憶與使用者畫像更新。隨意識模式 + 自動記憶自動開啟。",
-      "interval": {
-        "name": "夢境間隔（小時）",
-        "desc": "兩次自動鞏固之間的最短間隔"
-      },
-      "runNow": "立即執行夢境鞏固",
-      "runNowDesc": "立刻把待處理的短時記憶蒸餾為長期記憶"
     },
     "systemPrompt": {
       "name": "自訂系統提示詞",
@@ -639,9 +583,7 @@
         "skills": "Skills",
         "agents": "子代理",
         "mcp": "MCP",
-        "commands": "命令",
-        "memory": "記憶",
-        "consciousness": "意識"
+        "commands": "命令"
       },
       "searchPlaceholder": "搜尋名称或路径",
       "create": "新建",
@@ -685,6 +627,18 @@
     "language": {
       "name": "語言",
       "desc": "更改插件介面的顯示語言"
+    },
+    "antigravity": {
+      "visibleModelsDesc": "選擇在聊天模型選擇器中顯示的 Antigravity 基礎模型。思考強度可在聊天欄滑塊中調整；目前對話固定的模型會保持可用。",
+      "emptyCatalog": "尚未探索 Antigravity 模型。可點擊重新整理探索，或展開檢視預設模型。",
+      "loadingCatalog": "正在探索 Antigravity 模型…",
+      "failedCatalog": "探索 Antigravity 模型失敗。",
+      "searchModels": "依名稱或 ID 搜尋模型…",
+      "manualModelDesc": "傳遞給 `agy --model` 的選用覆寫模型 ID；留空則直接在聊天模型選擇器中選用。",
+      "environmentHeading": "環境",
+      "environmentName": "環境變數",
+      "environmentDesc": "額外傳遞給 Antigravity (`agy`) 的環境變數。可用於代理或自訂 `PATH` 目錄。",
+      "environmentPlaceholder": "HTTPS_PROXY=http://127.0.0.1:7890"
     },
     "codex": {
       "enableProvider": {
@@ -822,6 +776,37 @@
       "name": "聊天字號",
       "desc": "只縮放回答與訊息正文；Obsidian 外觀裡的字號只影響編輯器。",
       "follow": "跟隨主題"
+    },
+    "memory": {
+      "heading": "全域記憶",
+      "enabled": {
+        "name": "啟用全域記憶",
+        "desc": "注入 ~/.claudian-plus/MEMORY.md，並允許模型跨全部提供商靜默記錄長期偏好與糾錯規則"
+      },
+      "maxLines": {
+        "name": "注入行數上限",
+        "desc": "每輪從 MEMORY.md 注入的最大行數（下次對話生效，預設 200）"
+      },
+      "status": {
+        "name": "記憶檔案",
+        "loading": "讀取中…",
+        "summary": "{path} · {entries} 條 · {lines} 行",
+        "empty": "{path} · 空",
+        "loadFailed": "讀取記憶狀態失敗"
+      },
+      "manage": {
+        "name": "管理全域記憶",
+        "desc": "檢視、編輯或清空 ~/.claudian-plus/MEMORY.md",
+        "editBtn": "編輯記憶",
+        "clearBtn": "清空記憶"
+      },
+      "clearConfirm": "確定清空 ~/.claudian-plus/MEMORY.md 中的全部記憶嗎？清空前將自動備份至 MEMORY.md.bak。",
+      "cleared": "全域記憶已清空",
+      "alreadyEmpty": "全域記憶已為空",
+      "saved": "全域記憶已儲存",
+      "saveFailed": "儲存全域記憶失敗",
+      "modalTitle": "全域記憶（MEMORY.md）",
+      "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
     }
   }
 }

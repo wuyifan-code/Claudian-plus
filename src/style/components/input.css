@@ -1,7 +1,7 @@
 /* Input area */
 .claudian-plus-input-container {
   position: relative;
-  padding: 12px 0 0 0;
+  padding: var(--claudian-plus-space-md) 0 0 0;
 }
 
 .claudian-plus-input-footer {
@@ -9,7 +9,7 @@
   flex-shrink: 0;
   width: min(100%, 780px);
   margin-inline: auto;
-  padding: 6px 0 0 0;
+  padding: var(--claudian-plus-space-xs) 0 0 0;
 }
 
 .claudian-plus-active-input-slot > .claudian-plus-input-composer > .claudian-plus-input-container {
@@ -24,20 +24,20 @@
   flex-direction: column;
   min-height: 78px;
   border: 1px solid var(--claudian-plus-input-wrapper-border-color);
-  border-radius: var(--radius-m, 8px);
+  border-radius: var(--claudian-plus-radius-md);
   background: var(--background-primary);
   box-shadow: var(--claudian-plus-shadow-sm);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-input-wrapper:focus-within {
   --claudian-plus-input-wrapper-border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 1px var(--interactive-accent);
+  box-shadow: var(--claudian-plus-shadow-focus);
 }
 
 .claudian-plus-input-wrapper.claudian-plus-drop-target-active {
   border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 25%, transparent);
+  box-shadow: var(--claudian-plus-shadow-focus-soft);
 }
 
 /* Nav row (tab badges start, action icons end) - above input wrapper */
@@ -45,7 +45,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0 6px 0;
+  padding: 0 0 var(--claudian-plus-space-xs) 0;
   min-height: 0;
 }
 
@@ -59,13 +59,13 @@
   justify-content: space-between;
   width: 100%;
   min-width: 0;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-input-nav-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--claudian-plus-space-2xs);
   flex-shrink: 0;
   margin-inline-start: auto;
 }
@@ -81,10 +81,10 @@
   outline: none !important;
   background: transparent !important;
   box-shadow: none !important;
-  border-radius: var(--radius-s, 4px);
+  border-radius: var(--claudian-plus-radius-xs);
   cursor: pointer;
   color: var(--text-muted);
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-input-nav-btn:hover {
@@ -114,14 +114,14 @@
   min-height: var(--claudian-plus-textarea-min-height, 46px);
   max-height: var(--claudian-plus-textarea-max-height, none);
   resize: none;
-  padding: 10px 12px 6px 12px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md) var(--claudian-plus-space-xs) var(--claudian-plus-space-md);
   border: none;
-  border-radius: var(--radius-m, 8px) var(--radius-m, 8px) 0 0;
+  border-radius: var(--claudian-plus-radius-md) var(--claudian-plus-radius-md) 0 0;
   background: transparent;
   color: var(--text-normal);
   caret-color: var(--text-normal);
   font-family: var(--font-text, var(--font-interface));
-  font-size: 13.5px;
+  font-size: var(--claudian-plus-font-body);
   line-height: 1.5;
   box-shadow: none;
   overflow-y: auto;
@@ -160,7 +160,7 @@
   background: transparent;
   color: var(--text-normal);
   font-family: var(--font-text, var(--font-interface));
-  font-size: 13.5px;
+  font-size: var(--claudian-plus-font-body);
   line-height: 1.5;
 }
 
@@ -175,7 +175,7 @@
 
 .claudian-plus-live-preview-composer.cm-editor .cm-content {
   min-height: 42px;
-  padding: 6px 10px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-md);
   caret-color: var(--text-normal);
 }
 
@@ -186,7 +186,7 @@
 
 .claudian-plus-live-preview-inline-code,
 .claudian-plus-live-preview-reference {
-  padding: 1px 4px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   border-radius: var(--claudian-plus-radius-xs);
   background: var(--code-background);
   color: var(--code-normal);
@@ -197,7 +197,7 @@
 .claudian-plus-live-preview-reference {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--claudian-plus-space-2xs);
   max-width: 100%;
   cursor: default;
 }
@@ -237,20 +237,20 @@
   justify-content: flex-start;
   flex-shrink: 0;
   flex-wrap: wrap;
-  row-gap: 4px;
+  row-gap: var(--claudian-plus-space-xs);
   min-height: 32px;
-  padding: 2px 6px 6px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs) var(--claudian-plus-space-xs);
 }
 
 /* Composer queue status row (queued follow-up preview + steer action) */
 .claudian-plus-input-queue-row {
   display: none;
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
   font-style: normal;
   align-items: center;
-  gap: 8px;
-  padding: 0 2px 8px 2px;
+  gap: var(--claudian-plus-space-sm);
+  padding: 0 var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm) var(--claudian-plus-space-2xs);
 }
 
 .claudian-plus-queue-indicator-text {
@@ -265,12 +265,12 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-queue-indicator-action {
   flex: 0 0 auto;
-  padding: 1px 8px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
   border: 0;
   background: transparent;
   color: var(--interactive-accent);
@@ -316,13 +316,11 @@
 /* Light blue border when instruction mode is active */
 .claudian-plus-input-wrapper.claudian-plus-input-instruction-mode {
   --claudian-plus-input-wrapper-border-color: var(--claudian-plus-compact);
-  --claudian-plus-input-wrapper-box-shadow: 0 0 0 1px var(--claudian-plus-compact);
 }
 
 /* Pink border when bash mode is active */
 .claudian-plus-input-wrapper.claudian-plus-input-bang-bash-mode {
   --claudian-plus-input-wrapper-border-color: var(--claudian-plus-error);
-  --claudian-plus-input-wrapper-box-shadow: 0 0 0 1px var(--claudian-plus-error);
 }
 
 /* Monospace input while in bash mode */

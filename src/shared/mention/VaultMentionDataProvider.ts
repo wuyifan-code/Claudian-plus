@@ -10,6 +10,8 @@ export class VaultMentionDataProvider {
   private fileCache: VaultFileCache;
   private folderCache: VaultFolderCache;
   private hasReportedFileLoadError = false;
+  private cachedRawFolders: unknown = null;
+  private cachedFolderItems: Array<{ name: string; path: string }> = [];
 
   constructor(
     app: App,
@@ -36,6 +38,7 @@ export class VaultMentionDataProvider {
 
   markFoldersDirty(): void {
     this.folderCache.markDirty();
+    this.cachedRawFolders = null;
   }
 
   getCachedVaultFiles(): TFile[] {
@@ -43,9 +46,15 @@ export class VaultMentionDataProvider {
   }
 
   getCachedVaultFolders(): Array<{ name: string; path: string }> {
-    return this.folderCache.getFolders().map(folder => ({
+    const folders = this.folderCache.getFolders();
+    if (folders === this.cachedRawFolders && folders.length === this.cachedFolderItems.length) {
+      return this.cachedFolderItems;
+    }
+    this.cachedRawFolders = folders;
+    this.cachedFolderItems = folders.map(folder => ({
       name: folder.name,
       path: folder.path,
     }));
+    return this.cachedFolderItems;
   }
 }

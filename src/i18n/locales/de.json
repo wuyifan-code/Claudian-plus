@@ -19,7 +19,8 @@
     "disabled": "Deaktiviert",
     "platform": "Plattform",
     "refresh": "Aktualisieren",
-    "rewind": "Zurückspulen"
+    "rewind": "Zurückspulen",
+    "undo": "Rückgängig"
   },
   "feedback": {
     "dismiss": "Dismiss",
@@ -37,7 +38,10 @@
     "actionCopyDiagnostics": "Copy diagnostics",
     "diagnosticsCopied": "Diagnostics copied",
     "diagnosticsFailed": "Could not copy diagnostics",
-    "retryFailed": "Retry failed"
+    "retryFailed": "Retry failed",
+    "memoryUpdated": "Globaler Speicher aktualisiert ({count})",
+    "memoryUndone": "Änderung am globalen Speicher rückgängig gemacht",
+    "memorySaveFailed": "Globaler Speicher konnte nicht gespeichert werden"
   },
   "chat": {
     "tabs": {
@@ -49,10 +53,6 @@
       "newConversationHere": "Start a new conversation here",
       "windows": "Task windows",
       "historyTitle": "Conversation history",
-      "closedSaved": "Window closed · conversation saved",
-      "reopen": "Reopen",
-      "replacedSaved": "New conversation started · previous one saved",
-      "reopenPrevious": "Back to the previous conversation",
       "limitChooserTitle": "Window limit reached ({count})",
       "limitChooserDesc": "Close one window, then a new one opens",
       "limitChoose": "Close and open a new one"
@@ -188,11 +188,11 @@
     "category": {
       "general": "Allgemein",
       "appearance": "Erscheinungsbild",
-      "memory": "Gedächtnis & Bewusstsein",
       "providers": "Anbieter",
       "agentsSkills": "Agenten & Fähigkeiten",
       "workspace": "Arbeitsbereich",
-      "advanced": "Erweitert"
+      "advanced": "Erweitert",
+      "memory": "Speicher"
     },
     "tabs": {
       "general": "Allgemein",
@@ -217,62 +217,6 @@
     "mediaFolder": {
       "name": "Medienordner",
       "desc": "Ordner mit Anhängen/Bildern. Wenn Notizen ![[image.jpg]] verwenden, sucht Claude hier. Leer lassen für Vault-Stammverzeichnis."
-    },
-    "memory": {
-      "heading": "Speicher",
-      "enabled": {
-        "name": "Speicher aktivieren",
-        "desc": "Benutzereinstellungen und Kontext automatisch aus Gesprächen speichern"
-      },
-      "filePath": {
-        "name": "Speicherdateipfad",
-        "desc": "Pfad zur Speicherdatei (relativ zum Vault-Stammverzeichnis)"
-      },
-      "maxChars": {
-        "name": "Maximale Injektionszeichen",
-        "desc": "Zeichenlimit für die Injektion der Legacy-Speicherdatei; abgerufene Erinnerungen nutzen das Token-Budget"
-      },
-      "maxTokens": {
-        "name": "Maximale Injektions-Tokens",
-        "desc": "Token-Budget für den abgerufenen Erinnerungskontext, der in den System-Prompt injiziert wird"
-      },
-      "manage": {
-        "name": "Speicher verwalten",
-        "desc": "Gespeicherte Erinnerungen anzeigen oder löschen"
-      },
-      "viewBtn": "Erinnerungen anzeigen",
-      "clearBtn": "Alle löschen",
-      "noFile": "Speicherdatei nicht gefunden. Senden Sie eine Nachricht mit 'remember...', um sie zu erstellen.",
-      "alreadyEmpty": "Keine Erinnerungen zum Löschen",
-      "cleared": "Alle Erinnerungen gelöscht",
-      "saved": "Erinnerung gespeichert",
-      "savedMultiple": "{count} Erinnerungen gespeichert",
-      "removed": "Erinnerung entfernt",
-      "removedMultiple": "{count} Erinnerungen entfernt",
-      "listCount": "Sie haben {count} Erinnerungen gespeichert"
-    },
-    "consciousness": {
-      "heading": "Bewusstsein",
-      "enabled": {
-        "name": "Bewusstseinsmodus",
-        "desc": "Sitzungsübergreifendes Gedächtnis und Fähigkeitsentwicklung aktivieren"
-      },
-      "autoMemory": {
-        "name": "Auto-Speicher",
-        "desc": "Benutzerprofil und Langzeitgedächtnis automatisch pflegen"
-      },
-      "viewBtn": "Bewusstseinsdateien anzeigen",
-      "clearBtn": "Alle zurücksetzen"
-    },
-    "dream": {
-      "heading": "Dream memory",
-      "desc": "While you are idle, a lightweight model call distills short-term logs into long-term memory and your user profile. Runs automatically with consciousness + auto-memory.",
-      "interval": {
-        "name": "Dream interval (hours)",
-        "desc": "Minimum time between automatic consolidation runs"
-      },
-      "runNow": "Run dream now",
-      "runNowDesc": "Consolidate pending short-term memories immediately"
     },
     "systemPrompt": {
       "name": "Benutzerdefinierter System-Prompt",
@@ -617,9 +561,7 @@
         "skills": "Skills",
         "agents": "Subagenten",
         "mcp": "MCP",
-        "commands": "Befehle",
-        "memory": "Speicher",
-        "consciousness": "Bewusstsein"
+        "commands": "Befehle"
       },
       "searchPlaceholder": "Name oder Pfad suchen",
       "create": "Neu",
@@ -663,6 +605,18 @@
     "language": {
       "name": "Sprache",
       "desc": "Anzeigesprache der Plugin-Oberfläche ändern"
+    },
+    "antigravity": {
+      "visibleModelsDesc": "Wählen Sie aus, welche Antigravity-Basismodelle im Chat-Selektor erscheinen. Die Denktiefe wird über den Schieberegler eingestellt.",
+      "emptyCatalog": "Noch keine Antigravity-Modelle erkannt. Klicken Sie auf Aktualisieren oder klappen Sie die Standardmodelle aus.",
+      "loadingCatalog": "Suche Antigravity-Modelle...",
+      "failedCatalog": "Antigravity-Modelle konnten nicht geladen werden.",
+      "searchModels": "Modelle nach Name oder ID suchen...",
+      "manualModelDesc": "Optionale Modell-ID-Überschreibung für `agy --model`. Leer lassen, um im Chat-Selektor auszuwählen.",
+      "environmentHeading": "Umgebung",
+      "environmentName": "Umgebungsvariablen",
+      "environmentDesc": "Zusätzliche Umgebungsvariablen für Antigravity (`agy`). Nützlich für Proxys oder benutzerdefinierte `PATH`-Verzeichnisse.",
+      "environmentPlaceholder": "HTTPS_PROXY=http://127.0.0.1:7890"
     },
     "codex": {
       "enableProvider": {
@@ -822,6 +776,37 @@
       "name": "Chat font size",
       "desc": "Scales answers and messages only. The appearance setting scales editor text.",
       "follow": "Follow the theme"
+    },
+    "memory": {
+      "heading": "Globaler Speicher",
+      "enabled": {
+        "name": "Globalen Speicher aktivieren",
+        "desc": "Injiziert ~/.claudian-plus/MEMORY.md und merkt sich stabile Präferenzen und Korrekturen still über alle Anbieter hinweg"
+      },
+      "maxLines": {
+        "name": "Zeilenlimit im Kontext",
+        "desc": "Maximale Anzahl Zeilen aus MEMORY.md pro Zug (ab nächstem Zug aktiv; Standard 200)"
+      },
+      "status": {
+        "name": "Speicherdatei",
+        "loading": "Wird geladen...",
+        "summary": "{path} · {entries} Einträge · {lines} Zeilen",
+        "empty": "{path} · Leer",
+        "loadFailed": "Speicherstatus konnte nicht geladen werden"
+      },
+      "manage": {
+        "name": "Globalen Speicher verwalten",
+        "desc": "~/.claudian-plus/MEMORY.md ansehen, bearbeiten oder leeren",
+        "editBtn": "Speicher bearbeiten",
+        "clearBtn": "Speicher leeren"
+      },
+      "clearConfirm": "Alle Einträge in ~/.claudian-plus/MEMORY.md löschen? Ein Backup wird unter MEMORY.md.bak gespeichert.",
+      "cleared": "Globaler Speicher geleert",
+      "alreadyEmpty": "Globaler Speicher ist bereits leer",
+      "saved": "Globaler Speicher gespeichert",
+      "saveFailed": "Globaler Speicher konnte nicht gespeichert werden",
+      "modalTitle": "Globaler Speicher (MEMORY.md)",
+      "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
     }
   }
 }

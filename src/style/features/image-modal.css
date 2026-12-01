@@ -9,7 +9,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10000;
+  z-index: var(--claudian-plus-z-modal);
   cursor: pointer;
 }
 
@@ -40,10 +40,10 @@
   background: var(--background-secondary);
   border-radius: 50%;
   cursor: pointer;
-  font-size: 20px;
+  font-size: var(--claudian-plus-font-heading);
   color: var(--text-muted);
   box-shadow: var(--claudian-plus-shadow-md);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-image-modal-close:hover {

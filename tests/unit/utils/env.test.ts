@@ -1180,6 +1180,17 @@ describe('getExtraBinaryPaths (Windows branches)', () => {
     expect(segments).toContain(path.join('/mock/home', '.opencode', 'bin'));
   });
 
+  it('includes LOCALAPPDATA/agy/bin and home/.kimi-code/bin on Windows', () => {
+    process.env.LOCALAPPDATA = '/mock/AppData/Local';
+    process.env.HOME = '/mock/home';
+    const mod = loadWithWindowsPlatform();
+    const result = mod.getEnhancedPath();
+    const segments = result.split(';');
+
+    expect(segments).toContain(path.join('/mock/AppData/Local', 'agy', 'bin'));
+    expect(segments).toContain(path.join('/mock/home', '.kimi-code', 'bin'));
+  });
+
   it('uses semicolon separator on Windows', () => {
     process.env.HOME = '/mock/home';
     process.env.PATH = '/existing';
@@ -1327,6 +1338,48 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settin
       });
 
       expect(result).toEqual({});
+    });
+  });
+
+  describe('resolveSystemProxyEnvironmentAsync', () => {
+    it('resolves proxy asynchronously without blocking via sync registry query', async () => {
+      const asyncQuery = jest.fn(async () => `
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
+    ProxyEnable    REG_DWORD    0x1
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
+    ProxyServer    REG_SZ    127.0.0.1:7897
+`);
+      const result = await env.resolveSystemProxyEnvironmentAsync({}, {
+        queryRegistryAsync: asyncQuery,
+        forceRefresh: true,
+      });
+
+      expect(asyncQuery).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({
+        HTTP_PROXY: 'http://127.0.0.1:7897',
+        http_proxy: 'http://127.0.0.1:7897',
+        HTTPS_PROXY: 'http://127.0.0.1:7897',
+        https_proxy: 'http://127.0.0.1:7897',
+        ALL_PROXY: 'http://127.0.0.1:7897',
+        all_proxy: 'http://127.0.0.1:7897',
+      });
+    });
+
+    it('memoizes getLegacyHostnameKey across repeated calls', () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const osMod = require('os');
+      const spy = jest.spyOn(osMod, 'hostname').mockReturnValue('WORKSTATION-TEST');
+      try {
+        jest.resetModules();
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const freshEnv = require('../../../src/utils/env') as typeof env;
+        expect(freshEnv.getLegacyHostnameKey()).toBe('WORKSTATION-TEST');
+        expect(freshEnv.getLegacyHostnameKey()).toBe('WORKSTATION-TEST');
+        expect(freshEnv.getLegacyHostnameKey()).toBe('WORKSTATION-TEST');
+        expect(spy).toHaveBeenCalledTimes(1);
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 });

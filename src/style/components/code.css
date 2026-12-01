@@ -1,7 +1,7 @@
 /* Code block wrapper - contains pre + button outside scroll area */
 .claudian-plus-code-wrapper {
   position: relative;
-  margin: 8px 0;
+  margin: var(--claudian-plus-space-sm) 0;
 }
 
 
@@ -18,15 +18,15 @@
   position: absolute;
   top: 6px;
   inset-inline-end: 6px;
-  padding: 2px 8px;
-  font-size: 12px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
+  font-size: var(--claudian-plus-font-caption);
   font-family: var(--font-monospace);
   color: var(--text-faint);
   background: var(--background-primary);
-  border-radius: 3px;
+  border-radius: var(--claudian-plus-radius-2xs);
   cursor: pointer;
-  z-index: 2;
-  transition: color 0.15s ease, background 0.15s ease;
+  z-index: var(--claudian-plus-z-raised);
+  transition: color var(--claudian-plus-transition-fast), background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-code-wrapper .claudian-plus-code-lang-label:hover {
@@ -48,10 +48,10 @@
   border-radius: var(--claudian-plus-radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  z-index: 2;
+  z-index: var(--claudian-plus-z-raised);
   opacity: 0;
-  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
-  box-shadow: var(--shadow-s);
+  transition: opacity var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast), background var(--claudian-plus-transition-fast);
+  box-shadow: var(--claudian-plus-shadow-sm);
 }
 
 .claudian-plus-code-wrapper:hover .claudian-plus-code-insert-btn {
@@ -79,16 +79,16 @@
   position: absolute;
   top: 6px;
   inset-inline-end: 6px;
-  padding: 4px 8px;
-  font-size: 11px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
+  font-size: var(--claudian-plus-font-2xs);
   background: var(--background-primary);
   border: none;
   color: var(--text-muted);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
-  border-radius: 3px;
-  z-index: 2;
+  transition: opacity var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast), background var(--claudian-plus-transition-fast);
+  border-radius: var(--claudian-plus-radius-2xs);
+  z-index: var(--claudian-plus-z-raised);
 }
 
 /* If copy button uses an icon (svg) */

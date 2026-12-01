@@ -608,16 +608,45 @@ export default function registerObsidianTools(pi) {
 `;
 }
 
+const materializedPiExtensionSources = new Map<string, string>();
+
 /** Materialize the Pi extension before the subprocess is spawned. */
 export function ensurePortablePiExtension(extensionPath: string): string {
-  fs.mkdirSync(path.dirname(extensionPath), { recursive: true });
   const source = buildPortablePiExtensionScript();
+  if (materializedPiExtensionSources.get(extensionPath) === source) {
+    return extensionPath;
+  }
+  fs.mkdirSync(path.dirname(extensionPath), { recursive: true });
   try {
-    if (fs.readFileSync(extensionPath, 'utf8') === source) return extensionPath;
+    if (fs.readFileSync(extensionPath, 'utf8') === source) {
+      materializedPiExtensionSources.set(extensionPath, source);
+      return extensionPath;
+    }
   } catch {
     // Missing or unreadable file; rewrite it below.
   }
   fs.writeFileSync(extensionPath, source, 'utf8');
+  materializedPiExtensionSources.set(extensionPath, source);
+  return extensionPath;
+}
+
+/** Async variant of ensurePortablePiExtension to avoid main-thread fs.*Sync calls. */
+export async function ensurePortablePiExtensionAsync(extensionPath: string): Promise<string> {
+  const source = buildPortablePiExtensionScript();
+  if (materializedPiExtensionSources.get(extensionPath) === source) {
+    return extensionPath;
+  }
+  await fs.promises.mkdir(path.dirname(extensionPath), { recursive: true });
+  try {
+    if (await fs.promises.readFile(extensionPath, 'utf8') === source) {
+      materializedPiExtensionSources.set(extensionPath, source);
+      return extensionPath;
+    }
+  } catch {
+    // Missing or unreadable file; rewrite it below.
+  }
+  await fs.promises.writeFile(extensionPath, source, 'utf8');
+  materializedPiExtensionSources.set(extensionPath, source);
   return extensionPath;
 }
 

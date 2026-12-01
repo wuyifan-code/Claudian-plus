@@ -10,9 +10,9 @@
 .claudian-plus-embedded-image img {
   max-width: 100%;
   height: auto;
-  border-radius: var(--radius-s);
+  border-radius: var(--claudian-plus-radius-xs);
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--claudian-plus-transition-normal);
 }
 
 .claudian-plus-embedded-image img:hover {
@@ -36,5 +36,5 @@
   font-style: italic;
   background: var(--background-modifier-hover);
   padding: 0.1em 0.4em;
-  border-radius: var(--radius-s);
+  border-radius: var(--claudian-plus-radius-xs);
 }

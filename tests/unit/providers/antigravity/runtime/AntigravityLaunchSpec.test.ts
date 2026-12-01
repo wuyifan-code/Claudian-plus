@@ -89,16 +89,27 @@ describe('AntigravityLaunchSpec', () => {
       expect(spec.args).toContain(prompt);
     });
 
-    it('passes the model through and accepts a custom print timeout', () => {
+    it('passes the model and effort through and accepts a custom print timeout', () => {
       const spec = buildAntigravityLaunchSpec({
         ...baseParams,
         model: 'claude-sonnet-4-6',
+        effort: 'xhigh',
         printTimeout: '60s',
       });
 
       expect(spec.args).toContain('--model');
       expect(spec.args).toContain('claude-sonnet-4-6');
+      expect(spec.args).toContain('--effort');
+      expect(spec.args).toContain('xhigh');
       expect(spec.args).toContain('60s');
+      expect(spec.effort).toBe('xhigh');
+    });
+
+    it('rejects flag-like or multi-token effort values', () => {
+      expect(() => buildAntigravityLaunchSpec({ ...baseParams, effort: '-p' }))
+        .toThrow(AntigravityLaunchSpecError);
+      expect(() => buildAntigravityLaunchSpec({ ...baseParams, effort: 'high extra' }))
+        .toThrow(AntigravityLaunchSpecError);
     });
 
     it('omits the model flag when no model is set and rejects flag-like models', () => {

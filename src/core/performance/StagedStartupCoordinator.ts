@@ -18,7 +18,6 @@ export interface RegisteredServiceRecord {
   priority?: TaskPriority;
   isReady: boolean;
   scheduledTaskId?: string;
-  runningPromise?: Promise<void>;
 }
 
 export interface StagedStartupCoordinatorOptions {
@@ -30,7 +29,6 @@ export class StagedStartupCoordinator {
   private scheduler: CooperativeIdleScheduler;
   private ownScheduler = false;
   private phase0Tasks: Array<{ name: string; fn: StagedTaskFn }> = [];
-  private phase1Tasks: Array<{ name: string; fn: StagedTaskFn }> = [];
   private services = new Map<string, RegisteredServiceRecord>();
   private _isDisposed = false;
 
@@ -51,18 +49,9 @@ export class StagedStartupCoordinator {
     return this.currentPhase;
   }
 
-  isServiceReady(serviceId: string): boolean {
-    return this.services.get(serviceId)?.isReady ?? false;
-  }
-
   registerPhase0Task(name: string, fn: StagedTaskFn): void {
     if (this._isDisposed) return;
     this.phase0Tasks.push({ name, fn });
-  }
-
-  registerPhase1Task(name: string, fn: StagedTaskFn): void {
-    if (this._isDisposed) return;
-    this.phase1Tasks.push({ name, fn });
   }
 
   registerIdleTask(
@@ -109,21 +98,6 @@ export class StagedStartupCoordinator {
       }
     } else if (phase === StartupPhase.Phase1_ActiveTabReady) {
       this.currentPhase = StartupPhase.Phase1_ActiveTabReady;
-      const span = StartupProfiler.start('phase1-active-tab-duration');
-      try {
-        for (const task of this.phase1Tasks) {
-          try {
-            const res = task.fn();
-            if (res instanceof Promise) {
-              await res;
-            }
-          } catch {
-            StartupProfiler.increment('phase1-task-errors');
-          }
-        }
-      } finally {
-        StartupProfiler.finish(span);
-      }
     } else if (phase === StartupPhase.Phase2_IdleBackground) {
       this.currentPhase = StartupPhase.Phase2_IdleBackground;
       for (const service of this.services.values()) {
@@ -134,48 +108,9 @@ export class StagedStartupCoordinator {
     }
   }
 
-  async ensureService(serviceId: string): Promise<void> {
-    if (this._isDisposed) return;
-
-    const service = this.services.get(serviceId);
-    if (!service || service.isReady) {
-      return;
-    }
-
-    if (service.runningPromise) {
-      await service.runningPromise;
-      return;
-    }
-
-    StartupProfiler.increment('jit-promotion-count');
-
-    if (service.scheduledTaskId) {
-      await this.scheduler.promote(service.scheduledTaskId);
-      service.isReady = true;
-      return;
-    }
-
-    // If not scheduled yet, run directly
-    const promise = (async () => {
-      try {
-        const res = service.fn();
-        if (res instanceof Promise) {
-          await res;
-        }
-      } finally {
-        service.isReady = true;
-        service.runningPromise = undefined;
-      }
-    })();
-
-    service.runningPromise = promise;
-    await promise;
-  }
-
   dispose(): void {
     this._isDisposed = true;
     this.phase0Tasks = [];
-    this.phase1Tasks = [];
     if (this.ownScheduler) {
       this.scheduler.dispose();
     }

@@ -1,4 +1,5 @@
 import { createBlobEngine } from '@/shared/blob/BlobEngine';
+import { renderStaticBlob } from '@/shared/blob/BlobRenderer';
 
 import { collapseElement, setupCollapsible } from './collapsible';
 
@@ -15,6 +16,7 @@ export interface ThinkingBlockState {
   isExpanded: boolean;
   blobEngine?: ReturnType<typeof createBlobEngine> | null;
   blobHost?: HTMLElement | null;
+  blobFinalizeTimer?: number | null;
 }
 
 export function createThinkingBlock(
@@ -84,13 +86,23 @@ export function finalizeThinkingBlock(state: ThinkingBlockState): number {
     (state.timerWindow ?? window).clearInterval(state.timerInterval);
     state.timerInterval = null;
   }
+  // Play a brief celebrate beat, then settle into a zero-cost static SVG.
+  const finalizeWin = state.timerWindow ?? (state.wrapperEl?.ownerDocument?.defaultView ?? window);
   state.timerWindow = null;
-
-  // Update blob to celebrate then idle
-  state.blobEngine?.setState('celebrate');
-  window.setTimeout(() => {
-    state.blobEngine?.setState('idle');
-  }, 1200);
+  if (state.blobEngine) {
+    state.blobEngine.setState('celebrate');
+    if (state.blobFinalizeTimer != null) {
+      finalizeWin.clearTimeout(state.blobFinalizeTimer);
+    }
+    state.blobFinalizeTimer = finalizeWin.setTimeout(() => {
+      state.blobFinalizeTimer = null;
+      state.blobEngine?.destroy();
+      state.blobEngine = null;
+      if (state.blobHost && typeof document !== 'undefined' && state.blobHost.isConnected !== false) {
+        renderStaticBlob(state.blobHost, { size: 'small' });
+      }
+    }, 1200);
+  }
 
   // Calculate final duration
   const durationSeconds = Math.floor((Date.now() - state.startTime) / 1000);
@@ -108,9 +120,14 @@ export function finalizeThinkingBlock(state: ThinkingBlockState): number {
 }
 
 export function cleanupThinkingBlock(state: ThinkingBlockState | null) {
+  const win = state?.timerWindow ?? state?.wrapperEl?.ownerDocument?.defaultView ?? window;
   if (state?.timerInterval !== null && state?.timerInterval !== undefined) {
-    (state.timerWindow ?? window).clearInterval(state.timerInterval);
+    win.clearInterval(state.timerInterval);
     state.timerInterval = null;
+  }
+  if (state?.blobFinalizeTimer !== null && state?.blobFinalizeTimer !== undefined) {
+    win.clearTimeout(state.blobFinalizeTimer);
+    state.blobFinalizeTimer = null;
   }
   if (state) state.timerWindow = null;
   state?.blobEngine?.destroy();
@@ -157,11 +174,11 @@ export function renderStoredThinkingBlock(
   header.setAttribute('aria-expanded', 'false');
   header.setAttribute('aria-label', 'Execution details - click to expand');
 
-  // Static blob for stored block (idle)
+  // Static SVG blob for stored block (zero rAF / observer overhead)
   const blobHost = header.createDiv({ cls: 'claudian-plus-thinking-blob' });
-  const blobEngine = createBlobEngine(blobHost, { size: 'small', initialState: 'idle' });
-  // Keep idle, no need to animate further; will be cleaned up with wrapper
-  void blobEngine;
+  if (typeof document !== 'undefined') {
+    renderStaticBlob(blobHost, { size: 'small' });
+  }
 
   // Label with duration
   const labelEl = header.createSpan({ cls: 'claudian-plus-thinking-label' });

@@ -11,7 +11,7 @@
   display: none;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  z-index: var(--claudian-plus-z-popover);
   pointer-events: none;
 }
 
@@ -23,7 +23,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
   color: var(--claudian-plus-brand);
 }
 
@@ -32,7 +32,7 @@
 }
 
 .claudian-plus-drop-content span {
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 500;
 }
 
@@ -42,10 +42,10 @@
 .claudian-plus-message-images {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   justify-content: flex-end;
-  margin-bottom: 6px;
-  padding-right: 4px;
+  margin-bottom: var(--claudian-plus-space-xs);
+  padding-right: var(--claudian-plus-space-xs);
 }
 
 /* Individual image in message - standardized size */
@@ -55,7 +55,7 @@
   border-radius: var(--claudian-plus-radius-md);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
 }

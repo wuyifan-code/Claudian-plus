@@ -10,7 +10,18 @@ const mockRecycleProviderRuntimes = jest.fn().mockResolvedValue(undefined);
 const mockRenderCodexModelPicker = jest.fn();
 const mockRefreshModelCatalog = jest.fn().mockResolvedValue({ changed: false });
 
-jest.mock('fs');
+jest.mock('fs', () => {
+  const actual = jest.requireActual('fs');
+  return {
+    ...actual,
+    existsSync: jest.fn(),
+    statSync: jest.fn(),
+    promises: {
+      ...actual.promises,
+      stat: jest.fn(),
+    },
+  };
+});
 jest.mock('@/core/providers/ProviderSettingsCoordinator', () => ({
   ProviderSettingsCoordinator: {
     applyProviderEnablement: jest.fn((settings: Record<string, unknown>, _providerId: string, enabled: boolean) => {
@@ -395,6 +406,7 @@ function findOptionalSetting(name: string) {
 describe('CodexSettingsTab', () => {
   const mockedExistsSync = fs.existsSync as jest.MockedFunction<typeof fs.existsSync>;
   const mockedStatSync = fs.statSync as jest.MockedFunction<typeof fs.statSync>;
+  const mockedPromiseStat = fs.promises.stat as jest.Mock;
   const originalPlatform = process.platform;
 
   afterAll(() => {
@@ -406,6 +418,7 @@ describe('CodexSettingsTab', () => {
     jest.clearAllMocks();
     mockedExistsSync.mockReturnValue(false);
     mockedStatSync.mockReturnValue({ isFile: () => true } as fs.Stats);
+    mockedPromiseStat.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
   });
 
   it('renders installation method and WSL distro override controls on Windows', () => {
@@ -455,92 +468,110 @@ describe('CodexSettingsTab', () => {
   });
 
   it('uses host-native CLI path behavior on non-Windows even when WSL is saved', async () => {
-    Object.defineProperty(process, 'platform', { value: 'darwin' });
-    const plugin = createPlugin({
-      providerConfigs: {
-        codex: {
-          enabled: true,
-          safeMode: 'workspace-write',
-          cliPath: '',
-          cliPathsByHost: {},
-          reasoningSummary: 'detailed',
-          environmentVariables: '',
-          environmentHash: '',
-          installationMethod: 'wsl',
-          installationMethodsByHost: {
-            'host-a': 'wsl',
-          },
-          wslDistroOverride: 'Ubuntu',
-          wslDistroOverridesByHost: {
-            'host-a': 'Ubuntu',
+    jest.useFakeTimers();
+    try {
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      const plugin = createPlugin({
+        providerConfigs: {
+          codex: {
+            enabled: true,
+            safeMode: 'workspace-write',
+            cliPath: '',
+            cliPathsByHost: {},
+            reasoningSummary: 'detailed',
+            environmentVariables: '',
+            environmentHash: '',
+            installationMethod: 'wsl',
+            installationMethodsByHost: {
+              'host-a': 'wsl',
+            },
+            wslDistroOverride: 'Ubuntu',
+            wslDistroOverridesByHost: {
+              'host-a': 'Ubuntu',
+            },
           },
         },
-      },
-    });
+      });
 
-    codexSettingsTabRenderer.render(createContainer(), createContext(plugin));
+      codexSettingsTabRenderer.render(createContainer(), createContext(plugin));
 
-    const cliPathSetting = findSetting('Codex CLI path');
-    expect(cliPathSetting.desc).toBe('Custom path to the local Codex CLI. Leave empty to prefer known Codex installs, then PATH.');
-    expect(cliPathSetting.textComponents[0].placeholder).toBe('/usr/local/bin/codex');
+      const cliPathSetting = findSetting('Codex CLI path');
+      expect(cliPathSetting.desc).toBe('Custom path to the local Codex CLI. Leave empty to prefer known Codex installs, then PATH.');
+      expect(cliPathSetting.textComponents[0].placeholder).toBe('/usr/local/bin/codex');
 
-    await cliPathSetting.textComponents[0].onChangeCallback?.('codex');
+      void cliPathSetting.textComponents[0].onChangeCallback?.('codex');
+      await jest.advanceTimersByTimeAsync(250);
 
-    expect(plugin.settings.providerConfigs.codex.cliPathsByHost['host-a']).toBeUndefined();
-    expect(mockSaveSettings).toHaveBeenCalledTimes(0);
-    expect(mockRecycleProviderRuntimes).toHaveBeenCalledTimes(0);
+      expect(plugin.settings.providerConfigs.codex.cliPathsByHost['host-a']).toBeUndefined();
+      expect(mockSaveSettings).toHaveBeenCalledTimes(0);
+      expect(mockRecycleProviderRuntimes).toHaveBeenCalledTimes(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('accepts a Linux-side CLI command when installation method is WSL', async () => {
-    Object.defineProperty(process, 'platform', { value: 'win32' });
-    const plugin = createPlugin();
+    jest.useFakeTimers();
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const plugin = createPlugin();
 
-    codexSettingsTabRenderer.render(createContainer(), createContext(plugin));
+      codexSettingsTabRenderer.render(createContainer(), createContext(plugin));
 
-    const installationMethodSetting = findSetting('Installation method');
-    await installationMethodSetting.dropdownComponents[0].onChangeCallback?.('wsl');
+      const installationMethodSetting = findSetting('Installation method');
+      await installationMethodSetting.dropdownComponents[0].onChangeCallback?.('wsl');
 
-    const cliPathSetting = findSetting('Codex CLI path');
-    await cliPathSetting.textComponents[0].onChangeCallback?.('codex');
+      const cliPathSetting = findSetting('Codex CLI path');
+      void cliPathSetting.textComponents[0].onChangeCallback?.('codex');
+      await jest.advanceTimersByTimeAsync(250);
 
-    expect(plugin.settings.providerConfigs.codex.installationMethodsByHost).toEqual({
-      'host-a': 'wsl',
-    });
-    expect(plugin.settings.providerConfigs.codex.cliPathsByHost['host-a']).toBe('codex');
-    expect(mockSaveSettings).toHaveBeenCalled();
-    expect(mockRecycleProviderRuntimes).toHaveBeenCalledWith('codex');
-    expect(mockRefreshModelCatalog).toHaveBeenCalledTimes(1);
+      expect(plugin.settings.providerConfigs.codex.installationMethodsByHost).toEqual({
+        'host-a': 'wsl',
+      });
+      expect(plugin.settings.providerConfigs.codex.cliPathsByHost['host-a']).toBe('codex');
+      expect(mockSaveSettings).toHaveBeenCalled();
+      expect(mockRecycleProviderRuntimes).toHaveBeenCalledWith('codex');
+      expect(mockRefreshModelCatalog).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('rejects a Windows-native CLI path when installation method is WSL', async () => {
-    Object.defineProperty(process, 'platform', { value: 'win32' });
-    const plugin = createPlugin({
-      providerConfigs: {
-        codex: {
-          ...DEFAULT_CODEX_PROVIDER_SETTINGS,
-          enabled: true,
-          cliPathsByHost: {
-            'host-a': 'C:\\Users\\me\\AppData\\Roaming\\npm\\codex.exe',
+    jest.useFakeTimers();
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const plugin = createPlugin({
+        providerConfigs: {
+          codex: {
+            ...DEFAULT_CODEX_PROVIDER_SETTINGS,
+            enabled: true,
+            cliPathsByHost: {
+              'host-a': 'C:\\Users\\me\\AppData\\Roaming\\npm\\codex.exe',
+            },
           },
         },
-      },
-    });
+      });
 
-    codexSettingsTabRenderer.render(createContainer(), createContext(plugin));
+      codexSettingsTabRenderer.render(createContainer(), createContext(plugin));
 
-    const installationMethodSetting = findSetting('Installation method');
-    await installationMethodSetting.dropdownComponents[0].onChangeCallback?.('wsl');
+      const installationMethodSetting = findSetting('Installation method');
+      await installationMethodSetting.dropdownComponents[0].onChangeCallback?.('wsl');
 
-    const cliPathSetting = findSetting('Codex CLI path');
-    await cliPathSetting.textComponents[0].onChangeCallback?.('C:\\Users\\me\\AppData\\Roaming\\npm\\codex.exe');
+      const cliPathSetting = findSetting('Codex CLI path');
+      void cliPathSetting.textComponents[0].onChangeCallback?.('C:\\Users\\me\\AppData\\Roaming\\npm\\codex.exe');
+      await jest.advanceTimersByTimeAsync(250);
 
-    expect(plugin.settings.providerConfigs.codex.installationMethodsByHost).toEqual({
-      'host-a': 'wsl',
-    });
-    expect(plugin.settings.providerConfigs.codex.cliPathsByHost['host-a']).toBe(
-      'C:\\Users\\me\\AppData\\Roaming\\npm\\codex.exe',
-    );
-    expect(mockRecycleProviderRuntimes).toHaveBeenCalledTimes(0);
+      expect(plugin.settings.providerConfigs.codex.installationMethodsByHost).toEqual({
+        'host-a': 'wsl',
+      });
+      expect(plugin.settings.providerConfigs.codex.cliPathsByHost['host-a']).toBe(
+        'C:\\Users\\me\\AppData\\Roaming\\npm\\codex.exe',
+      );
+      expect(mockRecycleProviderRuntimes).toHaveBeenCalledTimes(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does not render the legacy custom models textarea', () => {

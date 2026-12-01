@@ -33,6 +33,7 @@ export class OpencodeRuntimeCommandLoader implements ProviderRuntimeCommandLoade
     // creates a real session on that bound runtime, the first turn can skip
     // history bootstrap. Keep this warmup isolated instead.
     const canReuseRuntime = context.runtime?.providerId === 'opencode'
+      && !shouldWarmBlankSession
       && !shouldWarmPreSessionConversation;
     const runtime = canReuseRuntime
       ? context.runtime!

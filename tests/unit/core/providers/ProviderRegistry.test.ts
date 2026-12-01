@@ -344,6 +344,33 @@ describe('ProviderRegistry', () => {
     };
     expect(ProviderRegistry.resolveSettingsProviderId(settings)).toBe('claude');
   });
+
+  it('resolves auxiliary query providers strictly from enabled aux-capable providers', () => {
+    const onlyNonAuxEnabled = {
+      titleGenerationModel: '',
+      providerConfigs: {
+        claude: { enabled: false },
+        codex: { enabled: false },
+        opencode: { enabled: false },
+        kimi: { enabled: false },
+        pi: { enabled: false },
+        antigravity: { enabled: true },
+        dsh: { enabled: true },
+      },
+    };
+    expect(ProviderRegistry.resolveAuxQueryProviderId(onlyNonAuxEnabled, 'dsh')).toBeNull();
+    expect(ProviderRegistry.resolveAuxQueryProviderId(onlyNonAuxEnabled, null)).toBeNull();
+
+    const withCodexEnabled = {
+      ...onlyNonAuxEnabled,
+      providerConfigs: {
+        ...onlyNonAuxEnabled.providerConfigs,
+        codex: { enabled: true },
+      },
+    };
+    expect(ProviderRegistry.resolveAuxQueryProviderId(withCodexEnabled, 'dsh')).toBe('codex');
+    expect(ProviderRegistry.resolveAuxQueryProviderId(withCodexEnabled, 'codex')).toBe('codex');
+  });
 });
 
 /**

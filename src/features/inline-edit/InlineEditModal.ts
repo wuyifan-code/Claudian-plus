@@ -28,6 +28,8 @@ export class InlineEditModal extends Modal {
   private statusEl: HTMLElement | null = null;
   private acceptBtn: HTMLButtonElement | null = null;
   private generateBtn: HTMLButtonElement | null = null;
+  private pendingDiffFrame: number | null = null;
+  private pendingDiffTimer: number | null = null;
 
   constructor(options: InlineEditModalOptions) {
     super(options.app);
@@ -155,11 +157,12 @@ export class InlineEditModal extends Modal {
           abortController: this.abortController,
           onChunk: (interim) => {
             this.currentResult = interim;
-            this.renderDiff(interim);
+            this.scheduleDiffRender();
           },
         }
       );
 
+      this.cancelScheduledDiffRender();
       this.status = 'previewing';
       this.currentResult = result;
       this.renderDiff(result);
@@ -169,6 +172,7 @@ export class InlineEditModal extends Modal {
       );
       this.acceptBtn?.removeClass('claudian-plus-hidden');
     } catch (err: unknown) {
+      this.cancelScheduledDiffRender();
       if (this.abortController?.signal.aborted) return;
       this.status = 'error';
       const message = err instanceof Error ? err.message : String(err);
@@ -176,6 +180,41 @@ export class InlineEditModal extends Modal {
     } finally {
       this.generateBtn?.removeAttribute('disabled');
       this.abortController = null;
+    }
+  }
+
+  private scheduleDiffRender(): void {
+    if (this.pendingDiffFrame !== null || this.pendingDiffTimer !== null) {
+      return;
+    }
+
+    const flush = () => {
+      this.pendingDiffFrame = null;
+      this.pendingDiffTimer = null;
+      if (this.currentResult && !this.abortController?.signal.aborted) {
+        this.renderDiff(this.currentResult);
+      }
+    };
+
+    const ownerWindow = this.diffContainerEl?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : null);
+    if (ownerWindow && typeof ownerWindow.requestAnimationFrame === 'function') {
+      this.pendingDiffFrame = ownerWindow.requestAnimationFrame(flush);
+    } else if (ownerWindow) {
+      this.pendingDiffTimer = ownerWindow.setTimeout(flush, 16);
+    } else if (this.currentResult) {
+      this.renderDiff(this.currentResult);
+    }
+  }
+
+  private cancelScheduledDiffRender(): void {
+    const ownerWindow = this.diffContainerEl?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : null);
+    if (this.pendingDiffFrame !== null) {
+      ownerWindow?.cancelAnimationFrame?.(this.pendingDiffFrame);
+      this.pendingDiffFrame = null;
+    }
+    if (this.pendingDiffTimer !== null) {
+      ownerWindow?.clearTimeout?.(this.pendingDiffTimer);
+      this.pendingDiffTimer = null;
     }
   }
 
@@ -223,6 +262,7 @@ export class InlineEditModal extends Modal {
   }
 
   rejectAndClose(): void {
+    this.cancelScheduledDiffRender();
     if (this.abortController) {
       this.abortController.abort();
       this.abortController = null;
@@ -232,6 +272,7 @@ export class InlineEditModal extends Modal {
   }
 
   onClose(): void {
+    this.cancelScheduledDiffRender();
     if (this.abortController) {
       this.abortController.abort();
       this.abortController = null;

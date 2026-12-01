@@ -720,5 +720,18 @@ describe('VaultFileAdapter', () => {
 
       expect(result).toEqual({ mtime: 1234567890, size: 0 });
     });
+
+    it('memoizes verified folders across writes and invalidates on deleteFolder', async () => {
+      mockAdapter.exists.mockResolvedValue(true);
+      mockAdapter.rmdir = jest.fn().mockResolvedValue(undefined);
+
+      await vaultAdapter.write('sessions/a.meta.json', 'a');
+      await vaultAdapter.write('sessions/b.meta.json', 'b');
+      expect(mockAdapter.exists).toHaveBeenCalledTimes(1);
+
+      await vaultAdapter.deleteFolder('sessions');
+      await vaultAdapter.write('sessions/c.meta.json', 'c');
+      expect(mockAdapter.exists).toHaveBeenCalledTimes(3);
+    });
   });
 });

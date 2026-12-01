@@ -26,6 +26,7 @@ import type {
 import { Notice } from 'obsidian';
 
 import type { McpServerManager } from '../../../core/mcp/McpServerManager';
+import { prependSystemContext } from '../../../core/prompt/injectedContext';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type {
@@ -172,8 +173,6 @@ export class ClaudeChatRuntime implements ChatRuntime {
   private persistentQuery: Query | null = null;
   private messageChannel: MessageChannel | null = null;
   private queryAbortController: AbortController | null = null;
-  /** Prompt of the in-flight turn, so memory retrieval can see the user message. */
-  private memoryQueryPrompt: string | undefined;
   private responseHandlers: ResponseHandler[] = [];
   private responseConsumerRunning = false;
   private responseConsumerPromise: Promise<void> | null = null;
@@ -816,12 +815,9 @@ export class ClaudeChatRuntime implements ChatRuntime {
       secretId => this.plugin.app.secretStorage.getSecret(secretId),
     );
     const enhancedPath = getEnhancedPath(customEnv.PATH, cliPath);
-    const [memoryAppendix, consciousnessAppendix, responseFormatAppendix] = await Promise.all([
-      this.plugin.getMemoryInjectionText(this.memoryQueryPrompt),
-      this.plugin.getConsciousnessInjectionText(),
-      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
-    ]);
-    const combinedAppendix = [memoryAppendix, consciousnessAppendix, responseFormatAppendix].filter(Boolean).join('\n\n') || undefined;
+    const responseFormatAppendix = await (
+      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null)
+    );
     const obsidianMcpServer = await this.ensureObsidianMcpServer();
 
     return {
@@ -832,7 +828,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
       enhancedPath,
       mcpManager: this.mcpManager,
       pluginManager: this.requirePluginManager(),
-      memoryAppendix: combinedAppendix,
+      appendices: responseFormatAppendix ? [responseFormatAppendix] : undefined,
       obsidianMcpServer: obsidianMcpServer ?? undefined,
     };
   }
@@ -1334,7 +1330,6 @@ export class ClaudeChatRuntime implements ChatRuntime {
       legacyQueryOptions,
     );
     const prompt = normalized.encodedTurn.prompt;
-    this.memoryQueryPrompt = prompt;
     const images = normalized.request.images;
     const conversationHistory = normalized.conversationHistory;
     const queryOptions = normalized.queryOptions;
@@ -1395,6 +1390,11 @@ export class ClaudeChatRuntime implements ChatRuntime {
       forceColdStart = true;
     }
 
+    const memoryInjection = normalized.encodedTurn.isCompact
+      ? null
+      : await (this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null));
+    promptToSend = prependSystemContext(promptToSend, [memoryInjection]);
+
     const effectiveQueryOptions = forceColdStart
       ? { ...queryOptions, forceColdStart: true }
       : queryOptions;
@@ -1433,7 +1433,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
 
             try {
               yield* this.queryViaSDK(
-                retryRequest.prompt,
+                prependSystemContext(retryRequest.prompt, [memoryInjection]),
                 vaultPath,
                 resolvedClaudePath,
                 // Use current message's images, fallback to history images
@@ -1478,7 +1478,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
 
         try {
           yield* this.queryViaSDK(
-            retryRequest.prompt,
+            prependSystemContext(retryRequest.prompt, [memoryInjection]),
             vaultPath,
             resolvedClaudePath,
             // Use current message's images, fallback to history images

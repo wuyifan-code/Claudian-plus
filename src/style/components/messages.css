@@ -11,12 +11,12 @@
 .claudian-plus-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 0 0;
+  padding: var(--claudian-plus-space-md) 0 0;
   padding-inline-start: var(--claudian-plus-messages-pad-start, 0px);
   padding-inline-end: var(--claudian-plus-messages-pad-end, 0px);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--claudian-plus-space-lg);
 }
 
 /* Streaming chunks stay layout-transparent so rendered markdown keeps the
@@ -66,7 +66,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 20px;
+  padding: var(--claudian-plus-space-xl);
   min-height: 200px;
 }
 
@@ -82,7 +82,7 @@
   width: fit-content;
   max-width: min(85%, 560px);
   margin-inline-start: auto;
-  padding: 8px 11px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border-radius: var(--claudian-plus-radius-md);
   background: var(--claudian-plus-surface-secondary);
 }
@@ -129,11 +129,11 @@
   color: var(--text-faint);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s ease, color 0.15s ease;
-  z-index: 2;
+  transition: opacity var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast);
+  z-index: var(--claudian-plus-z-raised);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-text-copy-btn svg {
@@ -151,16 +151,16 @@
 
 .claudian-plus-text-copy-btn.copied {
   color: var(--text-accent);
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   font-family: var(--font-monospace);
 }
 
 .claudian-plus-text-block+.claudian-plus-tool-call {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-tool-call+.claudian-plus-text-block {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 /* Markdown inside an answer is styled by components/markdown-reading.css. */
@@ -175,7 +175,7 @@
 
 .claudian-plus-messages::-webkit-scrollbar-thumb {
   background: var(--background-modifier-border);
-  border-radius: 3px;
+  border-radius: var(--claudian-plus-radius-2xs);
 }
 
 .claudian-plus-messages::-webkit-scrollbar-thumb:hover {
@@ -184,12 +184,12 @@
 
 /* Response duration footer - styled as another line of content */
 .claudian-plus-response-footer {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-baked-duration {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 500;
   font-style: italic;
 }
@@ -200,10 +200,10 @@
   bottom: -20px;
   right: 0;
   display: flex;
-  gap: 12px;
+  gap: var(--claudian-plus-space-md);
   opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 1;
+  transition: opacity var(--claudian-plus-transition-fast);
+  z-index: var(--claudian-plus-z-base);
 }
 
 .claudian-plus-message-user:hover .claudian-plus-user-msg-actions {
@@ -216,7 +216,7 @@
   align-items: center;
   justify-content: center;
   color: var(--text-faint);
-  transition: color 0.15s;
+  transition: color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-user-msg-actions span svg {
@@ -230,7 +230,7 @@
 
 .claudian-plus-user-msg-actions span.copied {
   color: var(--text-accent);
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   font-family: var(--font-monospace);
 }
 
@@ -238,8 +238,8 @@
 .claudian-plus-compact-boundary {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 12px 0;
+  gap: var(--claudian-plus-space-sm);
+  margin: var(--claudian-plus-space-md) 0;
 }
 
 .claudian-plus-compact-boundary::before,
@@ -252,7 +252,7 @@
 
 .claudian-plus-compact-boundary-label {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   white-space: nowrap;
 }
 
@@ -262,7 +262,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--claudian-plus-space-md);
   color: var(--text-muted);
   text-align: center;
 }
@@ -272,7 +272,7 @@
   display: inline-block;
   width: 12px;
   height: 12px;
-  margin-right: 8px;
+  margin-right: var(--claudian-plus-space-sm);
   border: 2px solid var(--background-modifier-border);
   border-top-color: var(--interactive-accent);
   border-radius: 50%;

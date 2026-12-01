@@ -52,7 +52,7 @@ button[class*='claudian-plus-ui-'] {
   position: absolute;
   top: 2px;
   right: 2px;
-  z-index: 1;
+  z-index: var(--claudian-plus-z-base);
   display: flex;
   flex-direction: row;
   gap: var(--claudian-plus-ui-space-2xs);
@@ -121,7 +121,7 @@ button.claudian-plus-ui-toolbar-button {
 .claudian-plus-ui-expanded-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--layer-modal, 100);
+  z-index: var(--layer-modal, var(--claudian-plus-z-popover));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -148,7 +148,7 @@ button.claudian-plus-ui-expanded-close {
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 1;
+  z-index: var(--claudian-plus-z-base);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -199,7 +199,7 @@ button.claudian-plus-ui-expanded-close {
   gap: var(--claudian-plus-ui-space-sm);
   min-width: 0;
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-medium);
+  font-size: var(--claudian-plus-ui-font-body-lg);
   line-height: var(--line-height-normal);
 }
 
@@ -289,7 +289,7 @@ button.claudian-plus-ui-expanded-close {
 }
 
 .claudian-plus-ui-card-subtitle {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -312,8 +312,8 @@ button.claudian-plus-ui-expanded-close {
   color: var(--claudian-plus-text-normal);
 }
 
-.claudian-plus-ui-title[data-size='sm'] { font-size: var(--font-ui-medium); }
-.claudian-plus-ui-title[data-size='md'] { font-size: var(--font-ui-large); }
+.claudian-plus-ui-title[data-size='sm'] { font-size: var(--claudian-plus-ui-font-body-lg); }
+.claudian-plus-ui-title[data-size='md'] { font-size: var(--claudian-plus-ui-font-heading); }
 .claudian-plus-ui-title[data-size='lg'] { font-size: var(--claudian-plus-ui-font-display); }
 .claudian-plus-ui-title[data-size='xl'] { font-size: var(--claudian-plus-ui-font-display); }
 .claudian-plus-ui-title[data-size='2xl'],
@@ -324,17 +324,17 @@ button.claudian-plus-ui-expanded-close {
   color: var(--claudian-plus-text-normal);
 }
 
-.claudian-plus-ui-text[data-size='xs'] { font-size: var(--font-ui-smaller); }
-.claudian-plus-ui-text[data-size='sm'] { font-size: var(--font-ui-small); }
-.claudian-plus-ui-text[data-size='md'] { font-size: var(--font-ui-medium); }
-.claudian-plus-ui-text[data-size='lg'] { font-size: var(--font-ui-large); }
+.claudian-plus-ui-text[data-size='xs'] { font-size: var(--claudian-plus-ui-font-caption); }
+.claudian-plus-ui-text[data-size='sm'] { font-size: var(--claudian-plus-ui-font-body); }
+.claudian-plus-ui-text[data-size='md'] { font-size: var(--claudian-plus-ui-font-body-lg); }
+.claudian-plus-ui-text[data-size='lg'] { font-size: var(--claudian-plus-ui-font-heading); }
 
 .claudian-plus-ui-text.is-weight-semibold { font-weight: 600; }
 .claudian-plus-ui-text.is-weight-medium { font-weight: 500; }
 .claudian-plus-ui-text.is-italic { font-style: italic; }
 
 .claudian-plus-ui-caption {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -345,7 +345,7 @@ button.claudian-plus-ui-expanded-close {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-alt);
   color: var(--claudian-plus-text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   line-height: 1.6;
   white-space: nowrap;
 }
@@ -359,7 +359,7 @@ button.claudian-plus-ui-expanded-close {
 .claudian-plus-ui-quote cite {
   display: block;
   margin-top: var(--claudian-plus-ui-space-xs);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   font-style: normal;
   color: var(--claudian-plus-text-faint);
 }
@@ -375,7 +375,7 @@ button.claudian-plus-ui-expanded-close {
 
 .claudian-plus-ui-code code {
   font-family: var(--font-monospace);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
 }
 
 /* Lists ------------------------------------------------------------------ */
@@ -426,7 +426,7 @@ button.claudian-plus-ui-expanded-close {
 }
 
 .claudian-plus-ui-list-desc {
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -511,7 +511,7 @@ button.claudian-plus-ui-tab {
   border-radius: var(--claudian-plus-radius-sm);
   background: transparent;
   color: var(--claudian-plus-text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   cursor: pointer;
 }
 
@@ -551,7 +551,7 @@ button.claudian-plus-ui-accordion-header {
   border: none;
   background: transparent;
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   text-align: start;
   cursor: pointer;
 }
@@ -564,7 +564,7 @@ button.claudian-plus-ui-accordion-header {
 
 .claudian-plus-ui-accordion-header.is-open::after { transform: rotate(90deg); }
 
-.claudian-plus-ui-accordion-body { padding: 0 10px 8px; }
+.claudian-plus-ui-accordion-body { padding: 0 var(--claudian-plus-ui-space-md) var(--claudian-plus-ui-space-sm); }
 .claudian-plus-ui-accordion-body[hidden] { display: none; }
 
 /* Steps ------------------------------------------------------------------- */
@@ -604,7 +604,7 @@ button.claudian-plus-ui-step {
   border: 1px solid var(--claudian-plus-border);
   background: var(--claudian-plus-surface-secondary);
   color: var(--claudian-plus-text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
 }
 
 .claudian-plus-ui-step.is-active .claudian-plus-ui-step-badge {
@@ -626,12 +626,12 @@ button.claudian-plus-ui-step {
 }
 
 .claudian-plus-ui-step-title {
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   font-weight: 500;
 }
 
 .claudian-plus-ui-step-desc {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -659,7 +659,7 @@ button.claudian-plus-ui-step {
 .claudian-plus-ui-timeline-time {
   grid-column: 1;
   padding-top: var(--claudian-plus-ui-space-2xs);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -719,12 +719,12 @@ button.claudian-plus-ui-step {
 }
 
 .claudian-plus-ui-timeline-title {
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   font-weight: 500;
 }
 
 .claudian-plus-ui-timeline-desc {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -752,7 +752,7 @@ button.claudian-plus-ui-step {
 
 .claudian-plus-ui-callout-title {
   font-weight: 600;
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   color: var(--claudian-plus-ui-callout-tone);
 }
 
@@ -775,7 +775,7 @@ button.claudian-plus-ui-step {
 }
 
 .claudian-plus-ui-stat-label {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -787,7 +787,7 @@ button.claudian-plus-ui-step {
 }
 
 .claudian-plus-ui-stat-delta {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -797,7 +797,7 @@ button.claudian-plus-ui-step {
 .claudian-plus-ui-stat-delta.is-text { color: var(--claudian-plus-text-muted); }
 
 .claudian-plus-ui-stat-caption {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-faint);
 }
 
@@ -817,7 +817,7 @@ button.claudian-plus-ui-reveal-toggle {
   border-radius: var(--claudian-plus-radius-sm);
   background: transparent;
   color: var(--claudian-plus-text-accent);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   cursor: pointer;
 }
 
@@ -882,7 +882,7 @@ button.claudian-plus-ui-flashcard {
 }
 
 .claudian-plus-ui-quiz-question {
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   font-weight: 500;
   color: var(--claudian-plus-text-normal);
 }
@@ -901,7 +901,7 @@ button.claudian-plus-ui-quiz-option {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-secondary);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   text-align: start;
   cursor: pointer;
 }
@@ -935,7 +935,7 @@ button.claudian-plus-ui-quiz-option {
 }
 
 .claudian-plus-ui-quiz-result {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   font-weight: 600;
 }
 
@@ -943,7 +943,7 @@ button.claudian-plus-ui-quiz-option {
 .claudian-plus-ui-quiz-result.is-wrong { color: var(--color-red); }
 
 .claudian-plus-ui-quiz-explanation {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -962,7 +962,7 @@ button.claudian-plus-ui-quiz-option {
 
 .claudian-plus-ui-checklist-count {
   flex: 0 0 auto;
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   font-variant-numeric: tabular-nums;
   color: var(--claudian-plus-text-muted);
 }
@@ -994,7 +994,7 @@ button.claudian-plus-ui-checklist-item {
   border-radius: var(--claudian-plus-radius-sm);
   background: transparent;
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   text-align: start;
   cursor: pointer;
 }
@@ -1054,7 +1054,7 @@ button.claudian-plus-ui-checklist-item {
   align-items: center;
   justify-content: space-between;
   gap: var(--claudian-plus-ui-space-sm);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1104,7 +1104,7 @@ button.claudian-plus-ui-checklist-item {
 }
 
 .claudian-plus-ui-progress-label {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1119,7 +1119,7 @@ button.claudian-plus-ui-checklist-item {
 .claudian-plus-ui-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
 }
 
 .claudian-plus-ui-table th,
@@ -1139,7 +1139,7 @@ button.claudian-plus-ui-checklist-item {
 .claudian-plus-ui-table thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--claudian-plus-z-base);
   background: var(--claudian-plus-surface-primary);
 }
 
@@ -1188,7 +1188,7 @@ button.claudian-plus-ui-checklist-item {
   flex-direction: row;
   align-items: center;
   gap: var(--claudian-plus-ui-space-xs);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1219,7 +1219,7 @@ button.claudian-plus-ui-checklist-item {
 }
 
 .claudian-plus-ui-field label {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1230,7 +1230,7 @@ input.claudian-plus-ui-input {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-primary);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
 }
 
 button.claudian-plus-ui-button {
@@ -1243,7 +1243,7 @@ button.claudian-plus-ui-button {
   border: 1px solid var(--claudian-plus-border);
   background: var(--claudian-plus-interactive-normal);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   cursor: pointer;
   transition: background-color var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast);
 }
@@ -1297,7 +1297,7 @@ button.claudian-plus-ui-segment {
   border-radius: var(--claudian-plus-radius-sm);
   background: transparent;
   color: var(--claudian-plus-text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   cursor: pointer;
 }
 
@@ -1346,7 +1346,7 @@ input.claudian-plus-ui-range {
   flex: 0 0 auto;
   min-width: 3ch;
   text-align: end;
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   font-variant-numeric: tabular-nums;
   color: var(--claudian-plus-text-muted);
   white-space: nowrap;
@@ -1366,7 +1366,7 @@ select.claudian-plus-ui-select {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-primary);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
 }
 
 .claudian-plus-ui-checkbox {
@@ -1383,7 +1383,7 @@ input.claudian-plus-ui-checkbox-input {
 }
 
 .claudian-plus-ui-checkbox-text {
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   color: var(--claudian-plus-text-normal);
 }
 
@@ -1427,12 +1427,12 @@ button.claudian-plus-ui-choice-card {
 }
 
 .claudian-plus-ui-choice-title {
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   font-weight: 500;
 }
 
 .claudian-plus-ui-choice-desc {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1443,7 +1443,7 @@ button.claudian-plus-ui-choice-card {
 }
 
 .claudian-plus-ui-radio-label {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1487,10 +1487,10 @@ button.claudian-plus-ui-radio {
   min-width: 0;
 }
 
-.claudian-plus-ui-radio-title { font-size: var(--font-ui-small); }
+.claudian-plus-ui-radio-title { font-size: var(--claudian-plus-ui-font-body); }
 
 .claudian-plus-ui-radio-desc {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1537,7 +1537,7 @@ button.claudian-plus-ui-switch {
   transform: translateX(12px);
 }
 
-.claudian-plus-ui-switch-label { font-size: var(--font-ui-small); }
+.claudian-plus-ui-switch-label { font-size: var(--claudian-plus-ui-font-body); }
 
 textarea.claudian-plus-ui-textarea {
   width: 100%;
@@ -1548,7 +1548,7 @@ textarea.claudian-plus-ui-textarea {
   background: var(--claudian-plus-surface-primary);
   color: var(--claudian-plus-text-normal);
   font-family: inherit;
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   resize: vertical;
 }
 
@@ -1571,7 +1571,7 @@ button.claudian-plus-ui-stepper-button {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-interactive-normal);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   cursor: pointer;
 }
 
@@ -1586,7 +1586,7 @@ input.claudian-plus-ui-stepper-input {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-primary);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -1698,7 +1698,7 @@ button.claudian-plus-ui-note-card-title {
   background: transparent;
   color: var(--claudian-plus-text-normal);
   font: inherit;
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   font-weight: 600;
   text-align: start;
   cursor: pointer;
@@ -1714,7 +1714,7 @@ button.claudian-plus-ui-note-card-title {
 }
 
 .claudian-plus-ui-note-card-excerpt {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1730,7 +1730,7 @@ button.claudian-plus-ui-note-card-title {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-alt);
   color: var(--claudian-plus-text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
 }
 
 .claudian-plus-ui-tag { display: inline-flex; min-width: 0; }
@@ -1742,7 +1742,7 @@ button.claudian-plus-ui-tag-button {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-alt);
   color: var(--claudian-plus-text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   cursor: pointer;
 }
 
@@ -1760,7 +1760,7 @@ button.claudian-plus-ui-tag-button {
 
 .claudian-plus-ui-mermaid code {
   font-family: var(--font-monospace);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
 }
 
 .claudian-plus-ui-image { display: block; min-width: 0; }
@@ -1773,7 +1773,7 @@ button.claudian-plus-ui-tag-button {
 }
 
 .claudian-plus-ui-image-missing {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   font-style: italic;
   color: var(--claudian-plus-text-faint);
 }
@@ -1806,7 +1806,7 @@ button.claudian-plus-ui-tag-button {
 }
 
 .claudian-plus-ui-diagram-layer-title {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1829,7 +1829,7 @@ button.claudian-plus-ui-diagram-node {
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--claudian-plus-surface-secondary);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
   text-align: center;
   cursor: pointer;
   transition: background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast);
@@ -1838,7 +1838,7 @@ button.claudian-plus-ui-diagram-node {
 .claudian-plus-ui-diagram-node-label { font-weight: 500; }
 
 .claudian-plus-ui-diagram-node-desc {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   font-weight: 400;
   color: var(--claudian-plus-text-muted);
 }
@@ -1920,7 +1920,7 @@ button.claudian-plus-ui-diagram-node {
 }
 
 .claudian-plus-ui-diagram-edge {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-ui-font-caption);
   color: var(--claudian-plus-text-muted);
 }
 
@@ -1930,7 +1930,7 @@ button.claudian-plus-ui-diagram-node {
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--claudian-plus-text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-ui-font-body);
 }
 
 /* Reduced motion: the token-driven transitions above are hover-level colour
@@ -1990,7 +1990,7 @@ button.claudian-plus-ui-diagram-node {
 
   /* The stat value is sized for a full-width card, not a 360px column. */
   .claudian-plus-ui-block .claudian-plus-ui-stat-value {
-    font-size: var(--font-ui-large);
+    font-size: var(--claudian-plus-ui-font-heading);
   }
 
   /* Below 360px a side time column competes with the text it labels, so the

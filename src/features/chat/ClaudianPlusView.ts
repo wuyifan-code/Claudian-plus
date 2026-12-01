@@ -12,7 +12,6 @@ import { ProviderSettingsCoordinator } from '../../core/providers/ProviderSettin
 import { type AppTabManagerState, DEFAULT_CHAT_PROVIDER_ID, type ProviderId } from '../../core/providers/types';
 import { VIEW_TYPE_CLAUDIAN_PLUS } from '../../core/types';
 import { t } from '../../i18n/i18n';
-import { localeText } from '../../i18n/i18n';
 import { feedbackBus } from '../../shared/feedback/FeedbackBus';
 import { FeedbackHost } from '../../shared/feedback/FeedbackHost';
 import type { FeedbackState } from '../../shared/feedback/types';
@@ -28,13 +27,11 @@ import { MentionCacheCoordinator } from './services/MentionCacheCoordinator';
 import { TabStatePersistenceCoordinator } from './services/TabStatePersistenceCoordinator';
 import {
   getTabProviderId,
-  getTabTitle,
   onProviderAvailabilityChanged,
   refreshTabProviderSelectors,
   sendTabInputMessageFromExplicitEnterShortcut,
   updatePlanModeUI,
 } from './tabs/Tab';
-import { TabBar } from './tabs/TabBar';
 import { TabManager } from './tabs/TabManager';
 import { clampMaxTabs, type TabBarItem, type TabData, type TabId } from './tabs/types';
 import { chatFontSizeStyle, normalizeChatFontSize } from './ui/chatFontSize';
@@ -52,8 +49,6 @@ export class ClaudianPlusView extends ItemView {
   // Tab management
   private tabManager: TabManager | null = null;
   private mentionCacheCoordinator: MentionCacheCoordinator | null = null;
-  private tabBar: TabBar | null = null;
-  private tabBarContainerEl: HTMLElement | null = null;
   private tabContentEl: HTMLElement | null = null;
   private navRowContent: HTMLElement | null = null;
   private inputFooterEl: HTMLElement | null = null;
@@ -77,8 +72,6 @@ export class ClaudianPlusView extends ItemView {
   // Header elements
   private historyDropdown: HTMLElement | null = null;
   private historyRenderAbortController: AbortController | null = null;
-  private stagingBadgeEl: HTMLElement | null = null;
-  private stagingDrawerEl: HTMLElement | null = null;
   private feedbackHost: FeedbackHost | null = null;
   private feedbackBtnEl: HTMLElement | null = null;
   private feedbackCountEl: HTMLElement | null = null;
@@ -89,8 +82,6 @@ export class ClaudianPlusView extends ItemView {
   private tabPopoverEl: HTMLElement | null = null;
   private tabPopoverOpen = false;
   private outsideClickHandler: ((event: MouseEvent) => void) | null = null;
-  private isStagingDrawerOpen = false;
-  private unsubscribeStaging: (() => void) | null = null;
 
   // Event refs for cleanup
   private eventRefs: EventRef[] = [];
@@ -103,8 +94,8 @@ export class ClaudianPlusView extends ItemView {
   private initialTabRestoreResolve: (() => void) | null = null;
   private isClosing = false;
 
-  // Debouncing for tab bar updates
-  private pendingTabBarUpdate: ScheduledAnimationFrame | null = null;
+  // Debouncing for header tab control updates
+  private pendingTabControlsUpdate: ScheduledAnimationFrame | null = null;
 
   private tabStatePersistence: TabStatePersistenceCoordinator;
 
@@ -295,7 +286,7 @@ export class ClaudianPlusView extends ItemView {
       this,
       {
         onTabCreated: () => {
-          this.updateTabBar();
+          this.scheduleTabControlsUpdate();
           this.updateHistoryDropdown();
           this.updateInputLocation();
           this.persistTabState();
@@ -303,14 +294,14 @@ export class ClaudianPlusView extends ItemView {
           this.syncReadingModeButton();
         },
         onActiveTabChanged: () => {
-          this.updateTabBar();
+          this.scheduleTabControlsUpdate();
           this.updateHistoryDropdown();
           this.updateInputLocation();
           this.syncProviderBrandColor();
           this.syncReadingModeButton();
         },
         onTabSwitched: () => {
-          this.updateTabBar();
+          this.scheduleTabControlsUpdate();
           this.updateHistoryDropdown();
           this.updateInputLocation();
           this.persistTabState();
@@ -318,25 +309,25 @@ export class ClaudianPlusView extends ItemView {
           this.syncReadingModeButton();
         },
         onTabClosed: () => {
-          this.updateTabBar();
+          this.scheduleTabControlsUpdate();
           this.updateHistoryDropdown();
           this.updateInputLocation();
           this.persistTabState();
         },
         onTabStreamingChanged: () => {
-          this.updateTabBar();
+          this.scheduleTabControlsUpdate();
           this.updateHistoryDropdown();
         },
-        onTabTitleChanged: () => this.updateTabBar(),
-        onTabAttentionChanged: () => this.updateTabBar(),
+        onTabTitleChanged: () => this.scheduleTabControlsUpdate(),
+        onTabAttentionChanged: () => this.scheduleTabControlsUpdate(),
         onTabConversationChanged: () => {
-          this.updateTabBar();
+          this.scheduleTabControlsUpdate();
           this.updateHistoryDropdown();
           this.persistTabState();
           this.syncProviderBrandColor();
         },
         onTabProviderChanged: () => {
-          this.updateTabBar();
+          this.scheduleTabControlsUpdate();
           this.syncProviderBrandColor();
         },
       }
@@ -352,7 +343,7 @@ export class ClaudianPlusView extends ItemView {
     // shell can be mounted without extending the view-open critical path.
     this.attachNavRowContentToInputFooter();
     this.updateInputLocation();
-    this.updateTabBarVisibility();
+    this.refreshTabControls();
     this.scheduleInitialTabRestore();
     this.syncProviderBrandColor();
   }
@@ -371,9 +362,9 @@ export class ClaudianPlusView extends ItemView {
       await pendingInitialRestore.catch(() => undefined);
     }
     this.cancelHistoryRendering();
-    if (this.pendingTabBarUpdate !== null) {
-      cancelScheduledAnimationFrame(this.pendingTabBarUpdate);
-      this.pendingTabBarUpdate = null;
+    if (this.pendingTabControlsUpdate !== null) {
+      cancelScheduledAnimationFrame(this.pendingTabControlsUpdate);
+      this.pendingTabControlsUpdate = null;
     }
 
     for (const ref of this.eventRefs) {
@@ -381,15 +372,10 @@ export class ClaudianPlusView extends ItemView {
     }
     this.eventRefs = [];
 
-    this.unsubscribeStaging?.();
-    this.unsubscribeStaging = null;
     this.unsubscribeFeedback?.();
     this.unsubscribeFeedback = null;
     this.feedbackBtnEl = null;
     this.feedbackCountEl = null;
-    this.closeStagingDrawer();
-    this.stagingDrawerEl?.remove();
-    this.stagingDrawerEl = null;
 
     this.feedbackHost?.unmount();
     this.feedbackHost = null;
@@ -411,8 +397,6 @@ export class ClaudianPlusView extends ItemView {
         this.tabManager = null;
         this.mentionCacheCoordinator = null;
 
-        this.tabBar?.destroy();
-        this.tabBar = null;
         this.sessionsView?.destroy();
         this.sessionsView = null;
         this.sessionsViewContainerEl = null;
@@ -472,25 +456,6 @@ export class ClaudianPlusView extends ItemView {
       this.toggleTabPopover();
     });
 
-    const stagingBadgeEl = headerActionsEl.createDiv({
-      cls: 'claudian-plus-header-action-btn claudian-plus-mind-staging-badge claudian-plus-hidden',
-      attr: {
-        'aria-label': 'Mind staging rules waiting for review',
-        title: 'Mind staging rules waiting for review',
-        role: 'button',
-        tabindex: '0',
-      },
-    });
-    this.stagingBadgeEl = stagingBadgeEl;
-    stagingBadgeEl.addEventListener('click', () => {
-      this.toggleStagingDrawer();
-    });
-
-    this.updateStagingBadge();
-    this.unsubscribeStaging = this.plugin.getMindStore?.()?.onStagingChanged?.(() => {
-      this.updateStagingBadge();
-    }) ?? null;
-
     const feedbackBtn = headerActionsEl.createDiv({
       cls: 'claudian-plus-header-action-btn claudian-plus-feedback-bell claudian-plus-hidden',
       attr: {
@@ -549,151 +514,6 @@ export class ClaudianPlusView extends ItemView {
     } else {
       countEl.addClass('claudian-plus-hidden');
       countEl.setText('');
-    }
-  }
-
-  private updateStagingBadge(): void {
-    void (async () => {
-      try {
-        const count = await this.plugin.getMindStore?.()?.getStagingCount?.() ?? 0;
-        if (!this.stagingBadgeEl) return;
-        if (count > 0) {
-          this.stagingBadgeEl.empty();
-          this.stagingBadgeEl.removeClass('claudian-plus-hidden');
-          this.stagingBadgeEl.setText(String(count));
-        } else {
-          this.stagingBadgeEl.addClass('claudian-plus-hidden');
-        }
-        if (this.isStagingDrawerOpen) {
-          void this.renderStagingDrawer();
-        }
-      } catch {
-        // Safe fallback
-      }
-    })();
-  }
-
-  toggleStagingDrawer(): void {
-    if (this.isStagingDrawerOpen) {
-      this.closeStagingDrawer();
-    } else {
-      void this.openStagingDrawer();
-    }
-  }
-
-  closeStagingDrawer(): void {
-    this.isStagingDrawerOpen = false;
-    this.stagingDrawerEl?.addClass('claudian-plus-hidden');
-  }
-
-  async openStagingDrawer(): Promise<void> {
-    this.isStagingDrawerOpen = true;
-    if (!this.stagingDrawerEl && this.viewContainerEl) {
-      this.stagingDrawerEl = this.viewContainerEl.createDiv({ cls: 'claudian-plus-staging-drawer' });
-    }
-    this.stagingDrawerEl?.removeClass('claudian-plus-hidden');
-    await this.renderStagingDrawer();
-  }
-
-  async renderStagingDrawer(): Promise<void> {
-    if (!this.stagingDrawerEl) return;
-    this.stagingDrawerEl.empty();
-
-    const mindStore = this.plugin.getMindStore?.();
-    const stagingList = (await mindStore?.listStaging?.()) ?? [];
-
-
-    const headerEl = this.stagingDrawerEl.createDiv({ cls: 'claudian-plus-staging-drawer-header' });
-    const titleRow = headerEl.createDiv({ cls: 'claudian-plus-staging-drawer-title-row' });
-    titleRow.createEl('h5', {
-      text: `${localeText('心智草稿箱', 'Candidate Memory Rules')} (${stagingList.length})`,
-      cls: 'claudian-plus-staging-drawer-title',
-    });
-
-    const closeBtn = titleRow.createEl('button', {
-      cls: 'claudian-plus-staging-drawer-close-btn',
-      attr: { 'aria-label': 'Close staging drawer' },
-    });
-    setIcon(closeBtn, 'x');
-    closeBtn.addEventListener('click', () => this.closeStagingDrawer());
-
-    const bodyEl = this.stagingDrawerEl.createDiv({ cls: 'claudian-plus-staging-drawer-body' });
-
-    if (stagingList.length === 0) {
-      const emptyEl = bodyEl.createDiv({ cls: 'claudian-plus-staging-empty' });
-      emptyEl.setText(
-        localeText(
-          '暂无待审阅的记忆规则。会话结束后，Micro-Dream 将在此生成规则草稿。',
-          'No pending candidate memory rules. When substantive sessions finish, Micro-Dream synthesizes rules here.'
-        )
-      );
-      return;
-    }
-
-    const listEl = bodyEl.createDiv({ cls: 'claudian-plus-mind-list' });
-    for (const entry of stagingList) {
-      const card = listEl.createDiv({ cls: 'claudian-plus-staging-card' });
-
-      const metaRow = card.createDiv({ cls: 'claudian-plus-mind-meta-row' });
-      metaRow.createSpan({
-        cls: `claudian-plus-mind-badge badge-${entry.category}`,
-        text: entry.category,
-      });
-      metaRow.createSpan({
-        cls: 'claudian-plus-mind-scope-pill',
-        text: entry.scope === 'global' ? localeText('全局偏好', 'Global') : localeText('本库专属', 'Project'),
-      });
-      metaRow.createSpan({
-        cls: 'claudian-plus-mind-confidence',
-        text: `${Math.round(entry.confidence * 100)}% conf`,
-      });
-
-      const contentInput = card.createEl('input', {
-        cls: 'claudian-plus-mind-content-input',
-        type: 'text',
-        value: entry.content,
-      });
-      contentInput.value = entry.content;
-      contentInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          approveBtn.click();
-        }
-      });
-
-      if (entry.rationale) {
-        card.createDiv({
-          cls: 'claudian-plus-mind-rationale',
-          text: `${localeText('来源依据: ', 'Rationale: ')}${entry.rationale}`,
-        });
-      }
-
-      const actionRow = card.createDiv({ cls: 'claudian-plus-mind-action-row' });
-      const approveBtn = actionRow.createEl('button', {
-        cls: 'claudian-plus-mind-btn-approve mod-cta',
-        text: localeText('采纳', 'Adopt'),
-      });
-      approveBtn.addEventListener('click', () => {
-        void (async () => {
-          await mindStore?.approveStaging(entry.id, {
-            content: contentInput.value.trim() || entry.content,
-          });
-          this.updateStagingBadge();
-          await this.renderStagingDrawer();
-        })();
-      });
-
-      const dismissBtn = actionRow.createEl('button', {
-        cls: 'claudian-plus-mind-btn-dismiss',
-        text: localeText('忽略', 'Dismiss'),
-      });
-      dismissBtn.addEventListener('click', () => {
-        void (async () => {
-          await mindStore?.dismissStaging(entry.id);
-          this.updateStagingBadge();
-          await this.renderStagingDrawer();
-        })();
-      });
     }
   }
 
@@ -759,55 +579,12 @@ export class ClaudianPlusView extends ItemView {
     }
   }
 
-  toggleReadingMode(): void {
-    const activeTab = this.tabManager?.getActiveTab();
-    if (!activeTab) return;
-    const nextMode = !activeTab.state.getReadingMode();
-    activeTab.state.setReadingMode(nextMode);
-    this.syncReadingModeButton();
-    void activeTab.controllers.conversationController?.save();
-    const controller = activeTab.controllers.conversationController;
-    activeTab.renderer?.renderMessages(activeTab.state.messages, () =>
-      controller ? (controller.getGreeting() ?? '') : ''
-    );
-  }
-
-  private initReadingModeToggle(navActionsEl: HTMLElement): void {
-    this.readingModeBtn = navActionsEl.createDiv({
-      cls: 'claudian-plus-input-nav-btn claudian-plus-reading-mode-toggle',
-    });
-    setIcon(this.readingModeBtn, 'book-open');
-    this.readingModeBtn.setAttribute('role', 'button');
-    this.readingModeBtn.setAttribute('aria-pressed', 'false');
-    this.readingModeBtn.setAttribute('aria-label', t('chat.readingMode.on'));
-    this.readingModeBtn.addEventListener('click', () => {
-      this.toggleReadingMode();
-    });
-  }
-
   /**
    * Builds the active tab nav row content.
    * The wrapper is moved to the active tab's nav row on tab switches.
    */
   private buildNavRowContent(): HTMLElement {
     const wrapper = this.containerEl.createDiv({ cls: 'claudian-plus-input-nav-content' });
-
-    this.tabBarContainerEl = wrapper.createDiv({ cls: 'claudian-plus-tab-bar-container' });
-    this.tabBar = new TabBar(this.tabBarContainerEl, {
-      onTabClick: (tabId) => this.handleTabClick(tabId),
-      onTabClose: (tabId) => {
-        void this.handleTabClose(tabId);
-      },
-      onNewTab: () => {
-        void this.createNewTab().catch(() => { feedbackBus.retryable('tab.create.failed', 'Failed to create tab', () => { void this.createNewTab(); }); });
-      },
-      onTabReorder: (tabId, toIndex) => {
-        this.tabManager?.moveTab(tabId, toIndex);
-        this.updateTabBar();
-        this.persistTabState();
-      },
-      onTitleExpansionChanged: () => this.persistTabState(),
-    });
 
     const navActionsEl = wrapper.createDiv({ cls: 'claudian-plus-input-nav-actions' });
 
@@ -818,20 +595,9 @@ export class ClaudianPlusView extends ItemView {
     newBtn.addEventListener('click', () => {
       void (async () => {
         await this.whenReady();
-        const previousId = this.tabManager?.getActiveTab()?.conversationId ?? null;
         await this.tabManager?.createNewConversation();
         this.updateHistoryDropdown();
-        this.updateTabBar();
-        if (previousId) {
-          const savedId = previousId;
-          feedbackBus.info('tabs.conversation.replaced', t('chat.tabs.replacedSaved'), {
-            actions: [{
-              id: 'reopen-previous',
-              label: t('chat.tabs.reopenPrevious'),
-              run: () => this.openHistoryConversation(savedId),
-            }],
-          });
-        }
+        this.scheduleTabControlsUpdate();
       })().catch(() => { feedbackBus.retryable('tab.create.failed', 'Failed to create conversation', () => { void this.createNewTab(); }); });
     });
 
@@ -884,9 +650,7 @@ export class ClaudianPlusView extends ItemView {
   private attachNavRowContentToInputFooter(): void {
     if (!this.inputNavRowHostEl || !this.navRowContent) return;
 
-    this.tabBar?.captureScrollPosition();
     this.inputNavRowHostEl.appendChild(this.navRowContent);
-    this.tabBar?.restoreScrollPosition();
   }
 
   private updateInputLocation(): void {
@@ -946,7 +710,9 @@ export class ClaudianPlusView extends ItemView {
 
   /** Refreshes tab controls after settings that affect tab availability change. */
   refreshTabControls(): void {
-    this.updateTabBarVisibility();
+    if (!this.tabManager) return;
+    this.updateTabChip();
+    this.updateNewTabButtonVisibility();
   }
 
   // ============================================
@@ -963,29 +729,10 @@ export class ClaudianPlusView extends ItemView {
     try {
       await this.whenReady();
       const tab = this.tabManager?.getTab(tabId);
-      const conversationId = tab?.conversationId ?? null;
-      const title = tab ? getTabTitle(tab, this.plugin) : '';
       // If streaming, treat close like user interrupt (force close cancels the stream)
       const force = tab?.state.isStreaming ?? false;
       await this.tabManager?.closeTab(tabId, force);
-      this.updateTabBarVisibility();
-
-      // Closing a window must never feel like deleting a conversation.
-      if (conversationId) {
-        const savedId = conversationId;
-        feedbackBus.info(
-          'tabs.closed.saved',
-          t('chat.tabs.closedSaved'),
-          {
-            detail: title,
-            actions: [{
-              id: 'reopen',
-              label: t('chat.tabs.reopen'),
-              run: () => this.openHistoryConversation(savedId),
-            }],
-          },
-        );
-      }
+      this.refreshTabControls();
     } catch {
       feedbackBus.retryable('tab.close.failed', 'Failed to close tab', () => { void this.handleTabClose(tabId); });
     }
@@ -1004,7 +751,7 @@ export class ClaudianPlusView extends ItemView {
     const tab = this.tabManager?.getTab(tabId);
     if (!tab?.conversationId) return;
     await this.plugin.renameConversation(tab.conversationId, nextTitle);
-    this.updateTabBar();
+    this.scheduleTabControlsUpdate();
     this.updateHistoryDropdown();
   }
 
@@ -1208,7 +955,7 @@ export class ClaudianPlusView extends ItemView {
   private async closeTabAndCreateNew(tabId: TabId): Promise<void> {
     await this.whenReady();
     await this.tabManager?.closeTab(tabId, true);
-    this.updateTabBar();
+    this.scheduleTabControlsUpdate();
     await this.createNewTab();
   }
 
@@ -1224,10 +971,10 @@ export class ClaudianPlusView extends ItemView {
     const tab = await this.tabManager?.createTab(undefined, undefined, { reuseBlank: true });
     if (!tab) {
       this.openTabLimitChooser();
-      this.updateTabBarVisibility();
+      this.refreshTabControls();
       return false;
     }
-    this.updateTabBarVisibility();
+    this.refreshTabControls();
     return this.getActiveTab() !== null;
   }
 
@@ -1235,35 +982,20 @@ export class ClaudianPlusView extends ItemView {
     return clampMaxTabs(this.plugin.settings.maxTabs);
   }
 
-  private updateTabBar(): void {
-    if (!this.tabManager || !this.tabBar) return;
+  private scheduleTabControlsUpdate(): void {
+    if (!this.tabManager) return;
 
-    // Debounce tab bar updates using requestAnimationFrame
-    if (this.pendingTabBarUpdate !== null) {
-      cancelScheduledAnimationFrame(this.pendingTabBarUpdate);
+    if (this.pendingTabControlsUpdate !== null) {
+      cancelScheduledAnimationFrame(this.pendingTabControlsUpdate);
     }
 
-    this.pendingTabBarUpdate = scheduleAnimationFrame(() => {
-      this.pendingTabBarUpdate = null;
-      if (!this.tabManager || !this.tabBar) return;
+    this.pendingTabControlsUpdate = scheduleAnimationFrame(() => {
+      this.pendingTabControlsUpdate = null;
+      if (!this.tabManager) return;
 
-      const items = this.tabManager.getTabBarItems();
-      this.tabBar.update(items);
-      this.updateTabBarVisibility();
+      this.refreshTabControls();
       if (this.tabPopoverOpen) this.renderTabPopover();
     }, this.containerEl.ownerDocument.defaultView ?? null);
-  }
-
-  private updateTabBarVisibility(): void {
-    if (!this.tabBarContainerEl || !this.tabManager) return;
-
-    // The bar is intentionally never shown: a persistent badge row was
-    // explicitly rejected. Window switching and closing live in the header
-    // chip popover instead, so the capability costs no permanent chrome.
-    this.tabBarContainerEl.toggleClass('claudian-plus-hidden', true);
-
-    this.updateTabChip();
-    this.updateNewTabButtonVisibility();
   }
 
   private mountFeedbackHost(): void {
@@ -1616,8 +1348,7 @@ export class ClaudianPlusView extends ItemView {
       if (persistedState && persistedState.openTabs.length > 0) {
         StartupProfiler.recordCount('restored-tab-count', persistedState.openTabs.length);
         await StartupProfiler.runAsync('tab-restore-internal', () => this.tabManager!.restoreState(persistedState));
-        this.tabBar?.setExpandedTitleTabIds(persistedState.expandedTitleTabIds ?? []);
-        this.updateTabBar();
+        this.scheduleTabControlsUpdate();
         return;
       }
 
@@ -1690,15 +1421,7 @@ export class ClaudianPlusView extends ItemView {
   getPersistedTabState(): AppTabManagerState | null {
     if (!this.tabManager) return null;
 
-    const state = this.tabManager.getPersistedState();
-    const openTabIds = new Set(state.openTabs.map(tab => tab.tabId));
-    const expandedTitleTabIds = (this.tabBar?.getExpandedTitleTabIds() ?? [])
-      .filter(tabId => openTabIds.has(tabId));
-
-    return {
-      ...state,
-      ...(expandedTitleTabIds.length > 0 ? { expandedTitleTabIds } : {}),
-    };
+    return this.tabManager.getPersistedState();
   }
 
   // ============================================

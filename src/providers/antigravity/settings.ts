@@ -8,7 +8,14 @@ import {
 } from '../../utils/env';
 import type { AntigravityFailureCategory, AntigravityLastFailure } from './lastFailure';
 import { createAntigravityLastFailure, normalizeAntigravityLastFailure } from './lastFailure';
-import { normalizeAntigravityManualModelId } from './models';
+import {
+  type AntigravityDiscoveredModel,
+  buildAntigravityBaseModels,
+  decodeAntigravityModelSelectionId,
+  normalizeAntigravityManualModelId,
+  normalizeAntigravityReasoningEffort,
+  resolveAntigravityBaseModelRawId,
+} from './models';
 
 export interface PersistedAntigravityProviderSettings {
   /**
@@ -16,6 +23,10 @@ export interface PersistedAntigravityProviderSettings {
    * in headless print mode. Default: true.
    */
   autoApproveTools: boolean;
+  /** Hash of CLI path and environment inputs for the cached discovered catalog. */
+  catalogFingerprint: string;
+  /** Epoch milliseconds when `discoveredModels` was last refreshed. */
+  catalogTimestamp: number;
   /** CLI path for the current host; empty means "use CLI resolution". */
   cliPath: string;
   /** Per-host CLI overrides. A host with no entry (or an empty one) resolves. */
@@ -26,6 +37,8 @@ export interface PersistedAntigravityProviderSettings {
    * settings re-render; bumping it never launches the CLI by itself.
    */
   diagnosticsRefreshToken: number;
+  /** Models discovered via `agy models` or `agy acp --stdio`. */
+  discoveredModels: AntigravityDiscoveredModel[];
   enabled: boolean;
   environmentHash: string;
   /** User-configured environment variables passed to the agy subprocess. */
@@ -38,8 +51,14 @@ export interface PersistedAntigravityProviderSettings {
   lastFailure: AntigravityLastFailure | null;
   /** Bare model id handed to `agy --model`; empty until the user sets one. */
   manualModelId: string;
+  /** User-defined display aliases keyed by base model id. */
+  modelAliases: Record<string, string>;
+  /** Saved per-model reasoning effort levels keyed by base model id. */
+  preferredThinkingByModel: Record<string, string>;
   /** Per-turn print timeout in milliseconds; floors to whole milliseconds. */
   timeoutMs: number;
+  /** Base model ids shown in chat selector; `null` shows all catalog models. */
+  visibleModels: string[] | null;
 }
 
 export type AntigravityProviderSettings = PersistedAntigravityProviderSettings;
@@ -53,16 +72,169 @@ export const ANTIGRAVITY_DEFAULT_TIMEOUT_MS = 120_000;
 
 export const DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS: Readonly<PersistedAntigravityProviderSettings> = Object.freeze({
   autoApproveTools: true,
+  catalogFingerprint: '',
+  catalogTimestamp: 0,
   cliPath: '',
   cliPathsByHost: {},
   diagnosticsRefreshToken: 0,
+  discoveredModels: [],
   enabled: false,
   environmentHash: '',
   environmentVariables: '',
   lastFailure: null,
   manualModelId: '',
+  modelAliases: {},
+  preferredThinkingByModel: {},
   timeoutMs: ANTIGRAVITY_DEFAULT_TIMEOUT_MS,
+  visibleModels: null,
 });
+
+export function normalizeAntigravityDiscoveredModels(
+  value: unknown,
+): AntigravityDiscoveredModel[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const normalized: AntigravityDiscoveredModel[] = [];
+
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const candidate = entry as Record<string, unknown>;
+    const rawId = typeof candidate.rawId === 'string' ? candidate.rawId.trim() : '';
+    if (!rawId) {
+      continue;
+    }
+    const key = rawId.toLowerCase();
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+
+    const label = typeof candidate.label === 'string' && candidate.label.trim()
+      ? candidate.label.trim()
+      : rawId;
+    const description = typeof candidate.description === 'string' && candidate.description.trim()
+      ? candidate.description.trim()
+      : undefined;
+
+    const supportedReasoningEfforts = Array.isArray(candidate.supportedReasoningEfforts)
+      ? candidate.supportedReasoningEfforts
+        .map(normalizeAntigravityReasoningEffort)
+        .filter((level): level is NonNullable<typeof level> => level !== null)
+      : undefined;
+
+    const normalizedDefault = normalizeAntigravityReasoningEffort(candidate.defaultReasoningEffort);
+    const defaultReasoningEffort = normalizedDefault
+      && (!supportedReasoningEfforts || supportedReasoningEfforts.includes(normalizedDefault))
+      ? normalizedDefault
+      : undefined;
+
+    normalized.push({
+      rawId,
+      label,
+      ...(description ? { description } : {}),
+      ...(supportedReasoningEfforts ? { supportedReasoningEfforts } : {}),
+      ...(defaultReasoningEffort ? { defaultReasoningEffort } : {}),
+    });
+  }
+
+  return normalized;
+}
+
+export function normalizeAntigravityVisibleModels(
+  value: unknown,
+  discoveredModels?: readonly AntigravityDiscoveredModel[],
+): string[] | null {
+  if (value === null || value === undefined || !Array.isArray(value)) {
+    return null;
+  }
+
+  const baseModels = discoveredModels && discoveredModels.length > 0
+    ? buildAntigravityBaseModels(discoveredModels)
+    : [];
+  const baseByLowerId = new Map(baseModels.map(m => [m.baseRawId.toLowerCase(), m.baseRawId]));
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const entry of value) {
+    if (typeof entry !== 'string') {
+      continue;
+    }
+    const trimmed = entry.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const decoded = decodeAntigravityModelSelectionId(trimmed) ?? trimmed;
+    const baseId = resolveAntigravityBaseModelRawId(decoded, discoveredModels).trim();
+    if (!baseId) {
+      continue;
+    }
+    const lower = baseId.toLowerCase();
+    if (baseByLowerId.size > 0 && !baseByLowerId.has(lower)) {
+      continue;
+    }
+    if (seen.has(lower)) {
+      continue;
+    }
+    seen.add(lower);
+    result.push(baseByLowerId.get(lower) ?? baseId);
+  }
+
+  return result;
+}
+
+export function normalizeAntigravityModelAliases(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
+
+  const normalized: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const trimmedKey = key.trim();
+    if (!trimmedKey || typeof entry !== 'string') {
+      continue;
+    }
+    const trimmedValue = entry.trim();
+    if (trimmedValue) {
+      normalized[trimmedKey] = trimmedValue;
+    }
+  }
+  return normalized;
+}
+
+export function normalizeAntigravityPreferredThinkingByModel(
+  value: unknown,
+): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
+
+  const normalized: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const trimmedKey = key.trim();
+    const effort = normalizeAntigravityReasoningEffort(entry);
+    if (trimmedKey && effort) {
+      normalized[trimmedKey] = effort;
+    }
+  }
+  return normalized;
+}
+
+function normalizeAntigravityCatalogTimestamp(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return Math.floor(value);
+  }
+  return DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS.catalogTimestamp;
+}
+
+function normalizeAntigravityCatalogFingerprint(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
 
 function normalizeHostnameCliPaths(value: unknown): HostnameCliPaths {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -98,14 +270,19 @@ export function getAntigravityProviderSettings(
     )
     : normalizedCliPathsByHost;
 
+  const discoveredModels = normalizeAntigravityDiscoveredModels(config.discoveredModels);
   return {
     autoApproveTools: config.autoApproveTools === false ? false : true,
-    cliPath: (config.cliPath as string | undefined)
-      ?? DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS.cliPath,
+    catalogFingerprint: normalizeAntigravityCatalogFingerprint(config.catalogFingerprint),
+    catalogTimestamp: normalizeAntigravityCatalogTimestamp(config.catalogTimestamp),
+    cliPath: typeof config.cliPath === 'string'
+      ? config.cliPath
+      : DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS.cliPath,
     cliPathsByHost,
     diagnosticsRefreshToken: normalizeAntigravityDiagnosticsRefreshToken(
       config.diagnosticsRefreshToken,
     ),
+    discoveredModels,
     enabled: config.enabled === true,
     environmentHash: (config.environmentHash as string | undefined)
       ?? DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS.environmentHash,
@@ -114,7 +291,10 @@ export function getAntigravityProviderSettings(
       ?? DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS.environmentVariables,
     lastFailure: normalizeAntigravityLastFailure(config.lastFailure),
     manualModelId: normalizeAntigravityManualModelId(config.manualModelId),
+    modelAliases: normalizeAntigravityModelAliases(config.modelAliases),
+    preferredThinkingByModel: normalizeAntigravityPreferredThinkingByModel(config.preferredThinkingByModel),
     timeoutMs: normalizeAntigravityTimeoutMs(config.timeoutMs),
+    visibleModels: normalizeAntigravityVisibleModels(config.visibleModels, discoveredModels),
   };
 }
 
@@ -152,17 +332,28 @@ export function updateAntigravityProviderSettings(
     nextCliPath = DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS.cliPath;
   }
 
+  const nextDiscoveredModels = 'discoveredModels' in updates
+    ? normalizeAntigravityDiscoveredModels(updates.discoveredModels)
+    : current.discoveredModels;
+
   const next: AntigravityProviderSettings = {
     ...current,
     ...updates,
     autoApproveTools: typeof updates.autoApproveTools === 'boolean'
       ? updates.autoApproveTools
       : current.autoApproveTools,
+    catalogFingerprint: 'catalogFingerprint' in updates
+      ? normalizeAntigravityCatalogFingerprint(updates.catalogFingerprint)
+      : current.catalogFingerprint,
+    catalogTimestamp: 'catalogTimestamp' in updates
+      ? normalizeAntigravityCatalogTimestamp(updates.catalogTimestamp)
+      : current.catalogTimestamp,
     cliPath: nextCliPath,
     cliPathsByHost: nextCliPathsByHost,
     diagnosticsRefreshToken: normalizeAntigravityDiagnosticsRefreshToken(
       updates.diagnosticsRefreshToken ?? current.diagnosticsRefreshToken,
     ),
+    discoveredModels: nextDiscoveredModels,
     enabled: (updates.enabled ?? current.enabled) === true,
     environmentVariables: typeof updates.environmentVariables === 'string'
       ? updates.environmentVariables
@@ -175,22 +366,37 @@ export function updateAntigravityProviderSettings(
     manualModelId: normalizeAntigravityManualModelId(
       updates.manualModelId ?? current.manualModelId,
     ),
+    modelAliases: 'modelAliases' in updates
+      ? normalizeAntigravityModelAliases(updates.modelAliases)
+      : current.modelAliases,
+    preferredThinkingByModel: 'preferredThinkingByModel' in updates
+      ? normalizeAntigravityPreferredThinkingByModel(updates.preferredThinkingByModel)
+      : current.preferredThinkingByModel,
     timeoutMs: normalizeAntigravityTimeoutMs(updates.timeoutMs ?? current.timeoutMs),
+    visibleModels: 'visibleModels' in updates
+      ? normalizeAntigravityVisibleModels(updates.visibleModels, nextDiscoveredModels)
+      : normalizeAntigravityVisibleModels(current.visibleModels, nextDiscoveredModels),
   };
 
   // The provider config bag is provider-owned and rewritten whole; other
   // providers' configs and unrelated top-level settings are never touched.
   setProviderConfig(settings, 'antigravity', {
     autoApproveTools: next.autoApproveTools,
+    catalogFingerprint: next.catalogFingerprint,
+    catalogTimestamp: next.catalogTimestamp,
     cliPath: next.cliPath,
     cliPathsByHost: next.cliPathsByHost,
     diagnosticsRefreshToken: next.diagnosticsRefreshToken,
+    discoveredModels: next.discoveredModels,
     enabled: next.enabled,
     environmentHash: next.environmentHash,
     environmentVariables: next.environmentVariables,
     lastFailure: next.lastFailure,
     manualModelId: next.manualModelId,
+    modelAliases: next.modelAliases,
+    preferredThinkingByModel: next.preferredThinkingByModel,
     timeoutMs: next.timeoutMs,
+    visibleModels: next.visibleModels,
   });
 
   return next;

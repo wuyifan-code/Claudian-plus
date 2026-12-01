@@ -123,5 +123,5 @@ export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> =
   supportsMcpTools: false,
   supportsSharedAgentSkills: false,
   supportsTurnSteer: false,
-  reasoningControl: 'none',
+  reasoningControl: 'effort',
 });

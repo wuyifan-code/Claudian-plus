@@ -104,4 +104,23 @@ describe('SessionStorage uiState', () => {
     const persisted = JSON.parse(files.get(metaPath('conv-1')) ?? '{}');
     expect(persisted.uiState).toEqual({});
   });
+
+  it('caches uiState and legacy absence across repeated saveMetadata calls', async () => {
+    const files = new Map<string, string>();
+    const adapter = createAdapter(files);
+    const readSpy = jest.spyOn(adapter, 'read');
+    const existsSpy = jest.spyOn(adapter, 'exists');
+    const storage = new SessionStorage(adapter);
+
+    await storage.saveMetadata(metadata('conv-1', { uiState: { 'm1:0': { day: 'Mon' } } }));
+    const existsAfterFirst = existsSpy.mock.calls.length;
+    const readsAfterFirst = readSpy.mock.calls.length;
+
+    await storage.saveMetadata(metadata('conv-1'));
+    expect(readSpy).toHaveBeenCalledTimes(readsAfterFirst);
+    expect(existsSpy).toHaveBeenCalledTimes(existsAfterFirst);
+
+    const persisted = JSON.parse(files.get(metaPath('conv-1')) ?? '{}');
+    expect(persisted.uiState).toEqual({ 'm1:0': { day: 'Mon' } });
+  });
 });

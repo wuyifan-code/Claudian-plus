@@ -54,6 +54,8 @@ export interface BuildAntigravityLaunchSpecParams {
   /** Conversation id extracted from a prior turn's own events; omit for a new session. */
   conversationId?: string | null;
   model?: string | null;
+  /** Reasoning effort flag passed via `--effort` when supported by the model. */
+  effort?: string | null;
   printTimeout?: string | null;
   mode?: AntigravityLaunchMode;
   env?: NodeJS.ProcessEnv;
@@ -71,6 +73,7 @@ export interface AntigravityLaunchSpec {
   mode: AntigravityLaunchMode;
   /** Conversation bound via `--conversation`, or null for a fresh session. */
   conversationId: string | null;
+  effort?: string | null;
   allowDangerouslySkipPermissions?: boolean;
 }
 
@@ -144,6 +147,9 @@ export function buildAntigravityLaunchSpec(
   const model = params.model
     ? requirePairedValue(params.model, 'model')
     : null;
+  const effort = params.effort
+    ? requirePairedValue(params.effort, 'effort')
+    : null;
 
   let args: string[];
   if (mode === 'persistent-stdin') {
@@ -171,6 +177,9 @@ export function buildAntigravityLaunchSpec(
   if (model) {
     args.push('--model', model);
   }
+  if (effort) {
+    args.push('--effort', effort);
+  }
   if (params.allowDangerouslySkipPermissions) {
     args.push('--dangerously-skip-permissions');
   }
@@ -197,6 +206,7 @@ export function buildAntigravityLaunchSpec(
     env: params.env ?? process.env,
     mode,
     conversationId,
+    ...(effort ? { effort } : {}),
     allowDangerouslySkipPermissions: params.allowDangerouslySkipPermissions,
   };
 }

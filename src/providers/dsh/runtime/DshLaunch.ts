@@ -1,14 +1,20 @@
 import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
+import { findNodeExecutable } from '../../../utils/env';
+import { detectDshDesktopInstall, type DshDesktopInstall,inspectDshDesktopInstall } from './DshDesktopInstall';
+import { readDesktopProviderOverlay } from './DshProfileInheritance';
 
 export async function resolveDshNodeEntry(cliPath: string): Promise<string> {
   let entry = cliPath.trim();
   if (/\.(cmd|ps1)$/i.test(entry)) {
     entry = join(dirname(entry), 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
   } else if (!/\.[cm]?js$/i.test(entry)) {
-    throw new Error('Choose the npm dsh CLI or its JavaScript entry. Desktop installations are not supported yet.');
+    throw new Error('Choose the npm dsh CLI or its JavaScript entry. For the Desktop app, choose its installation directory or executable instead.');
   }
   try { await access(entry); } catch { throw new Error('The DeepSeek Harness CLI entry was not found.'); }
   return resolve(entry);
@@ -26,15 +32,113 @@ export function sameDshHome(left: string, right: string): boolean {
   return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
+/**
+ * One native launch, whichever installation owns it.
+ *
+ * A Desktop install runs its own Electron binary in Node mode, so it needs no
+ * `node` on PATH and carries the Desktop version the plugin must follow.
+ */
+export interface DshLaunchTarget {
+  kind: 'desktop' | 'npm';
+  command: string;
+  /** Leading arguments placed before the launcher's own flags. */
+  args: string[];
+  /** Variables the launcher adds to the inherited environment. */
+  environment: Record<string, string>;
+  /** Absolute entry of the `dsh-cmdline` module the bridge imports. */
+  cmdlineModule: string;
+  /** Provider/model patch entries inherited from the Desktop profile, when present. */
+  inheritedOverlay?: string;
+  desktopVersion?: string;
+}
+
+export interface DshLaunchTargetOptions {
+  /** Host-scoped path the user configured; empty means auto-detect. */
+  configuredPath: string;
+  env: NodeJS.ProcessEnv;
+  home: string;
+  platform?: NodeJS.Platform;
+}
+
+async function createDesktopTarget(install: DshDesktopInstall, home: string): Promise<DshLaunchTarget> {
+  const cmdlineModule = join(install.runtimeDir, 'node_modules', '@deepseek-ai', 'dsh-cmdline', 'lib', 'index.js');
+  try { await access(cmdlineModule); } catch {
+    throw new Error('This DeepSeek Harness Desktop version does not expose the supported native runtime. Update the Desktop application.');
+  }
+  const inheritedOverlay = await readDesktopProviderOverlay(home);
+  return {
+    kind: 'desktop',
+    command: install.executable,
+    args: ['--expose-internals', install.entry],
+    environment: { ELECTRON_RUN_AS_NODE: '1' },
+    cmdlineModule,
+    ...(inheritedOverlay ? { inheritedOverlay } : {}),
+    ...(install.version ? { desktopVersion: install.version } : {}),
+  };
+}
+
+async function createNpmTarget(configuredPath: string, env: NodeJS.ProcessEnv): Promise<DshLaunchTarget> {
+  let entry: string;
+  try { entry = await resolveDshNodeEntry(configuredPath); } catch (error) {
+    throw new Error('The configured DeepSeek Harness path is neither a Desktop installation nor an npm CLI entry.', { cause: error });
+  }
+  const node = findNodeExecutable(env.PATH);
+  if (!node) {
+    throw new Error('The npm DeepSeek Harness CLI requires Node.js on PATH. Choose the DeepSeek Harness Desktop application instead.');
+  }
+  let cmdlineModule: string;
+  try { cmdlineModule = createRequire(entry).resolve('@deepseek-ai/dsh-cmdline'); } catch {
+    throw new Error('This DeepSeek Harness installation does not expose the supported native Web runtime.');
+  }
+  return { kind: 'npm', command: node, args: [entry], environment: {}, cmdlineModule };
+}
+
+/**
+ * Resolve what to launch: the configured path when it is usable, otherwise a
+ * detected Desktop installation, otherwise the npm CLI found on PATH.
+ */
+export async function resolveDshLaunchTarget(options: DshLaunchTargetOptions): Promise<DshLaunchTarget> {
+  const platform = options.platform ?? process.platform;
+  const configured = options.configuredPath.trim();
+  if (configured) {
+    const desktop = await inspectDshDesktopInstall(configured, platform);
+    if (desktop) return createDesktopTarget(desktop, options.home);
+    return createNpmTarget(configured, options.env);
+  }
+  const detected = await detectDshDesktopInstall(options.env, platform);
+  if (detected) return createDesktopTarget(detected, options.home);
+  const shim = findCliBinaryPath('dsh', options.env.PATH, platform);
+  if (shim) return createNpmTarget(shim, options.env);
+  throw new Error('Install DeepSeek Harness Desktop or the npm CLI, then choose its path in DeepSeek Harness settings.');
+}
+
+/** Bundle the launcher flags that start the plugin's own web profile. */
+export function buildDshLaunchArgs(target: DshLaunchTarget, patchPaths: string[]): string[] {
+  return [
+    ...target.args,
+    '--profile', 'web',
+    ...patchPaths.flatMap(path => ['--patch', path]),
+    '--no-open',
+    '--port', '0',
+  ];
+}
+
 export interface DshLaunchArtifacts {
-  patchPath: string;
   pluginPath: string;
+  /** Ordered `--patch` values: the invocation overlay first, inherited Desktop routing last. */
+  patchPaths: string[];
   endpointPath: string;
   dispose(): Promise<void>;
 }
 
-export async function prepareDshLaunch(cmdlineModule: string, parent = tmpdir()): Promise<DshLaunchArtifacts> {
-  const directory = await mkdtemp(join(parent, 'claudian-plus-dsh-'));
+export interface DshLaunchOptions {
+  parent?: string;
+  /** Desktop provider/model patch entries copied verbatim into a second overlay layer. */
+  inheritedOverlay?: string;
+}
+
+export async function prepareDshLaunch(cmdlineModule: string, options: DshLaunchOptions = {}): Promise<DshLaunchArtifacts> {
+  const directory = await mkdtemp(join(options.parent ?? tmpdir(), 'claudian-plus-dsh-'));
   const pluginPath = join(directory, 'bridge.mjs');
   const patchPath = join(directory, 'overlay.json');
   const endpointPath = join(directory, 'endpoint.json');
@@ -74,7 +178,13 @@ export function apply(ctx) {
         } },
       ] },
     ]), { mode: 0o600 });
-    return { pluginPath, patchPath, endpointPath, dispose: () => rm(directory, { recursive: true, force: true }) };
+    const patchPaths = [patchPath];
+    if (options.inheritedOverlay) {
+      const inheritedPath = join(directory, 'desktop.yaml');
+      await writeFile(inheritedPath, options.inheritedOverlay, { mode: 0o600 });
+      patchPaths.push(inheritedPath);
+    }
+    return { pluginPath, patchPaths, endpointPath, dispose: () => rm(directory, { recursive: true, force: true }) };
   } catch (error) {
     await rm(directory, { recursive: true, force: true });
     throw error;

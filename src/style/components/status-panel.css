@@ -2,7 +2,7 @@
 
 .claudian-plus-status-panel-container {
   flex-shrink: 0;
-  padding: 0 14px;
+  padding: 0 var(--claudian-plus-space-md);
 }
 
 .claudian-plus-status-panel {
@@ -10,23 +10,23 @@
 }
 
 .claudian-plus-status-panel--visible {
-  padding-top: 12px;
+  padding-top: var(--claudian-plus-space-md);
 }
 
 /* Todo Section */
 
 .claudian-plus-status-panel-todos {
-  margin-top: 4px;
+  margin-top: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-status-panel-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-xs) 0;
   cursor: pointer;
   border-radius: var(--claudian-plus-radius-xs);
-  transition: background 0.15s ease;
+  transition: background var(--claudian-plus-transition-fast);
   overflow: hidden;
 }
 
@@ -53,7 +53,7 @@
 
 .claudian-plus-status-panel-label {
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   font-weight: 500;
   color: var(--text-normal);
 }
@@ -61,7 +61,7 @@
 .claudian-plus-status-panel-current {
   flex: 1;
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -84,14 +84,14 @@
 }
 
 .claudian-plus-status-panel-content {
-  padding: 2px 0;
+  padding: var(--claudian-plus-space-2xs) 0;
 }
 
 /* Individual todo item - shared by status panel and inline tool via .claudian-plus-todo-list-container */
 .claudian-plus-todo-list-container .claudian-plus-todo-item {
   display: flex;
   align-items: flex-start;
-  padding: 1px 0;
+  padding: var(--claudian-plus-space-2xs) 0;
 }
 
 .claudian-plus-todo-list-container .claudian-plus-todo-status-icon {
@@ -107,10 +107,10 @@
 
 .claudian-plus-todo-list-container .claudian-plus-todo-text {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1.4;
   flex: 1;
-  padding-left: 12px;
+  padding-left: var(--claudian-plus-space-md);
 }
 
 .claudian-plus-todo-list-container .claudian-plus-todo-pending .claudian-plus-todo-status-icon {
@@ -148,17 +148,17 @@
 /* Bash Output Section */
 
 .claudian-plus-status-panel-bash {
-  margin-bottom: 4px;
+  margin-bottom: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-status-panel-bash-header {
-  padding: 4px 0;
+  padding: var(--claudian-plus-space-xs) 0;
 }
 
 .claudian-plus-status-panel-bash-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-status-panel-bash-action {
@@ -177,14 +177,14 @@
 }
 
 .claudian-plus-status-panel-bash-content {
-  padding-top: 2px;
+  padding-top: var(--claudian-plus-space-2xs);
   max-height: min(40vh, 320px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .claudian-plus-status-panel-bash-entry {
-  margin: 4px 0;
+  margin: var(--claudian-plus-space-xs) 0;
 }
 
 .claudian-plus-status-panel-bash-entry .claudian-plus-tool-icon svg {

@@ -158,7 +158,7 @@ describe('buildAntigravityDiagnosticsSnapshot', () => {
     expect(snapshot.capabilities).toMatchObject({
       providerId: 'antigravity',
       supportsPersistentRuntime: false,
-      reasoningControl: 'none',
+      reasoningControl: 'effort',
     });
     expect(snapshot.lastFailure).toEqual({ category: 'cli-missing', recordedAt: 7 });
     expectNoProcessOrModelCall();

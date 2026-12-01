@@ -20,6 +20,7 @@ function pathsOverlap(left: string, right: string): boolean {
 export class VaultFileAdapter {
   private mutationQueues = new Map<string, Promise<void>>();
   private folderCreationPromises = new Map<string, Promise<void>>();
+  private knownExistingFolders = new Set<string>();
 
   constructor(private app: App) {}
 
@@ -67,6 +68,8 @@ export class VaultFileAdapter {
         }
       } catch {
         // Non-critical: directory may not be empty
+      } finally {
+        this.invalidateKnownFolder(path);
       }
     });
   }
@@ -74,8 +77,12 @@ export class VaultFileAdapter {
   /** Recursively removes a folder and all of its contents. */
   async removeFolderRecursive(path: string): Promise<void> {
     await this.enqueueMutation([path], async () => {
-      if (await this.exists(path)) {
-        await this.app.vault.adapter.rmdir(path, true);
+      try {
+        if (await this.exists(path)) {
+          await this.app.vault.adapter.rmdir(path, true);
+        }
+      } finally {
+        this.invalidateKnownFolder(path);
       }
     });
   }
@@ -116,13 +123,28 @@ export class VaultFileAdapter {
     return allFiles;
   }
 
+  private invalidateKnownFolder(path: string): void {
+    this.knownExistingFolders.delete(path);
+    const prefix = `${path}/`;
+    for (const known of this.knownExistingFolders) {
+      if (known.startsWith(prefix)) {
+        this.knownExistingFolders.delete(known);
+      }
+    }
+  }
+
   private async ensureParentFolder(filePath: string): Promise<void> {
     const folder = filePath.substring(0, filePath.lastIndexOf('/'));
-    if (folder && !(await this.exists(folder))) {
-      // The caller already holds the child-file mutation slot. Acquiring the
-      // parent folder slot here would wait on that same child slot and deadlock.
-      await this.ensureFolderUnchecked(folder);
+    if (!folder || this.knownExistingFolders.has(folder)) {
+      return;
     }
+    if (await this.exists(folder)) {
+      this.knownExistingFolders.add(folder);
+      return;
+    }
+    // The caller already holds the child-file mutation slot. Acquiring the
+    // parent folder slot here would wait on that same child slot and deadlock.
+    await this.ensureFolderUnchecked(folder);
   }
 
   /** Ensure a folder exists, creating it and parent folders if needed. */
@@ -140,12 +162,18 @@ export class VaultFileAdapter {
   }
 
   private async ensureSingleFolder(path: string): Promise<void> {
+    if (this.knownExistingFolders.has(path)) {
+      return;
+    }
     const existing = this.folderCreationPromises.get(path);
     if (existing) {
       await existing;
       return;
     }
-    if (await this.exists(path)) return;
+    if (await this.exists(path)) {
+      this.knownExistingFolders.add(path);
+      return;
+    }
 
     const pendingAfterCheck = this.folderCreationPromises.get(path);
     if (pendingAfterCheck) {
@@ -161,6 +189,7 @@ export class VaultFileAdapter {
           throw error;
         }
       }
+      this.knownExistingFolders.add(path);
     })();
     this.folderCreationPromises.set(path, creation);
     try {

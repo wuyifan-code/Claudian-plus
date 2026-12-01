@@ -75,13 +75,6 @@ interface RegistryCache {
   snapshot: AgentSkillSnapshot;
 }
 
-const EMPTY_SNAPSHOT: AgentSkillSnapshot = {
-  revision: 'empty',
-  generatedAt: 0,
-  skills: [],
-  diagnostics: [],
-};
-
 function buildRevision(summaries: AgentSkillSummary[], diagnostics: AgentSkillDiagnostic[]): string {
   const hash = createHash('sha256');
   hash.update('v1');
@@ -276,10 +269,6 @@ export class AgentSkillRegistry {
       }
     }
     return null;
-  }
-
-  async emptySnapshot(): Promise<AgentSkillSnapshot> {
-    return EMPTY_SNAPSHOT;
   }
 }
 

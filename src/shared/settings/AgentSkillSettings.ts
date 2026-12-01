@@ -1,4 +1,4 @@
-import { type App, Modal, Notice, setIcon, Setting } from 'obsidian';
+import { type App, Modal, Notice, Setting } from 'obsidian';
 
 import type { AgentSkillDocument, AgentSkillInput } from '../../core/skills/AgentSkill';
 import {
@@ -10,10 +10,7 @@ import {
   AgentSkillValidationError,
   validateAgentSkillInput,
 } from '../../core/skills/validateAgentSkill';
-import type {
-  AgentSkillManagementCoordinator,
-  AgentSkillMutationResult,
-} from '../../features/settings/AgentSkillManagementCoordinator';
+import type { AgentSkillMutationResult } from '../../features/settings/AgentSkillManagementCoordinator';
 import { t } from '../../i18n/i18n';
 
 type AgentSkillSaveHandler = (
@@ -192,153 +189,5 @@ export class AgentSkillDeleteModal extends Modal {
 
   onClose(): void {
     this.contentEl.empty();
-  }
-}
-
-export class AgentSkillSettings {
-  private renderGeneration = 0;
-  private readonly rootEl: HTMLDivElement;
-  private readonly unsubscribe: () => void;
-
-  constructor(
-    containerEl: HTMLElement,
-    private readonly coordinator: AgentSkillManagementCoordinator,
-    private readonly app: App,
-  ) {
-    this.rootEl = containerEl.createDiv({ cls: 'claudian-plus-agent-skills-manager' });
-    this.unsubscribe = coordinator.subscribe(() => this.render());
-    void this.render();
-  }
-
-  dispose(): void {
-    this.unsubscribe();
-  }
-
-  async refresh(): Promise<void> {
-    await this.render();
-  }
-
-  async render(): Promise<void> {
-    const generation = ++this.renderGeneration;
-    let result;
-    try {
-      result = await this.coordinator.list();
-    } catch {
-      if (generation !== this.renderGeneration) return;
-      this.rootEl.empty();
-      this.renderHeader();
-      this.rootEl.createDiv({
-        cls: 'claudian-plus-agent-skills-error',
-        text: t('settings.agentSkills.loadFailed'),
-      });
-      return;
-    }
-    if (generation !== this.renderGeneration) return;
-
-    this.rootEl.empty();
-    this.renderHeader();
-    const help = this.rootEl.createDiv({ cls: 'claudian-plus-agent-skills-help' });
-    help.createEl('p', { text: t('settings.agentSkills.sharedExpectation') });
-
-    if (result.skills.length === 0) {
-      this.rootEl.createDiv({
-        cls: 'claudian-plus-sp-empty-state',
-        text: t('settings.agentSkills.noSkills'),
-      });
-    } else {
-      const list = this.rootEl.createDiv({ cls: 'claudian-plus-sp-list' });
-      for (const skill of result.skills) {
-        this.renderSkill(list, skill);
-      }
-    }
-
-    if (result.diagnostics.length > 0) {
-      const diagnostics = this.rootEl.createDiv({ cls: 'claudian-plus-agent-skills-diagnostics' });
-      diagnostics.createDiv({
-        cls: 'claudian-plus-agent-skills-diagnostics-title',
-        text: t('settings.agentSkills.diagnosticsTitle'),
-      });
-      for (const diagnostic of result.diagnostics) {
-        const item = diagnostics.createDiv({ cls: 'claudian-plus-agent-skills-diagnostic' });
-        item.createEl('code', { text: diagnostic.directoryPath });
-        item.createSpan({ text: diagnostic.message });
-      }
-    }
-  }
-
-  private renderHeader(): void {
-    const header = this.rootEl.createDiv({ cls: 'claudian-plus-sp-header' });
-    header.createSpan({ text: t('settings.agentSkills.header'), cls: 'claudian-plus-sp-label' });
-
-    const actions = header.createDiv({ cls: 'claudian-plus-sp-header-actions' });
-    const refreshButton = actions.createEl('button', {
-      cls: 'claudian-plus-settings-action-btn',
-      attr: { 'aria-label': t('common.refresh') },
-    });
-    setIcon(refreshButton, 'refresh-cw');
-    refreshButton.addEventListener('click', () => {
-      void this.render();
-    });
-    const addButton = actions.createEl('button', {
-      cls: 'claudian-plus-settings-action-btn',
-      attr: { 'aria-label': t('common.add') },
-    });
-    setIcon(addButton, 'plus');
-    addButton.addEventListener('click', () => this.openEditModal(null));
-  }
-
-  private renderSkill(list: HTMLElement, skill: AgentSkillDocument): void {
-    const item = list.createDiv({ cls: 'claudian-plus-sp-item' });
-    const info = item.createDiv({ cls: 'claudian-plus-sp-info' });
-    const itemHeader = info.createDiv({ cls: 'claudian-plus-sp-item-header' });
-    itemHeader.createSpan({ text: skill.name, cls: 'claudian-plus-sp-item-name' });
-    itemHeader.createSpan({
-      text: t('settings.agentSkills.skillBadge'),
-      cls: 'claudian-plus-slash-item-badge',
-    });
-    itemHeader.createSpan({
-      text: skill.scope === 'home'
-        ? t('settings.agentSkills.homeBadge')
-        : t('settings.agentSkills.vaultBadge'),
-      cls: `claudian-plus-slash-item-badge claudian-plus-sp-scope-badge claudian-plus-sp-scope-badge--${skill.scope ?? 'vault'}`,
-    });
-    info.createDiv({ text: skill.description, cls: 'claudian-plus-sp-item-desc' });
-
-    // Home skills are shared with other tooling; keep them read-only here.
-    if (skill.scope === 'home') {
-      return;
-    }
-
-    const actions = item.createDiv({ cls: 'claudian-plus-sp-item-actions' });
-    const editButton = actions.createEl('button', {
-      cls: 'claudian-plus-settings-action-btn',
-      attr: { 'aria-label': t('common.edit') },
-    });
-    setIcon(editButton, 'pencil');
-    editButton.addEventListener('click', () => this.openEditModal(skill));
-    const deleteButton = actions.createEl('button', {
-      cls: 'claudian-plus-settings-action-btn claudian-plus-settings-delete-btn',
-      attr: { 'aria-label': t('common.delete') },
-    });
-    setIcon(deleteButton, 'trash-2');
-    deleteButton.addEventListener('click', () => this.openDeleteModal(skill));
-  }
-
-  private openEditModal(existing: AgentSkillDocument | null): void {
-    const modal = new AgentSkillModal(this.app, existing, input => (
-      existing
-        ? this.coordinator.update(existing.name, existing.revision, input)
-        : this.coordinator.create(input)
-    ));
-    modal.open();
-  }
-
-  private openDeleteModal(skill: AgentSkillDocument): void {
-    const modal = new AgentSkillDeleteModal(
-      this.app,
-      skill,
-      () => this.coordinator.trash(skill.name, skill.revision),
-    );
-    modal.open();
   }
 }

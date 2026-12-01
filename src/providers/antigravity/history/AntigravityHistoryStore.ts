@@ -419,7 +419,6 @@ export async function writeAntigravityHistoryRecords(
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     handle = await fs.open(tempPath, 'w');
     await handle.writeFile(payload, 'utf-8');
-    await handle.sync();
     tempWritten = true;
   } finally {
     if (handle) {
@@ -483,6 +482,21 @@ export class AntigravityHistoryStore {
         return;
       }
       await writeAntigravityHistoryRecords(filePath, next);
+    });
+  }
+
+  async getCacheSignature(vaultPath: string | null, conversationId: string): Promise<string | null> {
+    const filePath = resolveAntigravityCacheFile(vaultPath, conversationId);
+    if (!filePath) {
+      return null;
+    }
+    return this.enqueue(filePath, async () => {
+      try {
+        const stats = await fs.stat(filePath);
+        return stats.isFile() ? `${stats.size}:${stats.mtimeMs}` : null;
+      } catch {
+        return null;
+      }
     });
   }
 

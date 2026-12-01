@@ -4,10 +4,8 @@ import {
   deriveCodexMemoriesDirFromSessionsRoot,
   deriveCodexSessionsRootFromSessionPath,
   findCodexSessionFileAsync,
-  parseCodexSessionContent,
   parseCodexSessionContentAsync,
-  parseCodexSessionFile,
-  parseCodexSessionTurns,
+  parseCodexSessionFileAsync,
   parseCodexSessionTurnsAsync,
 } from '@/providers/codex/history/CodexHistoryStore';
 
@@ -39,7 +37,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('path helpers', () => {
-    it('derives transcript and memories roots from POSIX session paths', () => {
+    it('derives transcript and memories roots from POSIX session paths', async () => {
       const sessionFilePath = '/home/user/.codex/sessions/2026/04/14/rollout-thread.jsonl';
 
       expect(deriveCodexSessionsRootFromSessionPath(sessionFilePath)).toBe('/home/user/.codex/sessions');
@@ -48,7 +46,7 @@ describe('CodexHistoryStore', () => {
       );
     });
 
-    it('derives transcript and memories roots from WSL UNC session paths', () => {
+    it('derives transcript and memories roots from WSL UNC session paths', async () => {
       const sessionFilePath = '\\\\wsl$\\Ubuntu\\home\\user\\.codex\\sessions\\2026\\04\\14\\rollout-thread.jsonl';
 
       expect(deriveCodexSessionsRootFromSessionPath(sessionFilePath)).toBe(
@@ -61,9 +59,9 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - simple session', () => {
-    it('should parse a simple session with reasoning and agent message', () => {
+    it('should parse a simple session with reasoning and agent message', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-simple.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       expect(messages).toHaveLength(1);
       expect(messages[0].role).toBe('assistant');
@@ -82,7 +80,7 @@ describe('CodexHistoryStore', () => {
       expect(textBlock).toBeDefined();
     });
 
-    it('should rebuild thinking text from persisted reasoning content blocks', () => {
+    it('should rebuild thinking text from persisted reasoning content blocks', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-29T00:00:00.000Z',
@@ -113,7 +111,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[1].contentBlocks).toEqual([
@@ -122,7 +120,7 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('preserves interleaved reasoning, tools, and assistant text in transcript order', () => {
+    it('preserves interleaved reasoning, tools, and assistant text in transcript order', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-07-13T00:00:00.000Z',
@@ -209,7 +207,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMessage = messages.find(message => message.role === 'assistant');
 
       expect(assistantMessage?.contentBlocks).toEqual([
@@ -221,7 +219,7 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('rehydrates user images from persisted input_image parts', () => {
+    it('rehydrates user images from persisted input_image parts', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-07-06T00:00:00.000Z',
@@ -248,7 +246,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages[0]).toMatchObject({
         content: 'What is in this image?',
@@ -266,9 +264,9 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - tools session', () => {
-    it('should parse a session with command execution and file changes', () => {
+    it('should parse a session with command execution and file changes', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       expect(messages).toHaveLength(1);
 
@@ -288,9 +286,9 @@ describe('CodexHistoryStore', () => {
       expect(patchTool!.status).toBe('completed');
     });
 
-    it('should preserve content blocks order', () => {
+    it('should preserve content blocks order', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const blocks = messages[0].contentBlocks;
       expect(blocks).toBeDefined();
@@ -305,9 +303,9 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - abort session', () => {
-    it('should handle turn.failed and mark as interrupted', () => {
+    it('should handle turn.failed and mark as interrupted', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-abort.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       // Should have two messages: one interrupted, one successful
       expect(messages).toHaveLength(2);
@@ -316,7 +314,7 @@ describe('CodexHistoryStore', () => {
       expect(messages[1].content).toBe('OK, what would you like me to do instead?');
     });
 
-    it('keeps the latest streamed content for interrupted turns', () => {
+    it('keeps the latest streamed content for interrupted turns', async () => {
       const content = [
         JSON.stringify({ type: 'event', event: { type: 'turn.started' } }),
         JSON.stringify({ type: 'event', event: { type: 'item.started', item: { id: 'item_1', type: 'agent_message', text: '' } } }),
@@ -325,7 +323,7 @@ describe('CodexHistoryStore', () => {
         JSON.stringify({ type: 'event', event: { type: 'turn.failed', error: { message: 'Cancelled' } } }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({
@@ -337,9 +335,9 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - web search session', () => {
-    it('should parse web search items', () => {
+    it('should parse web search items', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-websearch.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       expect(messages).toHaveLength(1);
 
@@ -354,14 +352,14 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - non-existent file', () => {
-    it('should return empty array for missing files', () => {
-      const messages = parseCodexSessionFile('/nonexistent/path.jsonl');
+    it('should return empty array for missing files', async () => {
+      const messages = await parseCodexSessionFileAsync('/nonexistent/path.jsonl');
       expect(messages).toEqual([]);
     });
   });
 
   describe('parseCodexSessionContent - persisted response items', () => {
-    it('reconstructs user and assistant turns from response_item logs', () => {
+    it('reconstructs user and assistant turns from response_item logs', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -410,7 +408,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({
@@ -441,7 +439,7 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('deduplicates the same user message when both response_item and event_msg are persisted', () => {
+    it('deduplicates the same user message when both response_item and event_msg are persisted', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -479,7 +477,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toEqual([
         expect.objectContaining({
@@ -495,9 +493,9 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - persisted tools', () => {
-    it('restores exec_command as Bash with normalized result', () => {
+    it('restores exec_command as Bash with normalized result', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-persisted-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       expect(assistantMsg).toBeDefined();
@@ -511,9 +509,9 @@ describe('CodexHistoryStore', () => {
       expect(bashTool!.result).toBe("import { Plugin } from 'obsidian';");
     });
 
-    it('restores custom_tool_call apply_patch as native apply_patch', () => {
+    it('restores custom_tool_call apply_patch as native apply_patch', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-persisted-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const patchTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'apply_patch');
@@ -523,7 +521,7 @@ describe('CodexHistoryStore', () => {
       expect(patchTool!.status).toBe('completed');
     });
 
-    it('restores completed exec envelopes as their nested tools', () => {
+    it('restores completed exec envelopes as their nested tools', async () => {
       const patch = '*** Begin Patch\n*** Update File: note.md\n*** End Patch';
       const content = [
         JSON.stringify({
@@ -574,7 +572,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const toolCalls = messages.flatMap(message => message.toolCalls ?? []);
 
       expect(toolCalls).toEqual(expect.arrayContaining([
@@ -594,7 +592,7 @@ describe('CodexHistoryStore', () => {
       ]));
     });
 
-    it('restores every command from a multi-command exec envelope', () => {
+    it('restores every command from a multi-command exec envelope', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-07-13T00:00:00.000Z',
@@ -634,7 +632,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMessage = messages.find(message => message.role === 'assistant');
 
       expect(assistantMessage?.toolCalls).toEqual([
@@ -667,7 +665,7 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('restores every image view from a multi-call exec envelope', () => {
+    it('restores every image view from a multi-call exec envelope', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-07-13T00:00:00.000Z',
@@ -704,7 +702,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMessage = messages.find(message => message.role === 'assistant');
 
       expect(assistantMessage?.toolCalls).toEqual([
@@ -725,7 +723,7 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('restores yielded exec envelopes as one completed Bash tool', () => {
+    it('restores yielded exec envelopes as one completed Bash tool', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-07-10T00:00:00.000Z',
@@ -800,7 +798,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const toolCalls = messages.flatMap(message => message.toolCalls ?? []);
 
       expect(toolCalls).toEqual([expect.objectContaining({
@@ -812,7 +810,7 @@ describe('CodexHistoryStore', () => {
       })]);
     });
 
-    it('restores raw custom_tool_call apply_patch input as patch text', () => {
+    it('restores raw custom_tool_call apply_patch input as patch text', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -831,16 +829,16 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const patchTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'apply_patch');
       expect(patchTool).toBeDefined();
       expect(patchTool!.input.patch).toBe('*** Begin Patch\n*** Update File: src/main.ts\n*** End Patch');
     });
 
-    it('restores update_plan as TodoWrite', () => {
+    it('restores update_plan as TodoWrite', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-persisted-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const todoTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'TodoWrite');
@@ -852,9 +850,9 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('restores request_user_input as AskUserQuestion', () => {
+    it('restores request_user_input as AskUserQuestion', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-persisted-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const askTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'AskUserQuestion');
@@ -865,7 +863,7 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('restores request_user_input options and multi-select metadata', () => {
+    it('restores request_user_input options and multi-select metadata', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -889,7 +887,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const askTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'AskUserQuestion');
 
@@ -907,9 +905,9 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('restores view_image as Read', () => {
+    it('restores view_image as Read', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-persisted-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const readTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'Read');
@@ -918,9 +916,9 @@ describe('CodexHistoryStore', () => {
       expect(readTool!.input.file_path).toBe('/tmp/screenshot.png');
     });
 
-    it('restores non-empty write_stdin as native write_stdin', () => {
+    it('restores non-empty write_stdin as native write_stdin', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-persisted-tools.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const stdinTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'write_stdin');
@@ -930,7 +928,7 @@ describe('CodexHistoryStore', () => {
       expect(stdinTool!.input.chars).toBe('y\n');
     });
 
-    it('suppresses standalone empty write_stdin polling calls', () => {
+    it('suppresses standalone empty write_stdin polling calls', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -962,13 +960,13 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMsg = messages.find(m => m.role === 'assistant');
 
       expect(assistantMsg!.toolCalls).toBeUndefined();
     });
 
-    it('maps long-running write_stdin polling output back to the parent Bash tool', () => {
+    it('maps long-running write_stdin polling output back to the parent Bash tool', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1028,7 +1026,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
 
       expect(assistantMsg!.toolCalls!.map(tc => tc.name)).not.toContain('write_stdin');
@@ -1040,7 +1038,7 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('keeps non-empty write_stdin separate from the parent Bash tool', () => {
+    it('keeps non-empty write_stdin separate from the parent Bash tool', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1091,7 +1089,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const bashTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'Bash');
       const stdinTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'write_stdin');
@@ -1109,7 +1107,7 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('drops orphan custom_tool_call_output rows instead of rendering generic tool cards', () => {
+    it('drops orphan custom_tool_call_output rows instead of rendering generic tool cards', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1131,7 +1129,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0].role).toBe('assistant');
@@ -1141,9 +1139,9 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - agent lifecycle', () => {
-    it('restores agent lifecycle tools with native names', () => {
+    it('restores agent lifecycle tools with native names', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-agent-lifecycle.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       expect(assistantMsg).toBeDefined();
@@ -1160,9 +1158,9 @@ describe('CodexHistoryStore', () => {
       expect(toolNames).not.toContain('Task');
     });
 
-    it('preserves spawn_agent input fields', () => {
+    it('preserves spawn_agent input fields', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-agent-lifecycle.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const spawnTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'spawn_agent');
@@ -1172,9 +1170,9 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('preserves wait input fields', () => {
+    it('preserves wait input fields', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-agent-lifecycle.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const waitTool = assistantMsg!.toolCalls!.find(tc => tc.name === 'wait');
@@ -1186,7 +1184,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - system-injected user messages', () => {
-    it('should skip AGENTS.md instructions injected as user message', () => {
+    it('should skip AGENTS.md instructions injected as user message', async () => {
       const content = [
         JSON.stringify({ type: 'session_meta', id: 'test-session' }),
         JSON.stringify({
@@ -1229,7 +1227,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       // AGENTS.md message should be filtered out; only real user + assistant remain
       expect(messages).toHaveLength(2);
@@ -1237,7 +1235,7 @@ describe('CodexHistoryStore', () => {
       expect(messages[1]).toMatchObject({ role: 'assistant', content: 'Done.' });
     });
 
-    it('should skip standalone <environment_context> user message', () => {
+    it('should skip standalone <environment_context> user message', async () => {
       const content = [
         JSON.stringify({
           type: 'response_item',
@@ -1258,13 +1256,13 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({ role: 'assistant', content: 'Ready.' });
     });
 
-    it('should skip recommended plugin metadata before AGENTS.md instructions', () => {
+    it('should skip recommended plugin metadata before AGENTS.md instructions', async () => {
       const metadataText = [
         '<recommended_plugins>',
         'Install Google Drive when it would help.',
@@ -1298,13 +1296,13 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({ role: 'assistant', content: 'Ready.' });
     });
 
-    it('should skip Conductor interrupt control envelope persisted as user message', () => {
+    it('should skip Conductor interrupt control envelope persisted as user message', async () => {
       const conductorControlText = [
         '<system_instruction>',
         'You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.',
@@ -1348,14 +1346,14 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({ role: 'user', content: 'Fix the interrupt rendering bug.' });
       expect(messages[1]).toMatchObject({ role: 'assistant', content: 'Fixed.' });
     });
 
-    it('should strip leading Conductor control blocks and keep visible user text', () => {
+    it('should strip leading Conductor control blocks and keep visible user text', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1390,7 +1388,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({
@@ -1400,7 +1398,7 @@ describe('CodexHistoryStore', () => {
       expect(messages[1]).toMatchObject({ role: 'assistant', content: 'Done.' });
     });
 
-    it('should set displayContent stripping bracket context from user messages', () => {
+    it('should set displayContent stripping bracket context from user messages', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1422,7 +1420,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({
@@ -1432,7 +1430,7 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('should set displayContent stripping editor selection context', () => {
+    it('should set displayContent stripping editor selection context', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1454,7 +1452,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages[0]).toMatchObject({
         role: 'user',
@@ -1462,7 +1460,7 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('should not set displayContent on plain user messages', () => {
+    it('should not set displayContent on plain user messages', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1484,13 +1482,13 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages[0]).toMatchObject({ role: 'user', content: 'What does main.ts do?' });
       expect(messages[0].displayContent).toBeUndefined();
     });
 
-    it('should filter out skill wrapper user messages as system-injected', () => {
+    it('should filter out skill wrapper user messages as system-injected', async () => {
       const skillText = [
         '<skill>',
         '<name>test</name>',
@@ -1527,14 +1525,14 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       // Skill wrapper is system-injected — only the assistant message should remain
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({ role: 'assistant' });
     });
 
-    it('should NOT skip real user messages', () => {
+    it('should NOT skip real user messages', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1556,7 +1554,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({ role: 'user', content: 'What does main.ts do?' });
@@ -1564,9 +1562,9 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - persisted web_search_call', () => {
-    it('restores web_search_call as WebSearch', () => {
+    it('restores web_search_call as WebSearch', async () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-websearch-persisted.jsonl');
-      const messages = parseCodexSessionFile(filePath);
+      const messages = await parseCodexSessionFileAsync(filePath);
 
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       expect(assistantMsg).toBeDefined();
@@ -1579,7 +1577,7 @@ describe('CodexHistoryStore', () => {
       expect(searchTool!.status).toBe('completed');
     });
 
-    it('keeps distinct persisted web_search_call entries when call_id is missing', () => {
+    it('keeps distinct persisted web_search_call entries when call_id is missing', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1606,7 +1604,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistantMsg = messages.find(m => m.role === 'assistant' && m.toolCalls);
       expect(assistantMsg).toBeDefined();
 
@@ -1626,7 +1624,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - event_msg handling', () => {
-    it('task_started + agent_message + task_complete produces proper turn', () => {
+    it('task_started + agent_message + task_complete produces proper turn', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1654,14 +1652,14 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({ role: 'user', content: 'Hello' });
       expect(messages[1]).toMatchObject({ role: 'assistant', content: 'Hi there!' });
     });
 
-    it('turn_aborted marks bubble as interrupted', () => {
+    it('turn_aborted marks bubble as interrupted', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1680,7 +1678,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0]).toMatchObject({
@@ -1690,7 +1688,7 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('user_message reconstructs user ChatMessage from event_msg', () => {
+    it('user_message reconstructs user ChatMessage from event_msg', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1714,7 +1712,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({
@@ -1727,7 +1725,7 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('user_message with system content is filtered out', () => {
+    it('user_message with system content is filtered out', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1751,7 +1749,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       // System user message should be filtered; only assistant remains
       const userMessages = messages.filter(m => m.role === 'user');
@@ -1762,7 +1760,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - multi-bubble turns', () => {
-    it('assistant text + tool call + tool result + more text in single turn', () => {
+    it('assistant text + tool call + tool result + more text in single turn', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1808,7 +1806,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0]).toMatchObject({ role: 'user', content: 'Check the file.' });
@@ -1835,7 +1833,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - cross-turn tool output', () => {
-    it('function_call in turn 1, function_call_output in turn 2 links back', () => {
+    it('function_call in turn 1, function_call_output in turn 2 links back', async () => {
       const content = [
         // Turn 1: user + tool call
         JSON.stringify({
@@ -1887,7 +1885,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       // Find the assistant message from turn 1 (has the tool call)
       const turn1Assistant = messages.find(
@@ -1903,7 +1901,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - non-string tool output', () => {
-    it('does not crash when function_call_output has an array output (e.g. view_image)', () => {
+    it('does not crash when function_call_output has an array output (e.g. view_image)', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1954,7 +1952,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       // Should not throw and should produce messages
       expect(messages.length).toBeGreaterThan(0);
@@ -1972,7 +1970,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - interrupted message granularity', () => {
-    it('interrupted bubble with content sets isInterrupt on ChatMessage', () => {
+    it('interrupted bubble with content sets isInterrupt on ChatMessage', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -1991,14 +1989,14 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0].content).toBe('Starting to work on the feature...');
       expect(messages[0].isInterrupt).toBe(true);
     });
 
-    it('interrupted empty bubble sets isInterrupt on bare ChatMessage', () => {
+    it('interrupted empty bubble sets isInterrupt on bare ChatMessage', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2012,7 +2010,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0].content).toBe('');
@@ -2021,7 +2019,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - response duration', () => {
-    it('calculates durationSeconds from user timestamp to last assistant event', () => {
+    it('calculates durationSeconds from user timestamp to last assistant event', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2043,14 +2041,14 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       const assistant = messages.find(m => m.role === 'assistant');
       expect(assistant!.durationSeconds).toBe(5);
     });
 
-    it('attaches durationSeconds to the last assistant message of the turn', () => {
+    it('attaches durationSeconds to the last assistant message of the turn', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2091,7 +2089,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       const assistant = messages.find(m => m.role === 'assistant');
       expect(assistant).toBeDefined();
@@ -2100,7 +2098,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - server turn-ID exposure', () => {
-    it('sets userMessageId on parsed user message when task_started has turn_id', () => {
+    it('sets userMessageId on parsed user message when task_started has turn_id', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2132,13 +2130,13 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0].userMessageId).toBe('019d-uuid-turn-1');
     });
 
-    it('sets assistantMessageId on the terminal non-interrupt assistant bubble', () => {
+    it('sets assistantMessageId on the terminal non-interrupt assistant bubble', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2170,13 +2168,13 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[1].assistantMessageId).toBe('019d-uuid-turn-1');
     });
 
-    it('does NOT set assistantMessageId on interrupted assistant bubbles', () => {
+    it('does NOT set assistantMessageId on interrupted assistant bubbles', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2195,14 +2193,14 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(1);
       expect(messages[0].isInterrupt).toBe(true);
       expect(messages[0].assistantMessageId).toBeUndefined();
     });
 
-    it('sets assistantMessageId on the last non-interrupt bubble in a multi-bubble turn', () => {
+    it('sets assistantMessageId on the last non-interrupt bubble in a multi-bubble turn', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2253,7 +2251,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       // user + assistant (single bubble with tool call and text)
       const userMsg = messages.find(m => m.role === 'user');
@@ -2265,7 +2263,7 @@ describe('CodexHistoryStore', () => {
       expect(lastAssistant.assistantMessageId).toBe('019d-uuid-multi');
     });
 
-    it('works without task_started (no server turn ID)', () => {
+    it('works without task_started (no server turn ID)', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2287,7 +2285,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0].userMessageId).toBeUndefined();
@@ -2296,7 +2294,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionTurns - turn-aware parsing', () => {
-    it('returns structured turns with stable turn IDs and messages', () => {
+    it('returns structured turns with stable turn IDs and messages', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2356,7 +2354,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const turns = parseCodexSessionTurns(content);
+      const turns = await parseCodexSessionTurnsAsync(content);
 
       expect(turns).toHaveLength(2);
       expect(turns[0].turnId).toBe('uuid-turn-1');
@@ -2368,7 +2366,7 @@ describe('CodexHistoryStore', () => {
       expect(turns[1].messages).toHaveLength(2);
     });
 
-    it('parseCodexSessionFile still works (uses parseCodexSessionTurns internally)', () => {
+    it('parseCodexSessionFile still works (uses parseCodexSessionTurns internally)', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2400,14 +2398,14 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages[0].role).toBe('user');
       expect(messages[1].role).toBe('assistant');
     });
 
-    it('preserves legacy item content inside mixed modern transcripts', () => {
+    it('preserves legacy item content inside mixed modern transcripts', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2458,7 +2456,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const turns = parseCodexSessionTurns(content);
+      const turns = await parseCodexSessionTurnsAsync(content);
 
       expect(turns).toHaveLength(1);
       expect(turns[0].turnId).toBe('uuid-turn-mixed');
@@ -2479,7 +2477,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - persisted mcp_tool_call', () => {
-    it('restores mcp_tool_call from response_item as mcp__server__tool', () => {
+    it('restores mcp_tool_call from response_item as mcp__server__tool', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2512,7 +2510,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       const assistant = messages.find(m => m.role === 'assistant' && m.toolCalls);
       expect(assistant).toBeDefined();
@@ -2523,7 +2521,7 @@ describe('CodexHistoryStore', () => {
       expect(mcpTool!.status).toBe('completed');
     });
 
-    it('preserves MCP arguments and structured result text', () => {
+    it('preserves MCP arguments and structured result text', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2545,7 +2543,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistant = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const mcpTool = assistant!.toolCalls!.find(tc => tc.id === 'call_mcp_2');
 
@@ -2557,7 +2555,7 @@ describe('CodexHistoryStore', () => {
       });
     });
 
-    it('preserves MCP error output', () => {
+    it('preserves MCP error output', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-27T00:00:00.000Z',
@@ -2574,7 +2572,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
       const assistant = messages.find(m => m.role === 'assistant' && m.toolCalls);
       const mcpTool = assistant!.toolCalls!.find(tc => tc.id === 'call_mcp_3');
 
@@ -2588,7 +2586,7 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionContent - context_compacted boundary', () => {
-    it('keeps post-compaction records in the active turn when auto-compaction happens mid-turn', () => {
+    it('keeps post-compaction records in the active turn when auto-compaction happens mid-turn', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-07-05T07:19:07.987Z',
@@ -2687,7 +2685,7 @@ describe('CodexHistoryStore', () => {
         }),
       ].join('\n');
 
-      const turns = parseCodexSessionTurns(content);
+      const turns = await parseCodexSessionTurnsAsync(content);
 
       expect(turns).toHaveLength(1);
       expect(turns[0].turnId).toBe('uuid-auto-compact');
@@ -2724,7 +2722,7 @@ describe('CodexHistoryStore', () => {
       ]);
     });
 
-    it('preserves visible transcript records instead of replaying compacted replacement_history', () => {
+    it('preserves visible transcript records instead of replaying compacted replacement_history', async () => {
       const content = [
         JSON.stringify({ timestamp: '2026-03-03T16:00:00.000Z', type: 'event_msg', payload: { type: 'task_started' } }),
         JSON.stringify({ timestamp: '2026-03-03T16:00:01.000Z', type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'hello' }] } }),
@@ -2765,7 +2763,7 @@ describe('CodexHistoryStore', () => {
         JSON.stringify({ timestamp: '2026-03-03T16:00:08.000Z', type: 'event_msg', payload: { type: 'task_complete' } }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages.map(m => m.content)).toContain('hello');
       expect(messages.map(m => m.content)).toContain('Hi there!');
@@ -2806,7 +2804,7 @@ describe('CodexHistoryStore', () => {
       expect(afterCompact.content).toContain('continue');
     });
 
-    it('renders compact boundaries without surfacing replacement_history summaries', () => {
+    it('renders compact boundaries without surfacing replacement_history summaries', async () => {
       const content = [
         JSON.stringify({
           timestamp: '2026-03-03T16:00:00.000Z',
@@ -2840,7 +2838,7 @@ describe('CodexHistoryStore', () => {
         JSON.stringify({ timestamp: '2026-03-03T16:00:01.000Z', type: 'event_msg', payload: { type: 'context_compacted' } }),
       ].join('\n');
 
-      const messages = parseCodexSessionContent(content);
+      const messages = await parseCodexSessionContentAsync(content);
 
       expect(messages).toHaveLength(2);
       expect(messages.map(m => m.content)).not.toContain('First summary');
@@ -2893,22 +2891,23 @@ describe('CodexHistoryStore', () => {
       return lines.join('\n');
     }
 
-    it('matches the synchronous parser on large input', async () => {
+    it('parses large input in chunks cleanly', async () => {
       const content = buildLargeSessionContent(400);
 
       const asyncMessages = await parseCodexSessionContentAsync(content);
 
-      expect(asyncMessages).toEqual(parseCodexSessionContent(content));
-      expect(asyncMessages.length).toBeGreaterThan(0);
+      expect(asyncMessages.length).toBe(800);
+      expect(asyncMessages[0].content).toBe('User turn 0');
+      expect(asyncMessages[asyncMessages.length - 1].content).toBe('Assistant turn 399 response');
     });
 
-    it('matches parseCodexSessionTurns on large input and completes', async () => {
+    it('parses large input turns in chunks cleanly', async () => {
       const content = buildLargeSessionContent(400);
 
       const asyncTurns = await parseCodexSessionTurnsAsync(content);
 
-      expect(asyncTurns).toEqual(parseCodexSessionTurns(content));
-      expect(asyncTurns.length).toBeGreaterThan(0);
+      expect(asyncTurns.length).toBe(400);
+      expect(asyncTurns[0].messages).toHaveLength(2);
     });
   });
 });

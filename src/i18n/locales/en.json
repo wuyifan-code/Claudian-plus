@@ -19,7 +19,8 @@
     "disabled": "Disabled",
     "platform": "Platform",
     "refresh": "Refresh",
-    "rewind": "Rewind"
+    "rewind": "Rewind",
+    "undo": "Undo"
   },
   "feedback": {
     "dismiss": "Dismiss",
@@ -37,7 +38,10 @@
     "actionCopyDiagnostics": "Copy diagnostics",
     "diagnosticsCopied": "Diagnostics copied",
     "diagnosticsFailed": "Could not copy diagnostics",
-    "retryFailed": "Retry failed"
+    "retryFailed": "Retry failed",
+    "memoryUpdated": "Global memory updated ({count})",
+    "memoryUndone": "Global memory change undone",
+    "memorySaveFailed": "Failed to save global memory"
   },
   "chat": {
     "tabs": {
@@ -49,10 +53,6 @@
       "newConversationHere": "Start a new conversation here",
       "windows": "Task windows",
       "historyTitle": "Conversation history",
-      "closedSaved": "Window closed · conversation saved",
-      "reopen": "Reopen",
-      "replacedSaved": "New conversation started · previous one saved",
-      "reopenPrevious": "Back to the previous conversation",
       "limitChooserTitle": "Window limit reached ({count})",
       "limitChooserDesc": "Close one window, then a new one opens",
       "limitChoose": "Close and open a new one"
@@ -188,11 +188,11 @@
     "category": {
       "general": "General",
       "appearance": "Appearance",
-      "memory": "Memory",
       "providers": "Providers",
       "agentsSkills": "Agents",
       "workspace": "Workspace",
-      "advanced": "Advanced"
+      "advanced": "Advanced",
+      "memory": "Memory"
     },
     "tabs": {
       "general": "General",
@@ -239,62 +239,6 @@
     "mediaFolder": {
       "name": "Media folder",
       "desc": "Folder containing attachments/images. When notes use ![[image.jpg]], Claude will look here. Leave empty for vault root."
-    },
-    "memory": {
-      "heading": "Memory",
-      "enabled": {
-        "name": "Enable memory",
-        "desc": "Automatically save user preferences and context from conversations"
-      },
-      "filePath": {
-        "name": "Memory file path",
-        "desc": "Path to the memory file (relative to vault root)"
-      },
-      "maxChars": {
-        "name": "Max injection characters",
-        "desc": "Character cap for the legacy memory file injection; retrieved memory uses the token budget"
-      },
-      "maxTokens": {
-        "name": "Max injection tokens",
-        "desc": "Token budget for the retrieved memory context injected into the system prompt"
-      },
-      "manage": {
-        "name": "Manage memories",
-        "desc": "View or clear saved memories"
-      },
-      "viewBtn": "View Memories",
-      "clearBtn": "Clear All",
-      "noFile": "Memory file not found. Send a message with 'remember...' to create it.",
-      "alreadyEmpty": "No memories to clear",
-      "cleared": "All memories cleared",
-      "saved": "Memory saved",
-      "savedMultiple": "{count} memories saved",
-      "removed": "Memory removed",
-      "removedMultiple": "{count} memories removed",
-      "listCount": "You have {count} memories saved"
-    },
-    "consciousness": {
-      "heading": "Consciousness",
-      "enabled": {
-        "name": "Consciousness mode",
-        "desc": "Enable cross-session memory and skill evolution capabilities"
-      },
-      "autoMemory": {
-        "name": "Auto memory",
-        "desc": "Automatically maintain user profile and long-term memory with periodic reflection"
-      },
-      "viewBtn": "View Awareness Files",
-      "clearBtn": "Reset All"
-    },
-    "dream": {
-      "heading": "Dream memory",
-      "desc": "While you are idle, a lightweight model call distills short-term logs into long-term memory and your user profile. Runs automatically with consciousness + auto-memory.",
-      "interval": {
-        "name": "Dream interval (hours)",
-        "desc": "Minimum time between automatic consolidation runs"
-      },
-      "runNow": "Run dream now",
-      "runNowDesc": "Consolidate pending short-term memories immediately"
     },
     "systemPrompt": {
       "name": "Custom system prompt",
@@ -639,9 +583,7 @@
         "skills": "Skills",
         "agents": "Subagents",
         "mcp": "MCP",
-        "commands": "Commands",
-        "memory": "Memory",
-        "consciousness": "Consciousness"
+        "commands": "Commands"
       },
       "searchPlaceholder": "Search name or path",
       "create": "New",
@@ -685,6 +627,18 @@
     "language": {
       "name": "Language",
       "desc": "Change the display language of the plugin interface"
+    },
+    "antigravity": {
+      "visibleModelsDesc": "Choose which Antigravity base models appear in the chat selector. Effort levels adjust from the chat slider; pinned session models stay available.",
+      "emptyCatalog": "No discovered Antigravity models yet. Click Discover or expand to inspect defaults.",
+      "loadingCatalog": "Discovering Antigravity models...",
+      "failedCatalog": "Failed to discover Antigravity models.",
+      "searchModels": "Search models by name or ID...",
+      "manualModelDesc": "Optional override model ID passed to `agy --model`. Leave empty to pick a base model from the chat selector.",
+      "environmentHeading": "Environment",
+      "environmentName": "Environment Variables",
+      "environmentDesc": "Extra environment variables passed to Antigravity (`agy`). Useful for proxies or custom `PATH` directories.",
+      "environmentPlaceholder": "HTTPS_PROXY=http://127.0.0.1:7890"
     },
     "codex": {
       "enableProvider": {
@@ -822,6 +776,37 @@
       "name": "Chat font size",
       "desc": "Scales answers and messages only. The appearance setting scales editor text.",
       "follow": "Follow the theme"
+    },
+    "memory": {
+      "heading": "Global Memory",
+      "enabled": {
+        "name": "Enable global memory",
+        "desc": "Inject ~/.claudian-plus/MEMORY.md and let models silently remember durable preferences and corrections across all providers"
+      },
+      "maxLines": {
+        "name": "Context line budget",
+        "desc": "Maximum lines from MEMORY.md injected per turn (applies on next turn; default 200)"
+      },
+      "status": {
+        "name": "Memory file",
+        "loading": "Loading...",
+        "summary": "{path} · {entries} entries · {lines} lines",
+        "empty": "{path} · Empty",
+        "loadFailed": "Failed to load memory status"
+      },
+      "manage": {
+        "name": "Manage global memory",
+        "desc": "Inspect, edit, or clear ~/.claudian-plus/MEMORY.md",
+        "editBtn": "Edit memory",
+        "clearBtn": "Clear memory"
+      },
+      "clearConfirm": "Clear all entries in ~/.claudian-plus/MEMORY.md? A backup will be saved to MEMORY.md.bak.",
+      "cleared": "Global memory cleared",
+      "alreadyEmpty": "Global memory is already empty",
+      "saved": "Global memory saved",
+      "saveFailed": "Failed to save global memory",
+      "modalTitle": "Global Memory (MEMORY.md)",
+      "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
     }
   }
 }

@@ -19,7 +19,8 @@
     "disabled": "비활성화",
     "platform": "플랫폼",
     "refresh": "새로고침",
-    "rewind": "되감기"
+    "rewind": "되감기",
+    "undo": "실행 취소"
   },
   "feedback": {
     "dismiss": "Dismiss",
@@ -37,7 +38,10 @@
     "actionCopyDiagnostics": "Copy diagnostics",
     "diagnosticsCopied": "Diagnostics copied",
     "diagnosticsFailed": "Could not copy diagnostics",
-    "retryFailed": "Retry failed"
+    "retryFailed": "Retry failed",
+    "memoryUpdated": "전역 메모리가 업데이트됨 ({count}개)",
+    "memoryUndone": "전역 메모리 변경 사항을 되돌렸습니다",
+    "memorySaveFailed": "전역 메모리 저장 실패"
   },
   "chat": {
     "tabs": {
@@ -49,10 +53,6 @@
       "newConversationHere": "Start a new conversation here",
       "windows": "Task windows",
       "historyTitle": "Conversation history",
-      "closedSaved": "Window closed · conversation saved",
-      "reopen": "Reopen",
-      "replacedSaved": "New conversation started · previous one saved",
-      "reopenPrevious": "Back to the previous conversation",
       "limitChooserTitle": "Window limit reached ({count})",
       "limitChooserDesc": "Close one window, then a new one opens",
       "limitChoose": "Close and open a new one"
@@ -188,11 +188,11 @@
     "category": {
       "general": "일반",
       "appearance": "모양",
-      "memory": "기억 및 의식",
       "providers": "제공자",
       "agentsSkills": "에이전트 및 스킬",
       "workspace": "작업 공간",
-      "advanced": "고급"
+      "advanced": "고급",
+      "memory": "메모리"
     },
     "tabs": {
       "general": "일반",
@@ -217,62 +217,6 @@
     "mediaFolder": {
       "name": "미디어 폴더",
       "desc": "첨부 파일/이미지를 저장할 폴더. 노트가 ![[image.jpg]]를 사용할 때 Claude가 여기서 찾습니다. 비워두면 저장소 루트 사용."
-    },
-    "memory": {
-      "heading": "메모리",
-      "enabled": {
-        "name": "메모리 활성화",
-        "desc": "대화에서 사용자 환경설정과 컨텍스트를 자동으로 저장"
-      },
-      "filePath": {
-        "name": "메모리 파일 경로",
-        "desc": "메모리 파일 경로 (저장소 루트 기준 상대 경로)"
-      },
-      "maxChars": {
-        "name": "최대 주입 문자 수",
-        "desc": "레거시 메모리 파일 주입의 문자 제한. 검색된 메모리는 토큰 예산 사용"
-      },
-      "maxTokens": {
-        "name": "최대 주입 토큰 수",
-        "desc": "시스템 프롬프트에 주입되는 검색된 메모리 컨텍스트의 토큰 예산"
-      },
-      "manage": {
-        "name": "메모리 관리",
-        "desc": "저장된 메모리 보기 또는 삭제"
-      },
-      "viewBtn": "메모리 보기",
-      "clearBtn": "모두 삭제",
-      "noFile": "메모리 파일을 찾을 수 없습니다. 'remember...'가 포함된 메시지를 보내서 생성하세요.",
-      "alreadyEmpty": "삭제할 메모리가 없습니다",
-      "cleared": "모든 메모리가 삭제되었습니다",
-      "saved": "메모리가 저장되었습니다",
-      "savedMultiple": "{count}개의 메모리가 저장되었습니다",
-      "removed": "메모리가 삭제되었습니다",
-      "removedMultiple": "{count}개의 메모리가 삭제되었습니다",
-      "listCount": "{count}개의 메모리가 저장되어 있습니다"
-    },
-    "consciousness": {
-      "heading": "의식",
-      "enabled": {
-        "name": "의식 모드",
-        "desc": "세션 간 메모리 및 스킬 진화 활성화"
-      },
-      "autoMemory": {
-        "name": "자동 메모리",
-        "desc": "사용자 프로필과 장기 메모리를 자동으로 유지"
-      },
-      "viewBtn": "의식 파일 보기",
-      "clearBtn": "모두 재설정"
-    },
-    "dream": {
-      "heading": "Dream memory",
-      "desc": "While you are idle, a lightweight model call distills short-term logs into long-term memory and your user profile. Runs automatically with consciousness + auto-memory.",
-      "interval": {
-        "name": "Dream interval (hours)",
-        "desc": "Minimum time between automatic consolidation runs"
-      },
-      "runNow": "Run dream now",
-      "runNowDesc": "Consolidate pending short-term memories immediately"
     },
     "systemPrompt": {
       "name": "커스텀 시스템 프롬프트",
@@ -617,9 +561,7 @@
         "skills": "스킬",
         "agents": "서비에이턴드",
         "mcp": "MCP",
-        "commands": "명령",
-        "memory": "메모리",
-        "consciousness": "의식"
+        "commands": "명령"
       },
       "searchPlaceholder": "이름 또는 경롔로 검색",
       "create": "새로 만들기",
@@ -663,6 +605,18 @@
     "language": {
       "name": "언어",
       "desc": "플러그인 인터페이스의 표시 언어 변경"
+    },
+    "antigravity": {
+      "visibleModelsDesc": "채팅 모델 선택기에 표시할 Antigravity 기본 모델을 선택하세요. 추론 강도는 채팅 슬라이더에서 조절할 수 있습니다.",
+      "emptyCatalog": "아직 검색된 Antigravity 모델이 없습니다. 새로 고침하거나 펼쳐서 기본 모델을 확인하세요.",
+      "loadingCatalog": "Antigravity 모델 검색 중...",
+      "failedCatalog": "Antigravity 모델을 검색하지 못했습니다.",
+      "searchModels": "이름 또는 ID로 모델 검색...",
+      "manualModelDesc": "`agy --model`에 전달할 선택적 재정의 모델 ID입니다. 비워 두면 채팅 선택기에서 모델을 선택합니다.",
+      "environmentHeading": "환경",
+      "environmentName": "환경 변수",
+      "environmentDesc": "Antigravity (`agy`)에 전달할 추가 환경 변수입니다. 프록시나 사용자 지정 `PATH` 디렉터리에 유용합니다.",
+      "environmentPlaceholder": "HTTPS_PROXY=http://127.0.0.1:7890"
     },
     "codex": {
       "enableProvider": {
@@ -822,6 +776,37 @@
       "name": "Chat font size",
       "desc": "Scales answers and messages only. The appearance setting scales editor text.",
       "follow": "Follow the theme"
+    },
+    "memory": {
+      "heading": "전역 메모리",
+      "enabled": {
+        "name": "전역 메모리 사용",
+        "desc": "~/.claudian-plus/MEMORY.md를 주입하고 모든 공급자에서 장기 선호도와 수정 사항을 조용히 기록합니다"
+      },
+      "maxLines": {
+        "name": "컨텍스트 줄 수 제한",
+        "desc": "턴마다 MEMORY.md에서 주입할 최대 줄 수 (다음 턴부터 적용, 기본값 200)"
+      },
+      "status": {
+        "name": "메모리 파일",
+        "loading": "불러오는 중...",
+        "summary": "{path} · {entries}개 항목 · {lines}줄",
+        "empty": "{path} · 비어 있음",
+        "loadFailed": "메모리 상태를 불러오지 못했습니다"
+      },
+      "manage": {
+        "name": "전역 메모리 관리",
+        "desc": "~/.claudian-plus/MEMORY.md 보기, 편집 또는 지우기",
+        "editBtn": "메모리 편집",
+        "clearBtn": "메모리 지우기"
+      },
+      "clearConfirm": "~/.claudian-plus/MEMORY.md의 모든 항목을 지울까요? MEMORY.md.bak에 백업이 저장됩니다.",
+      "cleared": "전역 메모리를 지웠습니다",
+      "alreadyEmpty": "전역 메모리가 이미 비어 있습니다",
+      "saved": "전역 메모리가 저장되었습니다",
+      "saveFailed": "전역 메모리 저장 실패",
+      "modalTitle": "전역 메모리 (MEMORY.md)",
+      "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
     }
   }
 }

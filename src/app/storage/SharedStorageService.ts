@@ -4,7 +4,6 @@ import { Notice } from 'obsidian';
 import { SessionStorage } from '../../core/bootstrap/SessionStorage';
 import type { SharedAppStorage } from '../../core/bootstrap/storage';
 import { normalizeTabManagerState } from '../../core/bootstrap/tabManagerState';
-import { createMemoryCachePolicy } from '../../core/memory/memoryCachePolicy';
 import type { AppTabManagerState } from '../../core/providers/types';
 import { CachedVaultAdapter } from '../../core/storage/CachedVaultAdapter';
 import type { VaultFileAdapter } from '../../core/storage/VaultFileAdapter';
@@ -20,28 +19,17 @@ export class SharedStorageService implements SharedAppStorage {
 
   private adapter: CachedVaultAdapter;
   private plugin: Plugin;
-  private memoryFilePathProvider: () => string | undefined = () => undefined;
   /** Serializes read-modify-write layout saves to prevent stale snapshots winning races. */
   private tabManagerStateWriteTail: Promise<void> = Promise.resolve();
 
   constructor(plugin: Plugin) {
     this.plugin = plugin;
     this.adapter = new CachedVaultAdapter(plugin.app, {
-      shouldCache: createMemoryCachePolicy({
-        getMemoryFilePath: () => this.memoryFilePathProvider(),
-      }),
+      shouldCache: () => false,
     });
     this.registerContentInvalidation();
     this.claudianPlusSettings = new ClaudianPlusSettingsStorage(this.adapter);
     this.sessions = new SessionStorage(this.adapter);
-  }
-
-  /**
-   * The memory file path lives in plugin settings, which finish loading after
-   * this service is constructed, so the policy resolves it on every lookup.
-   */
-  setMemoryFilePathProvider(provider: () => string | undefined): void {
-    this.memoryFilePathProvider = provider;
   }
 
   /** Read-through content cache in front of the vault adapter. */
@@ -50,9 +38,8 @@ export class SharedStorageService implements SharedAppStorage {
   }
 
   async initialize(): Promise<{ claudianPlus: Record<string, unknown>; hasPersistedSettings: boolean }> {
-    const claudianPlus = await this.claudianPlusSettings.load();
-    const hasPersistedSettings = await this.claudianPlusSettings.exists();
-    return { claudianPlus, hasPersistedSettings };
+    const { settings, exists } = await this.claudianPlusSettings.loadWithStatus();
+    return { claudianPlus: settings, hasPersistedSettings: exists };
   }
 
   async saveClaudianPlusSettings(settings: Record<string, unknown>): Promise<void> {

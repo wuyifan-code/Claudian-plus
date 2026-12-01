@@ -33,40 +33,72 @@ function normalizeText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-function collectQueryRecords(messagesEl: HTMLElement): QueryRecord[] {
+interface CachedTurnText {
+  userText: string;
+  assistantText: string;
+}
+
+function extractAssistantText(node: HTMLElement): string {
+  const blocks = node.querySelectorAll('.claudian-plus-text-block');
+  const parts: string[] = [];
+  for (const block of Array.from(blocks)) {
+    const text = normalizeText(block.textContent ?? '');
+    if (text) parts.push(text);
+  }
+  return parts.join(' ');
+}
+
+function collectQueryRecords(
+  messagesEl: HTMLElement,
+  textCache: Map<string, CachedTurnText>,
+  streaming: boolean,
+): QueryRecord[] {
   const records: QueryRecord[] = [];
   const nodes = messagesEl.querySelectorAll<HTMLElement>('[data-message-id][data-role]');
   let pending: QueryRecord | null = null;
+  let lastAssistantNode: HTMLElement | null = null;
+
+  const finalizePending = () => {
+    if (!pending) return;
+    textCache.set(pending.key, {
+      userText: pending.userText,
+      assistantText: pending.assistantText,
+    });
+    records.push(pending);
+  };
 
   for (const node of Array.from(nodes)) {
     const role = node.getAttribute('data-role');
     if (role === 'user') {
-      if (pending) {
-        records.push(pending);
-      }
+      finalizePending();
+      lastAssistantNode = null;
+      const key = node.getAttribute('data-message-id') ?? `user-${records.length}`;
+      const cached = textCache.get(key);
       pending = {
-        key: node.getAttribute('data-message-id') ?? `user-${records.length}`,
+        key,
         messageEl: node,
-        userText: node.querySelector('.claudian-plus-message-content')?.textContent ?? node.textContent ?? '',
-        assistantText: '',
+        userText: cached?.userText
+          ?? (node.querySelector('.claudian-plus-message-content')?.textContent ?? node.textContent ?? ''),
+        assistantText: cached?.assistantText ?? '',
       };
       continue;
     }
 
-    if (role === 'assistant' && pending && !pending.assistantText) {
-      const blocks = node.querySelectorAll('.claudian-plus-text-block');
-      const parts: string[] = [];
-      for (const block of Array.from(blocks)) {
-        const text = normalizeText(block.textContent ?? '');
-        if (text) parts.push(text);
+    if (role === 'assistant' && pending) {
+      lastAssistantNode = node;
+      if (!pending.assistantText) {
+        pending.assistantText = extractAssistantText(node);
       }
-      pending.assistantText = parts.join(' ');
     }
   }
 
-  if (pending) {
-    records.push(pending);
+  // While streaming, the last turn's assistant text may still be growing;
+  // refresh its preview without re-scraping completed earlier turns.
+  if (pending && streaming && lastAssistantNode) {
+    pending.assistantText = extractAssistantText(lastAssistantNode);
   }
+
+  finalizePending();
   return records;
 }
 
@@ -86,6 +118,7 @@ export class TurnNavigator {
   private positions: TurnNavigatorPosition[] = [];
   private targets: HTMLElement[] = [];
   private markers = new Map<number, HTMLElement>();
+  private recordTextCache = new Map<string, CachedTurnText>();
 
   private activeIndex: number | undefined;
   private focusIndex: number | undefined;
@@ -167,7 +200,6 @@ export class TurnNavigator {
       this.mutationObserver.observe(this.messagesEl, {
         childList: true,
         subtree: true,
-        characterData: true,
       });
     }
 
@@ -195,8 +227,8 @@ export class TurnNavigator {
   }
 
   private refresh(): void {
-    const records = collectQueryRecords(this.messagesEl);
     const streaming = this.isStreaming();
+    const records = collectQueryRecords(this.messagesEl, this.recordTextCache, streaming);
 
     const inputs = records.map((record, index) => ({
       key: record.key,

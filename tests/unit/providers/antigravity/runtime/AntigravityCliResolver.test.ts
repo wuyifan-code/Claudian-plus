@@ -2,11 +2,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import {
+  AntigravityCliResolver,
+} from '@/providers/antigravity/runtime/AntigravityCliResolver';
+import {
   ANTIGRAVITY_BINARY_NAME,
   ANTIGRAVITY_PROVIDER_ID,
-  AntigravityCliResolver,
-  extractAntigravityCliSettings,
-} from '@/providers/antigravity/runtime/AntigravityCliResolver';
+} from '@/providers/antigravity/runtime/AntigravityLaunchSpec';
 
 jest.mock('fs');
 jest.mock('@/utils/env', () => ({
@@ -133,24 +134,29 @@ describe('AntigravityCliResolver', () => {
     expect(mockedStat).toHaveBeenCalledTimes(2);
   });
 
-  it('extractAntigravityCliSettings tolerates malformed settings', () => {
-    expect(extractAntigravityCliSettings({})).toEqual({ cliPath: '', cliPathsByHost: {} });
-    expect(extractAntigravityCliSettings({
+  it('resolveFromSettings delegates to normalized provider settings and tolerates malformed fields', () => {
+    mockOnlyExistingFile('/legacy/agy');
+
+    const resolver = new AntigravityCliResolver();
+    expect(resolver.resolveFromSettings({})).toBeNull();
+    expect(resolver.resolveFromSettings({
       providerConfigs: {
         antigravity: {
-          cliPath: ' C:\\agy\\agy.EXE ',
+          cliPath: ' /legacy/agy ',
           cliPathsByHost: 'not-a-record',
           ignored: 'value',
         },
       },
-    })).toEqual({ cliPath: ' C:\\agy\\agy.EXE ', cliPathsByHost: {} });
-    expect(extractAntigravityCliSettings({
+    })).toBe('/legacy/agy');
+
+    mockOnlyExistingFile('/agy');
+    expect(resolver.resolveFromSettings({
       providerConfigs: {
         antigravity: {
           cliPath: 42,
-          cliPathsByHost: { 'host-a': '/agy', 'host-b': '   ' },
+          cliPathsByHost: { 'current-host': '/agy', 'host-b': '   ' },
         },
       },
-    })).toEqual({ cliPath: '', cliPathsByHost: { 'host-a': '/agy' } });
+    })).toBe('/agy');
   });
 });

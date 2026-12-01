@@ -1,30 +1,30 @@
 /* Write/Edit Diff Block - Subagent style */
 .claudian-plus-write-edit-block {
-  margin: 4px 0;
+  margin: var(--claudian-plus-space-xs) 0;
   background: transparent;
   overflow: hidden;
 }
 
 .claudian-plus-text-block+.claudian-plus-write-edit-block {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-write-edit-block+.claudian-plus-text-block {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-write-edit-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
   min-height: 28px;
-  padding: 3px 6px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   user-select: none;
   background: transparent;
   overflow: hidden;
-  transition: background 0.12s ease;
+  transition: background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-write-edit-header:hover {
@@ -46,7 +46,7 @@
 /* Two-part header: name (fixed) + summary (flexible) */
 .claudian-plus-write-edit-name {
   font-family: var(--font-interface);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   font-weight: 500;
   color: var(--text-normal);
   white-space: nowrap;
@@ -55,7 +55,7 @@
 
 .claudian-plus-write-edit-summary {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -66,7 +66,7 @@
 
 .claudian-plus-write-edit-stats {
   font-family: var(--font-monospace);
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   flex-shrink: 0;
 }
 
@@ -76,7 +76,7 @@
 
 .claudian-plus-write-edit-stats .removed {
   color: var(--color-red);
-  margin-left: 4px;
+  margin-left: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-write-edit-status {
@@ -117,21 +117,20 @@
 .claudian-plus-write-edit-diff {
   flex: 1;
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1.5;
   background: transparent;
   max-height: 320px;
   overflow-y: auto;
   overflow-x: auto;
-  padding: 4px 6px;
+  padding: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-write-edit-loading,
-.claudian-plus-write-edit-binary,
 .claudian-plus-write-edit-error,
 .claudian-plus-write-edit-done-text {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
 }
 
@@ -141,14 +140,14 @@
 
 /* Diff line styling */
 .claudian-plus-diff-hunk {
-  margin-bottom: 4px;
+  margin-bottom: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-diff-line {
   display: flex;
   white-space: pre-wrap;
   word-break: break-all;
-  padding: 1px 0;
+  padding: var(--claudian-plus-space-2xs) 0;
   border-radius: var(--claudian-plus-radius-xs);
 }
 
@@ -192,16 +191,16 @@
 .claudian-plus-diff-separator {
   color: var(--text-muted);
   text-align: center;
-  padding: 4px 0;
+  padding: var(--claudian-plus-space-xs) 0;
   font-style: italic;
   border-top: 1px dashed var(--background-modifier-border);
   border-bottom: 1px dashed var(--background-modifier-border);
-  margin: 8px 0;
-  font-size: 11px;
+  margin: var(--claudian-plus-space-sm) 0;
+  font-size: var(--claudian-plus-font-2xs);
 }
 
 .claudian-plus-diff-no-changes {
   color: var(--text-muted);
   font-style: italic;
-  padding: 8px;
+  padding: var(--claudian-plus-space-sm);
 }

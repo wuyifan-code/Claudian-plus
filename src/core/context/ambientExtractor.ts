@@ -17,6 +17,36 @@ export interface FileItemInfo {
   extension: string;
 }
 
+function countWords(text: string): number {
+  let count = 0;
+  let inWord = false;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    const isWhitespace =
+      code === 32 ||
+      (code >= 9 && code <= 13) ||
+      code === 160 ||
+      (code > 127 && /\s/.test(text[i]));
+    if (isWhitespace) {
+      inWord = false;
+    } else if (!inWord) {
+      count++;
+      inWord = true;
+    }
+  }
+  return count;
+}
+
+function countLines(text: string): number {
+  let lines = 1;
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) === 10) {
+      lines++;
+    }
+  }
+  return lines;
+}
+
 /**
  * Extracts L2 document-level context including path, frontmatter, tags, and table of contents.
  */
@@ -24,6 +54,7 @@ export function extractDocumentContext(
   file: FileItemInfo,
   cache?: CachedMetadata | null,
   content?: string,
+  precomputedLineCount?: number,
 ): AmbientDocumentContext {
   const frontmatter = cache?.frontmatter ? { ...cache.frontmatter } : null;
   if (frontmatter && 'position' in frontmatter) {
@@ -64,8 +95,8 @@ export function extractDocumentContext(
     line: (h.position?.start?.line ?? 0) + 1,
   }));
 
-  const wordCount = content ? content.trim().split(/\s+/).filter(Boolean).length : undefined;
-  const lineCount = content ? content.split(/\r?\n/).length : undefined;
+  const wordCount = content ? countWords(content) : undefined;
+  const lineCount = content ? (precomputedLineCount ?? countLines(content)) : undefined;
 
   return {
     path: file.path,
@@ -88,6 +119,7 @@ export function extractFocusContext(
   editor: EditorLike,
   headings?: HeadingCache[],
   fullContent?: string,
+  precomputedLines?: string[],
 ): AmbientFocusContext | null {
   const selectedText = editor.getSelection?.() ?? '';
   if (selectedText.trim()) {
@@ -105,7 +137,7 @@ export function extractFocusContext(
 
   const cursor = editor.getCursor?.() ?? { line: 0, ch: 0 };
   const content = fullContent ?? (typeof editor.getValue === 'function' ? editor.getValue() : '');
-  const lines = content ? content.split(/\r?\n/) : [];
+  const lines = precomputedLines ?? (content ? content.split(/\r?\n/) : []);
 
   if (headings && headings.length > 0) {
     // Find the last heading whose start line is before or at the cursor line
@@ -169,12 +201,38 @@ export function extractFocusContext(
   };
 }
 
+/** Builds a target -> source[] reverse link index from Obsidian's resolvedLinks map. */
+export function buildInlinksIndex(
+  resolvedLinks?: Record<string, Record<string, number>> | null,
+): Map<string, string[]> {
+  const inlinksByTarget = new Map<string, string[]>();
+  if (!resolvedLinks) {
+    return inlinksByTarget;
+  }
+
+  for (const [sourcePath, targets] of Object.entries(resolvedLinks)) {
+    if (!targets) continue;
+    for (const [targetPath, count] of Object.entries(targets)) {
+      if (!count || targetPath === sourcePath) continue;
+      let sources = inlinksByTarget.get(targetPath);
+      if (!sources) {
+        sources = [];
+        inlinksByTarget.set(targetPath, sources);
+      }
+      sources.push(sourcePath);
+    }
+  }
+
+  return inlinksByTarget;
+}
+
 /**
  * Extracts L3 graph context (inlinks and outlinks) from Obsidian's in-memory resolvedLinks cache.
  */
 export function extractGraphContext(
   filePath: string,
   resolvedLinks?: Record<string, Record<string, number>> | null,
+  prebuiltInlinks?: Map<string, string[]> | null,
 ): AmbientGraphContext {
   const outlinks: string[] = [];
   const inlinks: string[] = [];
@@ -186,10 +244,17 @@ export function extractGraphContext(
       outlinks.push(...Object.keys(fileOutlinks));
     }
 
-    // Inlinks targeting current file
-    for (const [sourcePath, targets] of Object.entries(resolvedLinks)) {
-      if (sourcePath !== filePath && targets && targets[filePath]) {
-        inlinks.push(sourcePath);
+    if (prebuiltInlinks) {
+      const indexed = prebuiltInlinks.get(filePath);
+      if (indexed) {
+        inlinks.push(...indexed);
+      }
+    } else {
+      // Inlinks targeting current file
+      for (const [sourcePath, targets] of Object.entries(resolvedLinks)) {
+        if (sourcePath !== filePath && targets && targets[filePath]) {
+          inlinks.push(sourcePath);
+        }
       }
     }
   }

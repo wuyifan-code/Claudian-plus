@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import {
   resolveExistingOpencodeDatabasePath,
   resolveOpencodeDatabasePath,
+  resolveOpencodeDatabasePathAsync,
   resolveOpencodeDataDir,
 } from '../../../../src/providers/opencode/runtime/OpencodePaths';
 
@@ -89,7 +90,7 @@ describe('OpencodePaths', () => {
       expect(resolveExistingOpencodeDatabasePath(poisonedPath, env)).toBe(dbPath);
     });
 
-    it('keeps an existing %APPDATA% database reachable as a fallback', () => {
+    it('keeps an existing %APPDATA% database reachable as a fallback', async () => {
       forceWin32();
       const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'claudian-plus-opencode-paths-win-'));
       const appData = path.join(tmpRoot, 'home', 'AppData', 'Roaming', 'opencode');
@@ -103,6 +104,7 @@ describe('OpencodePaths', () => {
       } as NodeJS.ProcessEnv;
 
       expect(resolveOpencodeDatabasePath(env)).toBe(dbPath);
+      await expect(resolveOpencodeDatabasePathAsync(env)).resolves.toBe(dbPath);
     });
   });
 });

@@ -77,16 +77,12 @@ export class ClaudianPlusProviderHost implements ProviderHost {
     return this.plugin.getResolvedProviderCliPath(providerId, context);
   }
 
-  getMemoryInjectionText(userPrompt?: string): Promise<string | null> {
-    return this.plugin.getMemoryInjectionText(userPrompt);
-  }
-
-  getConsciousnessInjectionText(): Promise<string | null> {
-    return this.plugin.getConsciousnessInjectionText();
-  }
-
   getResponseFormatInjectionText(): Promise<string | null> {
     return this.plugin.getResponseFormatInjectionText();
+  }
+
+  getMemoryInjectionText(): Promise<string | null> {
+    return this.plugin.getMemoryInjectionText();
   }
 
   ensureObsidianToolBridge() {

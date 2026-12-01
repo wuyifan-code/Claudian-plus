@@ -3,6 +3,7 @@ import {
   DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS,
   getAntigravityProviderSettings,
   normalizeAntigravityTimeoutMs,
+  normalizeAntigravityVisibleModels,
   recordAntigravityLastFailure,
   requestAntigravityDiagnosticsRefresh,
   updateAntigravityProviderSettings,
@@ -267,5 +268,57 @@ describe('last startup failure', () => {
       lastFailure: { category: 'spawn-failed', recordedAt: 1, detail: `ENOENT ${PRIVATE_WINDOWS_PATH}` },
     });
     expect(getAntigravityProviderSettings(bag).lastFailure?.detail).toBe('ENOENT [redacted-path]');
+  });
+});
+
+describe('discovered catalog, visibility, aliases, and preferred effort persistence', () => {
+  it('defaults catalog metadata safely when absent', () => {
+    const settings = getAntigravityProviderSettings({ providerConfigs: {} });
+    expect(settings.discoveredModels).toEqual([]);
+    expect(settings.visibleModels).toBeNull();
+    expect(settings.modelAliases).toEqual({});
+    expect(settings.preferredThinkingByModel).toEqual({});
+    expect(settings.catalogTimestamp).toBe(0);
+    expect(settings.catalogFingerprint).toBe('');
+  });
+
+  it('normalizes visible models to folded base model ids while keeping null meaning all', () => {
+    const discovered = [
+      { rawId: 'gemini-4-argon-low', label: 'Gemini 4 Argon (Low)' },
+      { rawId: 'gemini-4-argon-high', label: 'Gemini 4 Argon (High)' },
+      { rawId: 'gpt-oss-120b-medium', label: 'GPT-OSS 120B (Medium)' },
+    ];
+    expect(normalizeAntigravityVisibleModels(null, discovered)).toBeNull();
+    expect(normalizeAntigravityVisibleModels(
+      ['antigravity/gemini-4-argon-high', 'gpt-oss-120b-medium', 'unknown-model', 'gemini-4-argon-low'],
+      discovered,
+    )).toEqual(['gemini-4-argon', 'gpt-oss-120b-medium']);
+  });
+
+  it('round-trips catalog, aliases, and per-model effort preferences', () => {
+    const bag = createSettingsBag({});
+    updateAntigravityProviderSettings(bag, {
+      catalogFingerprint: '1:abc',
+      catalogTimestamp: 123_456,
+      discoveredModels: [
+        { rawId: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
+        { rawId: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (XHigh)' },
+      ],
+      modelAliases: { 'gemini-4-hydrogen': '  H2 Max  ', blank: '   ' },
+      preferredThinkingByModel: { 'gemini-4-hydrogen': 'xhigh', bad: 'bogus' },
+      visibleModels: ['gemini-4-hydrogen'],
+    });
+
+    expect(getAntigravityProviderSettings(bag)).toMatchObject({
+      catalogFingerprint: '1:abc',
+      catalogTimestamp: 123_456,
+      discoveredModels: [
+        { rawId: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
+        { rawId: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (XHigh)' },
+      ],
+      modelAliases: { 'gemini-4-hydrogen': 'H2 Max' },
+      preferredThinkingByModel: { 'gemini-4-hydrogen': 'xhigh' },
+      visibleModels: ['gemini-4-hydrogen'],
+    });
   });
 });

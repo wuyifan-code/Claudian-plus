@@ -5,18 +5,17 @@
   position: absolute;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--claudian-plus-space-2xs);
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-md);
-  padding: 3px 5px;
-  z-index: 100;
-  box-shadow: var(--shadow-m);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
+  z-index: var(--claudian-plus-z-popover);
+  box-shadow: var(--claudian-plus-shadow-md);
   opacity: 0;
   pointer-events: none;
   transform: translateY(4px) scale(0.96);
-  transition: opacity 0.15s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-  backdrop-filter: blur(8px);
+  transition: opacity var(--claudian-plus-transition-fast), transform var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-floating-selection-toolbar.is-visible {
@@ -38,7 +37,7 @@
   border-radius: var(--claudian-plus-radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  transition: color 0.12s ease, background-color 0.12s ease, transform 0.08s ease;
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), transform var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-floating-btn:hover {
@@ -62,17 +61,17 @@
   inset-inline-end: 4px;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--claudian-plus-space-2xs);
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-md);
-  padding: 2px 4px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity var(--claudian-plus-transition-fast), transform var(--claudian-plus-transition-fast);
   transform: translateY(2px);
-  z-index: 5;
-  box-shadow: var(--shadow-s);
+  z-index: var(--claudian-plus-z-sticky);
+  box-shadow: var(--claudian-plus-shadow-sm);
 }
 
 .claudian-plus-text-block:hover .claudian-plus-text-actions-bar {
@@ -90,7 +89,7 @@
   border-radius: var(--claudian-plus-radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  transition: color 0.12s ease, background-color 0.12s ease;
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-action-btn:hover {
@@ -110,7 +109,7 @@
   max-width: 850px;
   width: 90vw;
   max-height: 85vh;
-  padding: 20px;
+  padding: var(--claudian-plus-space-xl);
 }
 
 .claudian-plus-diff-review-header {
@@ -118,22 +117,22 @@
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--background-modifier-border);
-  padding-bottom: 12px;
-  margin-bottom: 16px;
-  gap: 12px;
+  padding-bottom: var(--claudian-plus-space-md);
+  margin-bottom: var(--claudian-plus-space-lg);
+  gap: var(--claudian-plus-space-md);
 }
 
 .claudian-plus-diff-review-header h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--claudian-plus-font-body-lg);
   font-weight: 600;
 }
 
 .claudian-plus-diff-review-file-badge {
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   font-family: var(--font-monospace);
   background: var(--background-secondary-alt);
-  padding: 2px 8px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
   border-radius: var(--claudian-plus-radius-sm);
   color: var(--text-muted);
 }
@@ -146,13 +145,13 @@
   background: var(--background-primary-alt);
   min-height: 240px;
   max-height: 55vh;
-  margin-bottom: 16px;
+  margin-bottom: var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-diff-review-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  padding-top: 8px;
+  gap: var(--claudian-plus-space-sm);
+  padding-top: var(--claudian-plus-space-sm);
   border-top: 1px solid var(--background-modifier-border);
 }

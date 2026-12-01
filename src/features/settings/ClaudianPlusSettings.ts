@@ -1,8 +1,8 @@
 import type { App, Plugin } from 'obsidian';
 import { Notice, Platform, PluginSettingTab, setIcon, Setting } from 'obsidian';
-import * as path from 'path';
 
 import type { AuxiliaryRequestGate } from '../../core/auxiliary/AuxiliaryRequestPolicy';
+import { DEFAULT_GLOBAL_MEMORY_MAX_CHARS, DEFAULT_GLOBAL_MEMORY_MAX_LINES } from '../../core/memory';
 import {
   getHiddenProviderCommands,
   normalizeHiddenCommandList,
@@ -20,14 +20,15 @@ import { VaultFileAdapter } from '../../core/storage/VaultFileAdapter';
 import type { ChatViewPlacement } from '../../core/types/settings';
 import { getAvailableLocales, getLocaleDisplayName, setLocale, t } from '../../i18n/i18n';
 import type { Locale, TranslationKey } from '../../i18n/types';
-import { FileViewerModal } from '../../shared/modals/FileViewerModal';
+import { feedbackBus } from '../../shared/feedback/FeedbackBus';
+import { confirmDelete } from '../../shared/modals/ConfirmModal';
+import { GlobalMemoryModal } from '../../shared/modals/GlobalMemoryModal';
 import { renderEnvironmentSettingsSection } from '../../shared/settings/EnvironmentSettingsSection';
 import { formatContextLimit, parseContextLimit, parseEnvironmentVariables } from '../../utils/env';
 import { CHAT_FONT_SIZE_OPTIONS, normalizeChatFontSize } from '../chat/ui/chatFontSize';
 import type { FeatureHost } from '../FeatureHost';
 import { AgentSkillManagementCoordinator } from './AgentSkillManagementCoordinator';
 import { buildNavMappingText, parseNavMappings } from './keyboardNavigation';
-import { MindSettingsTab } from './MindSettingsTab';
 import { searchSettings, type SettingsSearchEntry } from './settingsSearch';
 import { buildSettingsTree, resolveSelectedCategory, type SettingsCategoryNode } from './settingsTree';
 import { WorkspaceResourcesSettings } from './WorkspaceResourcesSettings';
@@ -127,10 +128,12 @@ function addHotkeySettingRow(
 export class ClaudianPlusSettingTab extends PluginSettingTab {
   plugin: FeatureHost & Plugin;
   private selectedCategory = 'general';
-  private selectedProviderId: ProviderId = 'codex';
+  private initialSavedCategory: string | null = null;
   private refreshTitleModelOptions: (() => void) | null = null;
   private displayGeneration = 0;
   private readonly agentSkillCoordinator: AgentSkillManagementCoordinator;
+  private activeWorkspaceResources: WorkspaceResourcesSettings | null = null;
+  private readonly pendingDebounces = new Map<string, { timer: number; flush: () => void }>();
 
   // Search & Navigation state
   private searchEntries: SettingsSearchEntry[] = [];
@@ -150,18 +153,76 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
     );
   }
 
-  getSettingDefinitions(): unknown[] {
-    return [];
+  override hide(): void {
+    super.hide?.();
+    this.flushPendingDebouncedSaves();
+    this.disposeActiveCategoryResources();
+
+    const nextCategory = this.selectedCategory;
+    if (this.initialSavedCategory !== null && nextCategory !== this.initialSavedCategory) {
+      this.initialSavedCategory = nextCategory;
+      void this.plugin.mutateSettings((settings) => {
+        settings.settingsLastCategory = nextCategory;
+      });
+    }
+  }
+
+  private scheduleDebouncedSave(
+    key: string,
+    fn: () => void | Promise<void>,
+    delayMs = 250,
+  ): void {
+    const existing = this.pendingDebounces.get(key);
+    if (existing) {
+      window.clearTimeout(existing.timer);
+    }
+    const run = (): void => {
+      this.pendingDebounces.delete(key);
+      void fn();
+    };
+    const timer = window.setTimeout(run, delayMs);
+    this.pendingDebounces.set(key, { timer, flush: run });
+  }
+
+  private flushPendingDebouncedSaves(key?: string): void {
+    if (key !== undefined) {
+      const entry = this.pendingDebounces.get(key);
+      if (entry) {
+        window.clearTimeout(entry.timer);
+        entry.flush();
+      }
+      return;
+    }
+    for (const entry of [...this.pendingDebounces.values()]) {
+      window.clearTimeout(entry.timer);
+      entry.flush();
+    }
+  }
+
+  private disposeActiveCategoryResources(): void {
+    this.activeWorkspaceResources?.dispose();
+    this.activeWorkspaceResources = null;
+  }
+
+  private rerenderCurrentCategory(): void {
+    const contentScrollTop = this.contentPaneEl?.scrollTop ?? 0;
+    const containerScrollTop = this.containerEl.scrollTop ?? 0;
+    this.renderSelectedCategory(this.displayGeneration);
+    if (this.contentPaneEl) {
+      this.contentPaneEl.scrollTop = contentScrollTop;
+    }
+    this.containerEl.scrollTop = containerScrollTop;
   }
 
   display(): void {
+    this.flushPendingDebouncedSaves();
+    this.disposeActiveCategoryResources();
     const displayGeneration = ++this.displayGeneration;
     this.agentSkillCoordinator.resetSubscriptions();
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass('claudian-plus-settings');
     this.refreshTitleModelOptions = null;
-    this.searchEntries = [];
     this.treeItemEls.clear();
 
     setLocale(this.plugin.settings.locale as Locale);
@@ -176,6 +237,8 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
 
     const savedCategory = this.plugin.settings.settingsLastCategory;
     this.selectedCategory = resolveSelectedCategory(savedCategory, tree);
+    this.initialSavedCategory = savedCategory ?? this.selectedCategory;
+    this.searchEntries = this.buildStaticSearchCatalog(this.plugin.settings.locale);
 
     const shell = containerEl.createDiv({ cls: 'claudian-plus-settings-shell' });
 
@@ -292,11 +355,11 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
   }
 
   public selectCategory(categoryId: string): void {
+    if (categoryId !== this.selectedCategory) {
+      this.flushPendingDebouncedSaves();
+    }
     this.selectedCategory = categoryId;
     this.plugin.settings.settingsLastCategory = categoryId;
-    void this.plugin.mutateSettings((settings) => {
-      settings.settingsLastCategory = categoryId;
-    });
 
     const isProviderCategory = categoryId.startsWith('providers');
     this.treeSubnavContainerEl?.toggleClass('claudian-plus-hidden', !isProviderCategory);
@@ -366,25 +429,260 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
 
       row.addEventListener('click', () => {
         this.selectCategory(res.entry.categoryId);
-        if (res.entry.targetEl) {
+        window.setTimeout(() => {
+          const escapedKey = res.entry.settingKey.replace(/"/g, '\\"');
+          const liveTarget = this.contentPaneEl?.querySelector<HTMLElement>(
+            `[data-setting-key="${escapedKey}"]`,
+          ) ?? (res.entry.targetEl?.isConnected ? res.entry.targetEl : null);
+          if (!liveTarget) return;
+
+          liveTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          liveTarget.addClass('claudian-plus-settings-highlight-flash');
           window.setTimeout(() => {
-            res.entry.targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            res.entry.targetEl?.addClass('claudian-plus-settings-highlight-flash');
-            window.setTimeout(() => {
-              res.entry.targetEl?.removeClass('claudian-plus-settings-highlight-flash');
-            }, 1600);
-          }, 50);
-        }
+            liveTarget.removeClass('claudian-plus-settings-highlight-flash');
+          }, 1600);
+        }, 50);
       });
     }
   }
 
+  private buildStaticSearchCatalog(locale: string): SettingsSearchEntry[] {
+    return [
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'language',
+        name: t('settings.language.name'),
+        desc: t('settings.language.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'chatFontSize',
+        name: t('settings.chatFontSize.name'),
+        desc: t('settings.chatFontSize.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'user-name',
+        name: t('settings.userName.name'),
+        desc: t('settings.userName.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'default-chat-provider',
+        name: t('settings.defaultChatProvider.name'),
+        desc: t('settings.defaultChatProvider.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'system-prompt',
+        name: t('settings.systemPrompt.name'),
+        desc: t('settings.systemPrompt.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'auto-title',
+        name: t('settings.autoTitle.name'),
+        desc: t('settings.autoTitle.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'title-model',
+        name: t('settings.titleModel.name'),
+        desc: t('settings.titleModel.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'saving-mode',
+        name: t('settings.savingMode.name'),
+        desc: t('settings.savingMode.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'background-request-daily-limit',
+        name: t('settings.backgroundRequestDailyLimit.name'),
+        desc: t('settings.backgroundRequestDailyLimit.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'background-requests-today',
+        name: t('settings.backgroundRequestsToday.name'),
+        desc: t('settings.backgroundRequestsToday.desc'),
+      },
+      {
+        categoryId: 'general',
+        categoryLabel: 'General',
+        settingKey: 'permission-mode',
+        name: t('settings.security.permissionMode.name') || 'Default Permission Mode',
+        desc: t('settings.security.permissionMode.desc') || 'Controls whether tool calls require confirmation',
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'max-tabs',
+        name: t('settings.maxTabs.name'),
+        desc: t('settings.maxTabs.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'messages-padding-left',
+        name: t('settings.messagesPaddingLeft.name'),
+        desc: t('settings.messagesPaddingLeft.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'messages-padding-right',
+        name: t('settings.messagesPaddingRight.name'),
+        desc: t('settings.messagesPaddingRight.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'chat-view-placement',
+        name: t('settings.chatViewPlacement.name'),
+        desc: t('settings.chatViewPlacement.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'outline-side',
+        name: featureCopy(locale, '悬浮大纲位置', 'Outline side'),
+        desc: 'Floating outline rail location',
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'welcome-animation',
+        name: t('settings.welcomeAnimation.name'),
+        desc: t('settings.welcomeAnimation.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'blob-follow',
+        name: t('settings.blobFollow.name'),
+        desc: t('settings.blobFollow.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'auto-scroll',
+        name: t('settings.enableAutoScroll.name'),
+        desc: t('settings.enableAutoScroll.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'defer-math',
+        name: t('settings.deferMathRenderingDuringStreaming.name'),
+        desc: t('settings.deferMathRenderingDuringStreaming.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'plain-stream',
+        name: t('settings.streamingPlainTextFastPath.name'),
+        desc: t('settings.streamingPlainTextFastPath.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'generative-ui',
+        name: t('settings.generativeUi.name'),
+        desc: t('settings.generativeUi.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'insert-to-note',
+        name: t('settings.uiInsertToNote.name'),
+        desc: t('settings.uiInsertToNote.desc'),
+      },
+      {
+        categoryId: 'appearance',
+        categoryLabel: 'Appearance',
+        settingKey: 'expand-edits',
+        name: t('settings.expandFileEditsByDefault.name'),
+        desc: t('settings.expandFileEditsByDefault.desc'),
+      },
+      {
+        categoryId: 'memory',
+        categoryLabel: t('settings.category.memory') || 'Memory',
+        settingKey: 'memory-enabled',
+        name: t('settings.memory.enabled.name'),
+        desc: t('settings.memory.enabled.desc'),
+      },
+      {
+        categoryId: 'memory',
+        categoryLabel: t('settings.category.memory') || 'Memory',
+        settingKey: 'memory-max-lines',
+        name: t('settings.memory.maxLines.name'),
+        desc: t('settings.memory.maxLines.desc'),
+      },
+      {
+        categoryId: 'providers',
+        categoryLabel: 'Providers',
+        settingKey: 'default-provider-overview',
+        name: featureCopy(locale, '默认提供商', 'Default Provider'),
+        desc: featureCopy(locale, '选择全局创建新聊天面板时的默认 AI 提供商', 'Choose the default AI provider for new conversations'),
+      },
+      {
+        categoryId: 'workspace',
+        categoryLabel: 'Workspace',
+        settingKey: 'excluded-tags',
+        name: t('settings.excludedTags.name'),
+        desc: t('settings.excludedTags.desc'),
+      },
+      {
+        categoryId: 'workspace',
+        categoryLabel: 'Workspace',
+        settingKey: 'media-folder',
+        name: t('settings.mediaFolder.name'),
+        desc: t('settings.mediaFolder.desc'),
+      },
+      {
+        categoryId: 'advanced',
+        categoryLabel: 'Advanced',
+        settingKey: 'require-cmd-enter',
+        name: t('settings.requireCommandOrControlEnterToSend.name'),
+        desc: t('settings.requireCommandOrControlEnterToSend.desc'),
+      },
+      {
+        categoryId: 'advanced',
+        categoryLabel: 'Advanced',
+        settingKey: 'nav-mappings',
+        name: t('settings.navMappings.name'),
+        desc: t('settings.navMappings.desc'),
+      },
+    ];
+  }
+
   private registerSearchEntry(entry: SettingsSearchEntry): void {
-    this.searchEntries.push(entry);
+    entry.targetEl?.setAttribute('data-setting-key', entry.settingKey);
+    const existingIndex = this.searchEntries.findIndex(
+      (existing) => existing.categoryId === entry.categoryId && existing.settingKey === entry.settingKey,
+    );
+    if (existingIndex >= 0) {
+      this.searchEntries[existingIndex] = entry;
+    } else {
+      this.searchEntries.push(entry);
+    }
   }
 
   private renderSelectedCategory(displayGeneration: number): void {
     if (!this.contentPaneEl) return;
+    this.disposeActiveCategoryResources();
     this.contentPaneEl.empty();
 
     if (this.selectedCategory.startsWith('providers:')) {
@@ -526,12 +824,15 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         text
           .setPlaceholder(t('settings.userName.name'))
           .setValue(this.plugin.settings.userName)
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.userName = value;
-            });
+          .onChange((value) => {
+            this.scheduleDebouncedSave('userName', () =>
+              this.plugin.mutateSettings((settings) => {
+                settings.userName = value;
+              }),
+            );
           });
         text.inputEl.addEventListener('blur', () => {
+          this.flushPendingDebouncedSaves('userName');
           void this.restartServiceForPromptChange();
         });
       });
@@ -582,14 +883,17 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         text
           .setPlaceholder(t('settings.systemPrompt.name'))
           .setValue(this.plugin.settings.systemPrompt)
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.systemPrompt = value;
-            });
+          .onChange((value) => {
+            this.scheduleDebouncedSave('systemPrompt', () =>
+              this.plugin.mutateSettings((settings) => {
+                settings.systemPrompt = value;
+              }),
+            );
           });
         text.inputEl.rows = 5;
         text.inputEl.cols = 45;
         text.inputEl.addEventListener('blur', () => {
+          this.flushPendingDebouncedSaves('systemPrompt');
           void this.restartServiceForPromptChange();
         });
       });
@@ -604,30 +908,17 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
 
     // Auto Title Generation
     const titleCard = this.createCard(container, t('settings.conversations'));
-    const autoTitleSetting = new Setting(titleCard)
-      .setName(t('settings.autoTitle.name'))
-      .setDesc(t('settings.autoTitle.desc'))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.enableAutoTitleGeneration)
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.enableAutoTitleGeneration = value;
-            });
-            this.display();
-          })
-      );
-    this.registerSearchEntry({
-      categoryId: 'general',
-      categoryLabel: 'General',
-      settingKey: 'auto-title',
-      name: t('settings.autoTitle.name'),
-      desc: t('settings.autoTitle.desc'),
-      targetEl: autoTitleSetting.settingEl,
-    });
+    let titleModelContainer: HTMLElement | null = null;
+    const renderTitleModelSetting = (): void => {
+      if (!titleModelContainer) return;
+      titleModelContainer.empty();
+      this.refreshTitleModelOptions = null;
 
-    if (this.plugin.settings.enableAutoTitleGeneration) {
-      const titleModelSetting = new Setting(titleCard)
+      if (!this.plugin.settings.enableAutoTitleGeneration) {
+        return;
+      }
+
+      const titleModelSetting = new Setting(titleModelContainer)
         .setName(t('settings.titleModel.name'))
         .setDesc(t('settings.titleModel.desc'))
         .addDropdown((dropdown) => {
@@ -658,7 +949,32 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         desc: t('settings.titleModel.desc'),
         targetEl: titleModelSetting.settingEl,
       });
-    }
+    };
+
+    const autoTitleSetting = new Setting(titleCard)
+      .setName(t('settings.autoTitle.name'))
+      .setDesc(t('settings.autoTitle.desc'))
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.enableAutoTitleGeneration)
+          .onChange(async (value) => {
+            await this.plugin.mutateSettings((settings) => {
+              settings.enableAutoTitleGeneration = value;
+            });
+            renderTitleModelSetting();
+          })
+      );
+    this.registerSearchEntry({
+      categoryId: 'general',
+      categoryLabel: 'General',
+      settingKey: 'auto-title',
+      name: t('settings.autoTitle.name'),
+      desc: t('settings.autoTitle.desc'),
+      targetEl: autoTitleSetting.settingEl,
+    });
+
+    titleModelContainer = titleCard.createDiv();
+    renderTitleModelSetting();
 
     // Saving mode and background request budget (R1)
     const savingModeSetting = new Setting(titleCard)
@@ -781,7 +1097,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
     const listContainerEl = card.createDiv({ cls: 'claudian-approved-container' });
     listContainerEl.setText(t('common.loading') || 'Loading…');
 
-    void (async () => {
+    const refreshApprovedActionsList = async (): Promise<void> => {
       try {
         const adapter = new VaultFileAdapter(this.app);
         const allowRules = await getApprovedActionRules(adapter);
@@ -816,7 +1132,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
               void (async () => {
                 await removeApprovedActionRule(adapter, rule.raw);
                 new Notice(`Removed approval rule: ${rule.raw}`);
-                this.display();
+                await refreshApprovedActionsList();
               })();
             });
           }
@@ -831,7 +1147,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
                 .onClick(async () => {
                   await clearAllApprovedActionRules(adapter);
                   new Notice('Cleared all approved actions.');
-                  this.display();
+                  await refreshApprovedActionsList();
                 })
             );
         }
@@ -843,7 +1159,9 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
             || 'No approved actions yet. When you click "Always Allow" in an approval dialog, rules will appear here.'
         );
       }
-    })();
+    };
+
+    void refreshApprovedActionsList();
   }
 
   // --- Category: Appearance ---
@@ -869,14 +1187,16 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         .setLimits(3, 10, 1)
         .setValue(this.plugin.settings.maxTabs ?? 3)
         .setDynamicTooltip()
-        .onChange(async (value) => {
-          await this.plugin.mutateSettings((settings) => {
-            settings.maxTabs = value;
-          });
+        .onChange((value) => {
           updateMaxTabsWarning(value);
-          for (const view of this.plugin.getAllViews()) {
-            view.refreshTabControls();
-          }
+          this.scheduleDebouncedSave('maxTabs', async () => {
+            await this.plugin.mutateSettings((settings) => {
+              settings.maxTabs = value;
+            });
+            for (const view of this.plugin.getAllViews()) {
+              view.refreshTabControls();
+            }
+          });
         });
       updateMaxTabsWarning(this.plugin.settings.maxTabs ?? 3);
     });
@@ -907,13 +1227,15 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
             .setLimits(0, 80, 4)
             .setValue(this.plugin.settings[settingKey] ?? 0)
             .setDynamicTooltip()
-            .onChange(async (value) => {
-              await this.plugin.mutateSettings((settings) => {
-                settings[settingKey] = value;
+            .onChange((value) => {
+              this.scheduleDebouncedSave(settingKey, async () => {
+                await this.plugin.mutateSettings((settings) => {
+                  settings[settingKey] = value;
+                });
+                for (const view of this.plugin.getAllViews()) {
+                  view.applyConversationPadding();
+                }
               });
-              for (const view of this.plugin.getAllViews()) {
-                view.applyConversationPadding();
-              }
             });
         });
 
@@ -1167,470 +1489,133 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
     });
   }
 
-  // --- Category: Memory & Consciousness ---
+  // --- Category: Memory ---
   private renderMemoryCategory(container: HTMLElement): void {
-    const locale = this.plugin.settings.locale;
+    const card = this.createCard(container, t('settings.memory.heading'));
 
-    // --- 0. AI Mind & Habits (Dreaming V3) ---
-    const mindTabContainer = container.createDiv({ cls: 'claudian-plus-mind-tab-wrapper' });
-    const mindTab = new MindSettingsTab({
-      containerEl: mindTabContainer,
-      memoryRepository: this.plugin.getMemoryRepository(),
-      memoryCoordinator: this.plugin.getMemoryCoordinator?.(),
-      locale,
-    });
-    void mindTab.render();
-
-    // --- 1. Legacy Memory Card ---
-    const memoryCard = this.createCard(container, t('settings.memory.heading'));
-
-
-    const memSetting = new Setting(memoryCard)
+    const enabledSetting = new Setting(card)
       .setName(t('settings.memory.enabled.name'))
       .setDesc(t('settings.memory.enabled.desc'))
       .addToggle((toggle) =>
         toggle
-          .setValue(this.plugin.settings.memoryEnabled)
+          .setValue(this.plugin.settings.memoryEnabled !== false)
           .onChange(async (value) => {
             await this.plugin.mutateSettings((settings) => {
               settings.memoryEnabled = value;
             });
-            this.display();
-          })
+            this.rerenderCurrentCategory();
+          }),
       );
     this.registerSearchEntry({
       categoryId: 'memory',
-      categoryLabel: 'Memory & Consciousness',
+      categoryLabel: t('settings.category.memory') || 'Memory',
       settingKey: 'memory-enabled',
       name: t('settings.memory.enabled.name'),
       desc: t('settings.memory.enabled.desc'),
-      targetEl: memSetting.settingEl,
+      targetEl: enabledSetting.settingEl,
     });
 
-    if (this.plugin.settings.memoryEnabled) {
-      const pathSetting = new Setting(memoryCard)
-        .setName(t('settings.memory.filePath.name'))
-        .setDesc(t('settings.memory.filePath.desc'))
-        .addText((text) =>
-          text
-            .setValue(this.plugin.settings.memoryFilePath || '.claudian-plus/memory.md')
-            .onChange(async (value) => {
-              await this.plugin.mutateSettings((settings) => {
-                settings.memoryFilePath = value.trim();
-              });
-            })
-        );
-      this.registerSearchEntry({
-        categoryId: 'memory',
-        categoryLabel: 'Memory & Consciousness',
-        settingKey: 'memory-path',
-        name: t('settings.memory.filePath.name'),
-        desc: t('settings.memory.filePath.desc'),
-        targetEl: pathSetting.settingEl,
-      });
-
-      const maxTokensSetting = new Setting(memoryCard)
-        .setName(t('settings.memory.maxTokens.name'))
-        .setDesc(t('settings.memory.maxTokens.desc'))
-        .addSlider((slider) => {
-          slider
-            .setLimits(400, 4000, 100)
-            .setValue(this.plugin.settings.memoryMaxInjectionTokens ?? 1200)
-            .setDynamicTooltip()
-            .onChange(async (value) => {
-              await this.plugin.mutateSettings((settings) => {
-                settings.memoryMaxInjectionTokens = value;
-              });
-            });
-        });
-      this.registerSearchEntry({
-        categoryId: 'memory',
-        categoryLabel: 'Memory & Consciousness',
-        settingKey: 'memory-max-tokens',
-        name: t('settings.memory.maxTokens.name'),
-        desc: t('settings.memory.maxTokens.desc'),
-        targetEl: maxTokensSetting.settingEl,
-      });
-
-      const maxCharsSetting = new Setting(memoryCard)
-        .setName(t('settings.memory.maxChars.name'))
-        .setDesc(t('settings.memory.maxChars.desc'))
-        .addSlider((slider) => {
-          slider
-            .setLimits(500, 5000, 100)
-            .setValue(this.plugin.settings.memoryMaxInjectionChars ?? 1500)
-            .setDynamicTooltip()
-            .onChange(async (value) => {
-              await this.plugin.mutateSettings((settings) => {
-                settings.memoryMaxInjectionChars = value;
-              });
-            });
-        });
-      this.registerSearchEntry({
-        categoryId: 'memory',
-        categoryLabel: 'Memory & Consciousness',
-        settingKey: 'memory-max-chars',
-        name: t('settings.memory.maxChars.name'),
-        desc: t('settings.memory.maxChars.desc'),
-        targetEl: maxCharsSetting.settingEl,
-      });
-
-      const memoryButtonSetting = new Setting(memoryCard)
-        .setName(t('settings.memory.manage.name'))
-        .setDesc(t('settings.memory.manage.desc'));
-
-      memoryButtonSetting.addButton((button) => {
-        button
-          .setButtonText(t('settings.memory.viewBtn'))
-          .setCta()
-          .onClick(async () => {
-            const vaultPath = (this.app.vault.adapter as { basePath?: string }).basePath || '';
-            const memoryPath = this.plugin.settings.memoryFilePath || '.claudian-plus/memory.md';
-            const absolutePath = path.isAbsolute(memoryPath)
-              ? memoryPath
-              : path.join(vaultPath, memoryPath);
-
-            new FileViewerModal(this.app, featureCopy(locale, '长期记忆文件', 'Memory files'), [
-              { label: featureCopy(locale, '长期记忆 (memory.md)', 'Long-term memory (memory.md)'), path: absolutePath },
-            ]).open();
-          });
-      });
-
-      memoryButtonSetting.addButton((button) => {
-        button
-          .setButtonText(t('settings.memory.clearBtn'))
-          .setWarning()
-          .onClick(async () => {
-            const memoryStore = this.plugin.getMemoryStore();
-            const entries = await memoryStore.load();
-            if (entries.length === 0) {
-              new Notice(t('settings.memory.alreadyEmpty'));
-              return;
-            }
-            await memoryStore.save([]);
-            new Notice(t('settings.memory.cleared'));
-            this.display();
-          });
-      });
-
-      const memoryStatusSetting = new Setting(memoryCard)
-        .setName(featureCopy(locale, '记忆文件状态', 'Memory file status'))
-        .setDesc(featureCopy(locale, '读取中…', 'Loading…'));
-      void (async () => {
-        try {
-          const store = this.plugin.getMemoryStore();
-          const entries = await store.load();
-          memoryStatusSetting.setDesc(featureCopy(
-            locale,
-            `路径：${store.filePath}，共 ${entries.length} 条记忆。每次写入前自动备份到 .claudian-plus/backups/（保留 20 份）。`,
-            `Path: ${store.filePath}, ${entries.length} entrie(s). A backup is kept in .claudian-plus/backups/ before every write (20 retained).`,
-          ));
-        } catch {
-          memoryStatusSetting.setDesc(featureCopy(locale, '读取失败', 'Failed to load memory status'));
-        }
-      })();
+    if (this.plugin.settings.memoryEnabled === false) {
+      return;
     }
 
-    // --- 1.5 Ambient context & memory maintenance ---
-    const ambientCard = this.createCard(
-      container,
-      featureCopy(locale, '环境感知与维护', 'Ambient Context & Maintenance'),
-    );
-
-    new Setting(ambientCard)
-      .setName(featureCopy(locale, '随每轮注入当前上下文', 'Inject current ambient context'))
-      .setDesc(featureCopy(
-        locale,
-        '把当前焦点、文档大纲与链接关系随每条消息注入；关闭后不再读取当前笔记。',
-        'Inject the current focus, outline, and links with each message; when off, the active note is never read for context.',
-      ))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.ambientContextEnabled !== false)
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.ambientContextEnabled = value;
-            });
-          })
-      );
-
-    new Setting(ambientCard)
-      .setName(featureCopy(locale, '上下文内容预算（字符）', 'Context content budget (chars)'))
-      .setDesc(featureCopy(
-        locale,
-        '单次注入的焦点/文档内容上限。',
-        'Cap for focus/document content per injection.',
-      ))
+    const maxLinesSetting = new Setting(card)
+      .setName(t('settings.memory.maxLines.name'))
+      .setDesc(t('settings.memory.maxLines.desc'))
       .addSlider((slider) => {
         slider
-          .setLimits(4000, 64000, 2000)
-          .setValue(this.plugin.settings.ambientMaxContentChars ?? 32000)
+          .setLimits(50, 400, 25)
+          .setValue(this.plugin.settings.memoryMaxLines ?? DEFAULT_GLOBAL_MEMORY_MAX_LINES)
           .setDynamicTooltip()
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.ambientMaxContentChars = value;
-            });
-          });
-      });
-
-    new Setting(ambientCard)
-      .setName(featureCopy(locale, '大纲条目上限', 'Outline entry cap'))
-      .setDesc(featureCopy(locale, '注入的大纲条目最大数量。', 'Maximum outline entries injected.'))
-      .addSlider((slider) => {
-        slider
-          .setLimits(10, 100, 10)
-          .setValue(this.plugin.settings.ambientMaxOutlineEntries ?? 50)
-          .setDynamicTooltip()
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.ambientMaxOutlineEntries = value;
-            });
-          });
-      });
-
-    new Setting(ambientCard)
-      .setName(featureCopy(locale, '链接条数上限', 'Link entry cap'))
-      .setDesc(featureCopy(locale, '注入的入链/出链最大数量。', 'Maximum in/out links injected.'))
-      .addSlider((slider) => {
-        slider
-          .setLimits(5, 50, 5)
-          .setValue(this.plugin.settings.ambientMaxLinks ?? 25)
-          .setDynamicTooltip()
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.ambientMaxLinks = value;
-            });
-          });
-      });
-
-    if (this.plugin.settings.memoryEnabled) {
-      new Setting(ambientCard)
-        .setName(featureCopy(locale, '经历保留期（天）', 'Episode retention (days)'))
-        .setDesc(featureCopy(
-          locale,
-          '超过该天数的经历记录会在维护时清理；0 表示永久保留。',
-          'Episodes older than this are pruned during maintenance; 0 keeps them forever.',
-        ))
-        .addText((text) =>
-          text
-            .setValue(String(this.plugin.settings.memoryEpisodeRetentionDays ?? 90))
-            .onChange(async (value) => {
-              const parsed = Math.max(0, Number.parseInt(value, 10) || 0);
-              await this.plugin.mutateSettings((settings) => {
-                settings.memoryEpisodeRetentionDays = parsed;
-              });
-            })
-        );
-    }
-
-    // --- 2. Consciousness & Awareness Network Card ---
-    const consciousnessCard = this.createCard(
-      container,
-      t('settings.consciousness.heading') || 'Consciousness'
-    );
-
-    const consciousnessSetting = new Setting(consciousnessCard)
-      .setName(t('settings.consciousness.enabled.name'))
-      .setDesc(t('settings.consciousness.enabled.desc'))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.consciousnessEnabled ?? false)
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.consciousnessEnabled = value;
-            });
-            const engine = this.plugin.getConsciousnessEngine();
-            engine.updateConfig({
-              enabled: value,
-              autoMemoryEnabled: this.plugin.settings.consciousnessAutoMemory,
-            });
-            if (value) {
-              await engine.initialize();
-            }
-            this.display();
-          })
-      );
-    this.registerSearchEntry({
-      categoryId: 'memory',
-      categoryLabel: 'Memory & Consciousness',
-      settingKey: 'consciousness-enabled',
-      name: t('settings.consciousness.enabled.name'),
-      desc: t('settings.consciousness.enabled.desc'),
-      targetEl: consciousnessSetting.settingEl,
-    });
-
-    if (this.plugin.settings.consciousnessEnabled ?? false) {
-      const autoMemSetting = new Setting(consciousnessCard)
-        .setName(t('settings.consciousness.autoMemory.name'))
-        .setDesc(t('settings.consciousness.autoMemory.desc'))
-        .addToggle((toggle) =>
-          toggle
-            .setValue(this.plugin.settings.consciousnessAutoMemory ?? false)
-            .onChange(async (value) => {
-              await this.plugin.mutateSettings((settings) => {
-                settings.consciousnessAutoMemory = value;
-              });
-              this.plugin.getConsciousnessEngine().updateConfig({ autoMemoryEnabled: value });
-              this.display();
-            })
-        );
-      this.registerSearchEntry({
-        categoryId: 'memory',
-        categoryLabel: 'Memory & Consciousness',
-        settingKey: 'consciousness-auto-memory',
-        name: t('settings.consciousness.autoMemory.name'),
-        desc: t('settings.consciousness.autoMemory.desc'),
-        targetEl: autoMemSetting.settingEl,
-      });
-
-      if (this.plugin.settings.consciousnessAutoMemory ?? false) {
-        const dreamHeading = consciousnessCard.createDiv({
-          cls: 'claudian-plus-settings-subheading',
-          text: t('settings.dream.heading'),
-        });
-        dreamHeading.createDiv({
-          cls: 'claudian-plus-settings-feature-guide-copy',
-          text: t('settings.dream.desc'),
-        });
-
-        const hours = Math.max(1, Math.round((this.plugin.settings.dreamIntervalMs ?? 24 * 60 * 60 * 1000) / (60 * 60 * 1000)));
-        new Setting(consciousnessCard)
-          .setName(t('settings.dream.interval.name'))
-          .setDesc(t('settings.dream.interval.desc'))
-          .addText((text) =>
-            text
-              .setValue(String(hours))
-              .onChange(async (value) => {
-                const parsed = Math.max(1, Number.parseInt(value, 10) || 24);
-                await this.plugin.mutateSettings((settings) => {
-                  settings.dreamIntervalMs = parsed * 60 * 60 * 1000;
-                });
-              })
-          );
-
-        new Setting(consciousnessCard)
-          .setName(t('settings.dream.runNow'))
-          .setDesc(t('settings.dream.runNowDesc'))
-          .addButton((button) => {
-            button
-              .setButtonText(t('settings.dream.runNow'))
-              .setCta()
-              .onClick(async () => {
-                const coordinator = this.plugin.getMemoryCoordinator?.();
-                if (!coordinator) {
-                  new Notice('Memory system is unavailable.');
-                  return;
-                }
-                await this.plugin.getMemoryRepository().initialize().catch(() => undefined);
-                await coordinator.enqueueScheduledJob('manual');
-                const result = await coordinator.processPendingJobs();
-                new Notice(`Memory consolidation: ${result.processed} processed, ${result.deferred} deferred, ${result.failed} failed.`);
-              });
-          });
-      }
-
-      // View Consciousness Files button
-      const consciousnessButtonSetting = new Setting(consciousnessCard)
-        .setName(t('settings.consciousness.viewBtn'))
-        .setDesc('.claudian-plus/awareness/');
-
-      consciousnessButtonSetting.addButton((button) => {
-        button
-          .setButtonText(t('settings.consciousness.viewBtn'))
-          .setCta()
-          .onClick(async () => {
-            const engine = this.plugin.getConsciousnessEngine();
-            await engine.initialize();
-
-            const vaultPath = (this.app.vault.adapter as { basePath?: string }).basePath || '';
-            const soulPath = path.join(vaultPath, '.claudian-plus', 'awareness', 'SOUL.md');
-            const userPath = path.join(vaultPath, '.claudian-plus', 'awareness', 'USER.md');
-            const activityPath = path.join(vaultPath, '.claudian-plus', 'awareness', 'activity.json');
-
-            new FileViewerModal(this.app, featureCopy(locale, '意识网络文件 (Awareness Network)', 'Awareness Network files'), [
-              { label: featureCopy(locale, '用户画像 (USER.md)', 'User profile (USER.md)'), path: userPath },
-              { label: featureCopy(locale, '协作风格 (SOUL.md)', 'Collaboration style (SOUL.md)'), path: soulPath },
-              { label: featureCopy(locale, '活动记录 (activity.json)', 'Activity log (activity.json)'), path: activityPath },
-            ]).open();
-          });
-      });
-    }
-
-    // --- 3. Vault Knowledge Card ---
-    const vaultCard = this.createCard(
-      container,
-      featureCopy(locale, 'Vault 知识索引', 'Vault Knowledge Index')
-    );
-    const vaultKnowledgeEnabled =
-      this.plugin.settings.vaultKnowledgeEnabled ?? this.plugin.settings.consciousnessEnabled;
-
-    const vaultSetting = new Setting(vaultCard)
-      .setName(featureCopy(locale, '启用 Vault 知识索引', 'Enable vault knowledge index'))
-      .setDesc(
-        featureCopy(
-          locale,
-          '扫描笔记的标题、标签、目录和摘要，生成知识概览并注入对话。',
-          'Index note titles, tags, folders, and excerpts for a compact knowledge summary.'
-        )
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(vaultKnowledgeEnabled).onChange(async (value) => {
-          await this.plugin.mutateSettings((settings) => {
-            settings.vaultKnowledgeEnabled = value;
-          });
-          this.plugin.getVaultKnowledgeEngine().updateConfig({ enabled: value });
-          this.display();
-        })
-      );
-    this.registerSearchEntry({
-      categoryId: 'memory',
-      categoryLabel: 'Memory & Consciousness',
-      settingKey: 'vault-knowledge',
-      name: 'Vault Knowledge Index',
-      desc: 'Index note titles, tags, and summaries',
-      targetEl: vaultSetting.settingEl,
-    });
-
-    const scanAction = new Setting(vaultCard)
-      .setName(featureCopy(locale, '立即执行', 'Run now'))
-      .setDesc(
-        featureCopy(
-          locale,
-          '第一次使用前，可以手动建立知识索引。',
-          'Build the index immediately.'
-        )
-      );
-    scanAction.addButton((button) => {
-      button
-        .setButtonText(featureCopy(locale, '扫描 Vault', 'Scan vault'))
-        .onClick(async () => {
-          if (!(this.plugin.settings.vaultKnowledgeEnabled ?? this.plugin.settings.consciousnessEnabled)) {
-            new Notice(
-              featureCopy(
-                locale,
-                '请先开启 Vault 知识索引。',
-                'Enable the vault knowledge index first.'
-              )
+          .onChange((value) => {
+            this.scheduleDebouncedSave('memoryMaxLines', () =>
+              this.plugin.mutateSettings((settings) => {
+                settings.memoryMaxLines = value;
+              }),
             );
+          });
+      });
+    this.registerSearchEntry({
+      categoryId: 'memory',
+      categoryLabel: t('settings.category.memory') || 'Memory',
+      settingKey: 'memory-max-lines',
+      name: t('settings.memory.maxLines.name'),
+      desc: t('settings.memory.maxLines.desc'),
+      targetEl: maxLinesSetting.settingEl,
+    });
+
+    const store = this.plugin.getGlobalMemoryStore?.();
+    if (!store) {
+      return;
+    }
+
+    const statusSetting = new Setting(card)
+      .setName(t('settings.memory.status.name'))
+      .setDesc(t('settings.memory.status.loading'));
+
+    void (async () => {
+      try {
+        const snapshot = await store.readForPrompt({
+          maxLines: this.plugin.settings.memoryMaxLines ?? DEFAULT_GLOBAL_MEMORY_MAX_LINES,
+          maxChars: DEFAULT_GLOBAL_MEMORY_MAX_CHARS,
+        });
+        statusSetting.setDesc(
+          snapshot.totalLines === 0
+            ? t('settings.memory.status.empty', { path: store.getDisplayPath() })
+            : t('settings.memory.status.summary', {
+                path: store.getDisplayPath(),
+                entries: snapshot.entryCount,
+                lines: snapshot.totalLines,
+              }),
+        );
+      } catch {
+        statusSetting.setDesc(t('settings.memory.status.loadFailed'));
+      }
+    })();
+
+    const manageSetting = new Setting(card)
+      .setName(t('settings.memory.manage.name'))
+      .setDesc(t('settings.memory.manage.desc'));
+
+    manageSetting.addButton((button) => {
+      button
+        .setButtonText(t('settings.memory.manage.editBtn'))
+        .setCta()
+        .onClick(() => {
+          new GlobalMemoryModal(this.app, {
+            store,
+            onSaved: () => this.rerenderCurrentCategory(),
+          }).open();
+        });
+    });
+
+    manageSetting.addButton((button) => {
+      button
+        .setButtonText(t('settings.memory.manage.clearBtn'))
+        .setWarning()
+        .onClick(async () => {
+          const raw = await store.loadRaw();
+          if (!raw.trim()) {
+            feedbackBus.info('memory.alreadyEmpty', t('settings.memory.alreadyEmpty'), { scope: 'settings' });
             return;
           }
-          new Notice(featureCopy(locale, '正在扫描 Vault…', 'Scanning vault…'));
-          try {
-            const index = await this.plugin.getVaultKnowledgeEngine().scanVault();
-            new Notice(
-              featureCopy(
-                locale,
-                `已索引 ${index.noteCount} 篇笔记。`,
-                `Indexed ${index.noteCount} notes.`
-              )
-            );
-          } catch (error) {
-            new Notice(
-              `${featureCopy(locale, '扫描失败', 'Scan failed')}: ${
-                error instanceof Error ? error.message : String(error)
-              }`
-            );
-          }
+          const confirmed = await confirmDelete(this.app, t('settings.memory.clearConfirm'));
+          if (!confirmed) return;
+          const previous = await store.clear();
+          feedbackBus.success('memory.cleared', t('settings.memory.cleared'), {
+            scope: 'settings',
+            actions: [
+              {
+                id: 'undo',
+                label: t('common.undo'),
+                run: async () => {
+                  await store.restoreContent(previous);
+                  this.rerenderCurrentCategory();
+                },
+              },
+            ],
+          });
+          this.rerenderCurrentCategory();
         });
     });
   }
@@ -1649,23 +1634,27 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         )
       )
       .addDropdown((dropdown) => {
-        dropdown.addOption('auto', featureCopy(this.plugin.settings.locale, '跟随所选模型', 'Follow selected model'));
-        for (const providerId of ProviderRegistry.getRegisteredProviderIds()) {
+        dropdown.addOption('', featureCopy(this.plugin.settings.locale, '跟随所选模型', 'Follow selected model'));
+        const settingsSnapshot = this.plugin.settings as unknown as Record<string, unknown>;
+        for (const providerId of ProviderRegistry.getEnabledProviderIds(settingsSnapshot)) {
           dropdown.addOption(providerId, ProviderRegistry.getProviderDisplayName(providerId));
         }
-        dropdown.setValue(this.plugin.settings.settingsProvider || 'auto');
+        dropdown.setValue(this.plugin.settings.defaultChatProviderId || '');
         dropdown.onChange(async (val) => {
           await this.plugin.mutateSettings((settings) => {
-            settings.settingsProvider = val;
+            settings.defaultChatProviderId = val;
           });
+          for (const view of this.plugin.getAllViews()) {
+            view.refreshModelSelector();
+          }
         });
       });
     this.registerSearchEntry({
       categoryId: 'providers',
       categoryLabel: 'Providers',
-      settingKey: 'settings-provider',
-      name: 'Default Provider',
-      desc: 'Default AI provider for new conversations',
+      settingKey: 'default-provider-overview',
+      name: featureCopy(this.plugin.settings.locale, '默认提供商', 'Default Provider'),
+      desc: featureCopy(this.plugin.settings.locale, '选择全局创建新聊天面板时的默认 AI 提供商', 'Choose the default AI provider for new conversations'),
       targetEl: defaultProviderSetting.settingEl,
     });
 
@@ -1757,7 +1746,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
   // --- Category: Agents & Skills ---
   private renderAgentsSkillsCategory(container: HTMLElement): void {
     const card = this.createCard(container);
-    new WorkspaceResourcesSettings(card, {
+    this.activeWorkspaceResources = new WorkspaceResourcesSettings(card, {
       app: this.app,
       plugin: this.plugin,
       coordinator: this.agentSkillCoordinator,
@@ -1777,16 +1766,21 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         text
           .setPlaceholder('System\nprivate\ndraft')
           .setValue(this.plugin.settings.excludedTags.join('\n'))
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.excludedTags = value
-                .split(/\r?\n/)
-                .map((entry) => entry.trim().replace(/^#/, ''))
-                .filter((entry) => entry.length > 0);
-            });
+          .onChange((value) => {
+            this.scheduleDebouncedSave('excludedTags', () =>
+              this.plugin.mutateSettings((settings) => {
+                settings.excludedTags = value
+                  .split(/\r?\n/)
+                  .map((entry) => entry.trim().replace(/^#/, ''))
+                  .filter((entry) => entry.length > 0);
+              }),
+            );
           });
         text.inputEl.rows = 4;
         text.inputEl.cols = 30;
+        text.inputEl.addEventListener('blur', () => {
+          this.flushPendingDebouncedSaves('excludedTags');
+        });
       });
     this.registerSearchEntry({
       categoryId: 'workspace',
@@ -1805,13 +1799,16 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         text
           .setPlaceholder('Attachments')
           .setValue(this.plugin.settings.mediaFolder)
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.mediaFolder = value.trim();
-            });
+          .onChange((value) => {
+            this.scheduleDebouncedSave('mediaFolder', () =>
+              this.plugin.mutateSettings((settings) => {
+                settings.mediaFolder = value.trim();
+              }),
+            );
           });
         text.inputEl.addClass('claudian-plus-settings-media-input');
         text.inputEl.addEventListener('blur', () => {
+          this.flushPendingDebouncedSaves('mediaFolder');
           void this.restartServiceForPromptChange();
         });
       });
@@ -2013,20 +2010,26 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
       .setName(copy.name)
       .setDesc(copy.desc)
       .addTextArea((text) => {
+        const debounceKey = `hiddenProviderCommands:${providerId}`;
         text
           .setPlaceholder(copy.placeholder)
           .setValue(getHiddenProviderCommands(this.plugin.settings, providerId).join('\n'))
-          .onChange(async (value) => {
-            await this.plugin.mutateSettings((settings) => {
-              settings.hiddenProviderCommands = {
-                ...settings.hiddenProviderCommands,
-                [providerId]: normalizeHiddenCommandList(value.split(/\r?\n/)),
-              };
+          .onChange((value) => {
+            this.scheduleDebouncedSave(debounceKey, async () => {
+              await this.plugin.mutateSettings((settings) => {
+                settings.hiddenProviderCommands = {
+                  ...settings.hiddenProviderCommands,
+                  [providerId]: normalizeHiddenCommandList(value.split(/\r?\n/)),
+                };
+              });
+              this.plugin.getView()?.updateHiddenProviderCommands();
             });
-            this.plugin.getView()?.updateHiddenProviderCommands();
           });
         text.inputEl.rows = 4;
         text.inputEl.cols = 30;
+        text.inputEl.addEventListener('blur', () => {
+          this.flushPendingDebouncedSaves(debounceKey);
+        });
       });
   }
 
@@ -2139,8 +2142,12 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
         });
       };
 
+      const contextLimitKey = `customContextLimit:${modelId}`;
       inputEl.addEventListener('input', () => {
-        void saveContextLimit();
+        this.scheduleDebouncedSave(contextLimitKey, saveContextLimit);
+      });
+      inputEl.addEventListener('blur', () => {
+        this.flushPendingDebouncedSaves(contextLimitKey);
       });
       aliasInputEl.addEventListener('blur', () => {
         void saveAlias();

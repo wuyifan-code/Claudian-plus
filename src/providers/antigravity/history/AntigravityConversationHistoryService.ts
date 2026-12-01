@@ -167,15 +167,20 @@ export class AntigravityConversationHistoryService implements ProviderConversati
       return;
     }
 
-    const records = await this.store.readRecords(vaultPath, conversationId);
-    const hydrationKey = `${conversationId}::${records.length}::${records[records.length - 1]?.key ?? ''}`;
+    const signature = await this.store.getCacheSignature(vaultPath, conversationId);
+    if (!signature) {
+      this.hydratedKeys.delete(conversation.id);
+      return;
+    }
+    const fastKey = `${conversationId}::${signature}`;
     if (
       conversation.messages.length > 0
-      && this.hydratedKeys.get(conversation.id) === hydrationKey
+      && this.hydratedKeys.get(conversation.id) === fastKey
     ) {
       return;
     }
 
+    const records = await this.store.readRecords(vaultPath, conversationId);
     const messages = mapAntigravityRecordsToMessages(records);
     if (messages.length === 0) {
       // Cache missing or empty: keep whatever bodies exist so history degrades
@@ -184,7 +189,7 @@ export class AntigravityConversationHistoryService implements ProviderConversati
       return;
     }
     conversation.messages = messages;
-    this.hydratedKeys.set(conversation.id, hydrationKey);
+    this.hydratedKeys.set(conversation.id, fastKey);
   }
 
   /**

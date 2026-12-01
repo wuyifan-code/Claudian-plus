@@ -1,13 +1,26 @@
 import type { AcpRequestPermissionRequest } from '@/providers/acp';
+import { registerBuiltInProviders } from '@/providers/index';
 import { KimiChatRuntime } from '@/providers/kimi/runtime/KimiChatRuntime';
 
-function createMockPlugin(settings: Record<string, unknown> = {}): any {
+function createMockPlugin(settings: Record<string, unknown> = {}, overrides: Record<string, unknown> = {}): any {
   return {
+    app: {
+      vault: {
+        adapter: {
+          basePath: '/tmp/kimi-vault',
+        },
+      },
+    },
+    getConsciousnessInjectionText: jest.fn().mockResolvedValue(null),
+    getMemoryInjectionText: jest.fn().mockResolvedValue(null),
+    getResolvedProviderCliPath: jest.fn().mockResolvedValue('/usr/local/bin/kimi'),
+    getResponseFormatInjectionText: jest.fn().mockResolvedValue(null),
     settings: {
       permissionMode: 'normal',
       ...settings,
     },
     manifest: { version: '0.0.0-test' },
+    ...overrides,
   };
 }
 
@@ -31,6 +44,10 @@ function createPermissionRequest(
 }
 
 describe('KimiChatRuntime', () => {
+  beforeAll(() => {
+    registerBuiltInProviders();
+  });
+
   it('auto-approves with allow-once in YOLO mode without invoking the approval callback', async () => {
     const runtime = new KimiChatRuntime(createMockPlugin({ permissionMode: 'yolo' }));
     const approvalCallback = jest.fn();
@@ -71,5 +88,43 @@ describe('KimiChatRuntime', () => {
       },
     });
     expect(approvalCallback).toHaveBeenCalledTimes(1);
+  });
+
+  it('injects global memory inside <system_context> on Kimi prompt blocks', async () => {
+    const plugin = createMockPlugin(
+      {
+        providerConfigs: {
+          kimi: { enabled: true },
+        },
+      },
+      {
+        getMemoryInjectionText: jest.fn().mockResolvedValue(
+          '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Answer in Chinese.\n</global_memory>',
+        ),
+      },
+    );
+    const runtime = new KimiChatRuntime(plugin);
+    const promptSpy = jest.fn().mockResolvedValue({ userMessageId: 'u-kimi-1' });
+    jest.spyOn(runtime, 'ensureReady').mockResolvedValue(true);
+    jest.spyOn(runtime as any, 'applySelectedModel').mockResolvedValue(undefined);
+    (runtime as any).ready = true;
+    (runtime as any).sessionId = 'kimi-session-1';
+    (runtime as any).connection = { prompt: promptSpy };
+
+    const turn = runtime.prepareTurn({ text: 'Check repo' });
+    const chunks: unknown[] = [];
+    for await (const chunk of runtime.query(turn)) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toContainEqual({ type: 'done' });
+    expect(turn.request.text).toBe('Check repo');
+    expect(turn.prompt).not.toContain('<system_context>');
+    expect(promptSpy).toHaveBeenCalledTimes(1);
+    const promptBlocks = promptSpy.mock.calls[0][0].prompt as Array<{ type: string; text?: string }>;
+    const textPayload = promptBlocks.map(block => block.text ?? '').join('\n');
+    expect(textPayload).toContain('<system_context>');
+    expect(textPayload).toContain('<global_memory path="~/.claudian-plus/MEMORY.md">');
+    expect(textPayload).toContain('Check repo');
   });
 });

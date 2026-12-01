@@ -12,17 +12,16 @@
   flex-direction: column;
   width: 100%;
   min-height: 100%;
-  gap: 12px;
+  gap: var(--claudian-plus-space-md);
 }
 
-.claudian-plus-settings-header,
 .claudian-plus-settings-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
   width: 100%;
   min-width: 0;
-  padding-bottom: 6px;
+  padding-bottom: var(--claudian-plus-space-xs);
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
@@ -54,41 +53,39 @@
 .claudian-plus-settings input.claudian-plus-settings-search-input[type="text"] {
   width: 100%;
   height: 32px;
-  padding: 0 12px 0 32px !important;
+  padding: 0 var(--claudian-plus-space-md) 0 var(--claudian-plus-space-3xl) !important;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--claudian-plus-radius-md);
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font-family: var(--font-interface);
-  font-size: var(--font-ui-small);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font-size: var(--claudian-plus-font-body);
+  transition: border-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-settings-search-input:focus {
   border-color: var(--interactive-accent) !important;
-  box-shadow: 0 0 0 1px var(--interactive-accent) !important;
+  box-shadow: var(--claudian-plus-shadow-focus) !important;
   outline: none;
 }
 
 /* ── Primary Tier: Segmented Control Bar ── */
-.claudian-plus-settings-nav,
 .claudian-plus-settings-tree {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 2px;
+  gap: var(--claudian-plus-space-2xs);
   width: 100% !important;
-  padding: 3px;
+  padding: var(--claudian-plus-space-xs);
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 9px;
+  border-radius: var(--claudian-plus-radius-md);
   box-sizing: border-box;
   overflow-x: auto;
   scrollbar-width: none;
   flex-wrap: nowrap;
 }
 
-.claudian-plus-settings-nav::-webkit-scrollbar,
 .claudian-plus-settings-tree::-webkit-scrollbar {
   display: none;
 }
@@ -105,25 +102,25 @@ button.claudian-plus-settings-tree-item {
   height: 28px;
   min-height: 28px;
   max-height: 28px;
-  padding: 0 6px;
+  padding: 0 var(--claudian-plus-space-xs);
   border: 0 !important;
-  border-radius: 6px;
+  border-radius: var(--claudian-plus-radius-sm);
   background-color: transparent !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--text-muted) !important;
   font-family: var(--font-interface);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 500;
   text-align: center;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--claudian-plus-space-xs);
   margin: 0;
   line-height: 1;
 }
@@ -164,8 +161,8 @@ button.claudian-plus-settings-tree-item {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  padding: 4px 2px;
+  gap: var(--claudian-plus-space-xs);
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-2xs);
   overflow-x: auto;
   scrollbar-width: none;
   flex-wrap: nowrap;
@@ -182,19 +179,19 @@ button.claudian-plus-settings-subnav-item {
   height: 25px !important;
   min-height: 25px !important;
   max-height: 25px !important;
-  padding: 0 12px !important;
-  border-radius: 999px !important;
+  padding: 0 var(--claudian-plus-space-md) !important;
+  border-radius: var(--claudian-plus-radius-full) !important;
   border: 1px solid var(--background-modifier-border) !important;
   background-color: var(--background-secondary) !important;
   background: var(--background-secondary) !important;
   box-shadow: none !important;
   color: var(--text-muted) !important;
   font-family: var(--font-interface);
-  font-size: 11.5px;
+  font-size: var(--claudian-plus-font-2xs);
   font-weight: 500;
   cursor: pointer;
   user-select: none;
-  transition: all 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -215,28 +212,28 @@ button.claudian-plus-settings-subnav-item {
   color: var(--text-on-accent) !important;
   border-color: var(--interactive-accent) !important;
   font-weight: 600;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--interactive-accent) 25%, transparent) !important;
+  box-shadow: var(--claudian-plus-shadow-accent) !important;
 }
 
 /* ── Search Results Overlay ── */
 .claudian-plus-settings-search-results {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--claudian-plus-space-2xs);
   max-height: 240px;
   overflow-y: auto;
-  padding: 4px;
+  padding: var(--claudian-plus-space-xs);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--claudian-plus-radius-sm, 6px);
+  border-radius: var(--claudian-plus-radius-sm);
   background: var(--background-primary);
 }
 
 .claudian-plus-settings-search-result-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
-  border-radius: var(--claudian-plus-radius-xs, 4px);
+  gap: var(--claudian-plus-space-2xs);
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
+  border-radius: var(--claudian-plus-radius-xs);
   background: transparent;
   cursor: pointer;
 }
@@ -247,13 +244,13 @@ button.claudian-plus-settings-subnav-item {
 
 .claudian-plus-settings-search-result-name {
   color: var(--text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-font-body);
   font-weight: var(--font-medium);
 }
 
 .claudian-plus-settings-search-result-crumb {
   color: var(--text-faint);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
 }
 
 /* ── Content Pane ── */
@@ -261,13 +258,13 @@ button.claudian-plus-settings-subnav-item {
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
-  padding: 2px 2px 32px 2px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-2xs) var(--claudian-plus-space-3xl) var(--claudian-plus-space-2xs);
 }
 
 @keyframes claudian-plus-flash-highlight {
   0% {
     background-color: var(--background-modifier-hover);
-    box-shadow: 0 0 0 2px var(--interactive-accent);
+    box-shadow: var(--claudian-plus-shadow-focus-strong);
   }
   100% {
     background-color: transparent;

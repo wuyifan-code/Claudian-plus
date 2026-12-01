@@ -1,3 +1,5 @@
+import '@/providers';
+
 import { createMockEl } from '@test/helpers/mockElement';
 import type { App, Plugin } from 'obsidian';
 
@@ -33,6 +35,7 @@ describe('ClaudianPlusSettingTab Shell', () => {
         settingsLastCategory: 'general',
         locale: 'en',
         memoryEnabled: true,
+        memoryMaxLines: 200,
         consciousnessEnabled: true,
         consciousnessAutoMemory: true,
       },
@@ -41,6 +44,39 @@ describe('ClaudianPlusSettingTab Shell', () => {
         cb(plugin.settings);
       }),
       getAllViews: () => [],
+      getGlobalMemoryStore: (() => {
+        const store = {
+          filePath: '/home/test/.claudian-plus/MEMORY.md',
+          getDisplayPath: () => '~/.claudian-plus/MEMORY.md',
+          loadRaw: jest.fn().mockResolvedValue('- Prefer concise answers\n'),
+          readForPrompt: jest.fn().mockResolvedValue({
+            content: '- Prefer concise answers',
+            totalLines: 1,
+            keptLines: 1,
+            truncated: false,
+            entryCount: 1,
+          }),
+          saveRaw: jest.fn().mockResolvedValue({
+            content: '',
+            totalLines: 0,
+            keptLines: 0,
+            truncated: false,
+            entryCount: 0,
+          }),
+          clear: jest.fn().mockResolvedValue({
+            previousContent: '- Prefer concise answers\n',
+            snapshot: { content: '', totalLines: 0, keptLines: 0, truncated: false, entryCount: 0 },
+          }),
+          restoreContent: jest.fn().mockResolvedValue({
+            content: '- Prefer concise answers',
+            totalLines: 1,
+            keptLines: 1,
+            truncated: false,
+            entryCount: 1,
+          }),
+        };
+        return () => store;
+      })(),
       getMemoryStore: () => ({
         filePath: '.claudian-plus/memory.md',
         load: jest.fn().mockResolvedValue([]),
@@ -186,21 +222,20 @@ describe('ClaudianPlusSettingTab Shell', () => {
     expect(searchResults?.hasClass('claudian-plus-hidden')).toBe(true);
   });
 
-  it('renders memory and consciousness settings with inspection buttons', () => {
+  it('renders global memory category controls', async () => {
+    plugin.settings.settingsLastCategory = 'memory';
     const container = createMockEl();
     Object.defineProperty(tab, 'containerEl', { value: container });
 
     tab.display();
+    await new Promise<void>(resolve => setImmediate(resolve));
 
     const memoryItem = container.querySelector('[data-category-id="memory"]');
-    expect(memoryItem).not.toBeNull();
-    memoryItem?.click();
-
     expect(memoryItem?.hasClass('is-active')).toBe(true);
-    expect(plugin.settings.settingsLastCategory).toBe('memory');
-
-    // Verify search entries or setting elements are rendered in content pane
-    const contentPane = container.querySelector('.claudian-plus-settings-content-pane');
-    expect(contentPane).not.toBeNull();
+    expect(container.querySelector('.claudian-plus-settings-card-header')).not.toBeNull();
+    expect((plugin as any).getGlobalMemoryStore().readForPrompt).toHaveBeenCalledWith({
+      maxLines: 200,
+      maxChars: 6000,
+    });
   });
 });

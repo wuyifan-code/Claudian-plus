@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import * as fs from 'node:fs';
+import type * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -277,37 +277,6 @@ export async function createPiForkSessionFile(
   };
 }
 
-export function findPiSessionFile(
-  sessionIdOrFile: string,
-  cwd?: string | null,
-  sessionDir?: string | null,
-): string | null {
-  const trimmed = sessionIdOrFile.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  if (path.isAbsolute(trimmed) && fileExists(trimmed)) {
-    return trimmed;
-  }
-
-  const roots = resolvePiSearchRoots(sessionDir, cwd);
-
-  for (const root of roots) {
-    const direct = path.join(root, trimmed.endsWith('.jsonl') ? trimmed : `${trimmed}.jsonl`);
-    if (fileExists(direct)) {
-      return direct;
-    }
-
-    const found = findSessionFileInRoot(root, trimmed);
-    if (found) {
-      return found;
-    }
-  }
-
-  return null;
-}
-
 function resolvePiSearchRoots(sessionDir?: string | null, cwd?: string | null): string[] {
   return [
     sessionDir,
@@ -356,24 +325,7 @@ export async function findPiSessionFileAsync(
   return null;
 }
 
-/** Searches exactly one caller-owned root without adding implicit fallback roots. */
-export function findPiSessionFileInRoot(
-  sessionId: string,
-  root: string,
-): string | null {
-  const trimmed = sessionId.trim();
-  if (!trimmed || path.isAbsolute(trimmed) || /[\\/]/.test(trimmed)) {
-    return null;
-  }
-
-  const direct = path.join(root, trimmed.endsWith('.jsonl') ? trimmed : `${trimmed}.jsonl`);
-  if (fileExists(direct)) {
-    return direct;
-  }
-  return findSessionFileInRoot(root, trimmed);
-}
-
-/** Async variant of findPiSessionFileInRoot for non-blocking hydration paths. */
+/** Async search within one caller-owned root without adding implicit fallback roots. */
 export async function findPiSessionFileInRootAsync(
   sessionId: string,
   root: string,
@@ -740,56 +692,6 @@ const DEFAULT_SEARCH_MAX_DEPTH = 8;
 const DEFAULT_SEARCH_MAX_ENTRIES = 5000;
 const DEFAULT_SEARCH_TIMEOUT_MS = 5000;
 
-function findSessionFileInRoot(root: string, sessionId: string): string | null {
-  return findSessionFileInRootBounded(root, sessionId, {
-    maxDepth: DEFAULT_SEARCH_MAX_DEPTH,
-    maxEntries: DEFAULT_SEARCH_MAX_ENTRIES,
-    deadline: Infinity,
-    scanned: 0,
-  });
-}
-
-function findSessionFileInRootBounded(
-  root: string,
-  sessionId: string,
-  state: SessionFileSearchState,
-  depth = 0,
-): string | null {
-  if (depth > state.maxDepth || state.scanned >= state.maxEntries || Date.now() >= state.deadline) {
-    return null;
-  }
-
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(root, { withFileTypes: true });
-  } catch {
-    return null;
-  }
-
-  for (const entry of entries) {
-    state.scanned += 1;
-    if (state.scanned >= state.maxEntries || Date.now() >= state.deadline) {
-      return null;
-    }
-
-    const candidate = path.join(root, entry.name);
-    if (entry.isDirectory()) {
-      const nested = findSessionFileInRootBounded(candidate, sessionId, state, depth + 1);
-      if (nested) {
-        return nested;
-      }
-    } else if (
-      entry.isFile()
-      && entry.name.endsWith('.jsonl')
-      && entry.name.includes(sessionId)
-    ) {
-      return candidate;
-    }
-  }
-
-  return null;
-}
-
 export async function findSessionFileInRootAsync(
   root: string,
   sessionId: string,
@@ -843,14 +745,6 @@ async function findSessionFileInRootAsyncBounded(
   }
 
   return null;
-}
-
-function fileExists(filePath: string): boolean {
-  try {
-    return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
-  } catch {
-    return false;
-  }
 }
 
 function getTimestamp(value: unknown): number {

@@ -5,13 +5,13 @@
   color: var(--text-normal);
   border: 1px solid var(--background-modifier-border-focus);
   border-radius: var(--claudian-plus-radius-full);
-  font-size: 11.5px;
+  font-size: var(--claudian-plus-font-2xs);
   font-weight: 500;
-  padding: 2px 8px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  transition: all 0.15s ease-in-out;
+  gap: var(--claudian-plus-space-xs);
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast), opacity var(--claudian-plus-transition-fast);
   cursor: pointer;
   max-width: 100%;
 }

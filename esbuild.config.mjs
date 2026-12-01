@@ -8,7 +8,6 @@ import {
   mkdirSync,
   promises as fsPromises,
   readFileSync,
-  rmSync,
 } from 'fs';
 import rendererSafeUnrefHelpers from './scripts/rendererSafeUnref.js';
 import { bundleNodeWebSocket } from './scripts/nodeWebSocket.mjs';
@@ -112,7 +111,7 @@ const patchSdkImportMeta = {
   setup(build) {
     build.onLoad(
       {
-        filter: /[\\/]node_modules[\\/](?:@openai[\\/]codex-sdk[\\/]dist[\\/]index\.js|@anthropic-ai[\\/]claude-agent-sdk[\\/]sdk\.mjs)$/,
+        filter: /[\\/]node_modules[\\/]@anthropic-ai[\\/]claude-agent-sdk[\\/]sdk\.mjs$/,
       },
       async (args) => {
         const contents = await fsPromises.readFile(args.path, 'utf8');
@@ -136,6 +135,8 @@ function createPatchRendererUnsafeUnref(outputPaths) {
           if (!existsSync(outputPath)) continue;
           const bundlePath = path.join(process.cwd(), outputPath);
           const originalContents = await fsPromises.readFile(bundlePath, 'utf8');
+          if (!originalContents.includes('.unref(')) continue;
+
           const patchedBundle = patchRendererUnsafeUnrefSites(originalContents);
 
           if (patchedBundle.contents !== originalContents) {

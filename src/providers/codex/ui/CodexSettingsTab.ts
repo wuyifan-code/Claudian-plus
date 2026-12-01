@@ -1,12 +1,11 @@
-import * as fs from 'fs';
 import { Notice, Setting } from 'obsidian';
 
 import type { ProviderSettingsTabRenderer } from '../../../core/providers/types';
 import { t } from '../../../i18n/i18n';
+import { createDebouncedAsyncRunner, validateCliFilePath } from '../../../shared/settings/cliPathResolver';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import { getHostnameKey } from '../../../utils/env';
-import { expandHomePath } from '../../../utils/path';
 import { getCodexWorkspaceServices } from '../app/CodexWorkspaceServices';
 import { getDefaultCodexModel } from '../models';
 import { isWindowsStyleCliReference } from '../runtime/CodexBinaryLocator';
@@ -102,7 +101,7 @@ export const codexSettingsTabRenderer: ProviderSettingsTabRenderer = {
       cls: 'claudian-plus-cli-path-validation claudian-plus-setting-validation claudian-plus-setting-validation-error claudian-plus-hidden',
     });
 
-    const validatePath = (value: string): string | null => {
+    const validatePath = async (value: string): Promise<string | null> => {
       const trimmed = value.trim();
       if (!trimmed) return null;
 
@@ -113,20 +112,17 @@ export const codexSettingsTabRenderer: ProviderSettingsTabRenderer = {
         return null;
       }
 
-      const expandedPath = expandHomePath(trimmed);
-
-      if (!fs.existsSync(expandedPath)) {
-        return t('settings.cliPath.validation.notExist');
-      }
-      const stat = fs.statSync(expandedPath);
-      if (!stat.isFile()) {
+      const resolution = await validateCliFilePath(trimmed);
+      if (resolution.error === 'not-a-file') {
         return t('settings.cliPath.validation.isDirectory');
+      }
+      if (resolution.error) {
+        return t('settings.cliPath.validation.notExist');
       }
       return null;
     };
 
-    const updateCliPathValidation = (value: string, inputEl?: HTMLInputElement): boolean => {
-      const error = validatePath(value);
+    const applyCliPathValidation = (error: string | null, inputEl?: HTMLInputElement): boolean => {
       if (error) {
         validationEl.setText(error);
         validationEl.toggleClass('claudian-plus-hidden', false);
@@ -148,25 +144,13 @@ export const codexSettingsTabRenderer: ProviderSettingsTabRenderer = {
     let wslDistroSettingEl: HTMLElement | null = null;
     let wslDistroInputEl: HTMLInputElement | null = null;
 
-    const refreshInstallationMethodUI = (): void => {
-      const cliCopy = getCliPathCopy();
-      cliPathSetting.setDesc(cliCopy.desc);
-      if (cliPathInputEl) {
-        cliPathInputEl.placeholder = cliCopy.placeholder;
-        updateCliPathValidation(cliPathInputEl.value, cliPathInputEl);
+    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
+      const error = await validatePath(value);
+      if (!cliPathRunner.isLatest(generation)) {
+        return;
       }
-      if (wslDistroSettingEl) {
-        wslDistroSettingEl.toggleClass('claudian-plus-hidden', installationMethod !== 'wsl');
-      }
-      if (wslDistroInputEl) {
-        wslDistroInputEl.disabled = installationMethod !== 'wsl';
-      }
-    };
-
-    const persistCliPath = async (value: string): Promise<boolean> => {
-      const isValid = updateCliPathValidation(value, cliPathInputEl ?? undefined);
-      if (!isValid) {
-        return false;
+      if (!applyCliPathValidation(error, cliPathInputEl ?? undefined)) {
+        return;
       }
 
       const trimmed = value.trim();
@@ -180,7 +164,30 @@ export const codexSettingsTabRenderer: ProviderSettingsTabRenderer = {
         updateCodexProviderSettings(settings, { cliPathsByHost: { ...cliPathsByHost } });
       });
       await context.plugin.recycleProviderRuntimes?.('codex');
-      return true;
+    });
+
+    const refreshCliPathValidation = async (value: string, inputEl?: HTMLInputElement): Promise<void> => {
+      const generation = cliPathRunner.nextGeneration();
+      const error = await validatePath(value);
+      if (!cliPathRunner.isLatest(generation)) {
+        return;
+      }
+      applyCliPathValidation(error, inputEl);
+    };
+
+    const refreshInstallationMethodUI = (): void => {
+      const cliCopy = getCliPathCopy();
+      cliPathSetting.setDesc(cliCopy.desc);
+      if (cliPathInputEl) {
+        cliPathInputEl.placeholder = cliCopy.placeholder;
+        void refreshCliPathValidation(cliPathInputEl.value, cliPathInputEl);
+      }
+      if (wslDistroSettingEl) {
+        wslDistroSettingEl.toggleClass('claudian-plus-hidden', installationMethod !== 'wsl');
+      }
+      if (wslDistroInputEl) {
+        wslDistroInputEl.disabled = installationMethod !== 'wsl';
+      }
     };
 
     const currentValue = codexSettings.cliPathsByHost[hostnameKey] || '';
@@ -189,13 +196,16 @@ export const codexSettingsTabRenderer: ProviderSettingsTabRenderer = {
       text
         .setPlaceholder(getCliPathCopy().placeholder)
         .setValue(currentValue)
-        .onChange(async (value) => {
-          await persistCliPath(value);
+        .onChange((value) => {
+          cliPathRunner.schedule(value);
         });
       text.inputEl.addClass('claudian-plus-settings-cli-path-input');
       cliPathInputEl = text.inputEl;
+      text.inputEl.addEventListener?.('blur', () => {
+        void cliPathRunner.flush(text.inputEl.value);
+      });
 
-      updateCliPathValidation(currentValue, text.inputEl);
+      void refreshCliPathValidation(currentValue, text.inputEl);
     });
 
     if (isWindowsHost) {

@@ -1,11 +1,13 @@
-import { type ButtonComponent, Notice, Setting } from 'obsidian';
+import { type ButtonComponent, Notice, Setting, type TextComponent } from 'obsidian';
 
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type { ProviderSettingsTabRenderer } from '../../../core/providers/types';
-import { localeText } from '../../../i18n/i18n';
+import { localeText, t } from '../../../i18n/i18n';
+import { feedbackBus } from '../../../shared/feedback/FeedbackBus';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import { getHostnameKey } from '../../../utils/env';
+import { detectDshDesktopInstall } from '../runtime/DshDesktopInstall';
 import { getDshProviderSettings, updateDshProviderSettings } from '../settings';
 
 export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
@@ -13,31 +15,70 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
     const settings = context.plugin.settings as unknown as Record<string, unknown>;
     const current = getDshProviderSettings(settings);
     let refreshButton: ButtonComponent | undefined;
+    let pathText: TextComponent | undefined;
     new Setting(container)
       .setName(localeText('启用 DeepSeek Harness', 'Enable DeepSeek Harness'))
-      .setDesc(localeText('使用已安装的 DeepSeek Harness CLI 及其原生配置。', 'Use the installed DeepSeek Harness CLI and its native configuration.'))
+      .setDesc(localeText(
+        '使用本机安装的 DeepSeek Harness（桌面端或 npm CLI）及其原生配置。',
+        'Use the installed DeepSeek Harness (Desktop app or npm CLI) and its native configuration.',
+      ))
       .addToggle(toggle => toggle.setValue(current.enabled).onChange(async value => {
         await applyProviderEnablementToggle(context, toggle, 'dsh', value);
         refreshButton?.setDisabled(!getDshProviderSettings(settings).enabled);
       }));
 
     new Setting(container)
-      .setName(localeText('CLI 路径', 'CLI path'))
-      .setDesc(localeText('此电脑上的可选 CLI 路径。留空则使用 PATH 中的 dsh。', 'Optional DeepSeek Harness executable path for this computer. Leave empty to use dsh from PATH.'))
-      .addText(text => text
-        .setValue(current.cliPathsByHost[getHostnameKey()] ?? current.cliPath)
-        .setPlaceholder(localeText('留空以使用 dsh', 'Leave empty to use dsh'))
-        .onChange(async value => {
-          await context.plugin.mutateSettings(bag => {
-            const paths = { ...getDshProviderSettings(bag).cliPathsByHost };
-            if (value.trim()) paths[getHostnameKey()] = value.trim();
-            else delete paths[getHostnameKey()];
-            updateDshProviderSettings(bag, { cliPath: '', cliPathsByHost: paths, models: [] });
+      .setName(localeText('安装路径', 'Installation path'))
+      .setDesc(localeText(
+        '桌面安装目录、桌面可执行文件，或 npm dsh 路径。留空则先找桌面安装，再退回 PATH 中的 dsh。',
+        'Desktop installation directory, Desktop executable, or npm dsh path. Leave empty to detect the Desktop app first, then fall back to dsh on PATH.',
+      ))
+      .addText(text => {
+        pathText = text;
+        text
+          .setValue(current.cliPathsByHost[getHostnameKey()] ?? current.cliPath)
+          .setPlaceholder(localeText('留空以自动检测', 'Leave empty to auto-detect'))
+          .onChange(async value => {
+            await context.plugin.mutateSettings(bag => {
+              const paths = { ...getDshProviderSettings(bag).cliPathsByHost };
+              if (value.trim()) paths[getHostnameKey()] = value.trim();
+              else delete paths[getHostnameKey()];
+              updateDshProviderSettings(bag, { cliPath: '', cliPathsByHost: paths, models: [] });
+            });
+            ProviderWorkspaceRegistry.getCliResolver('dsh')?.reset();
+            await context.plugin.recycleProviderRuntimes?.('dsh');
+            context.refreshModelSelectors();
           });
+      })
+      .addButton(button => button.setButtonText(t('settings.cliPath.autoDetect')).onClick(async () => {
+        button.setDisabled(true);
+        try {
+          const install = await detectDshDesktopInstall();
+          if (!install) {
+            feedbackBus.info(
+              'dsh.desktop.missing',
+              'No DeepSeek Harness Desktop installation was found. Enter its directory manually.',
+            );
+            return;
+          }
+          await context.plugin.mutateSettings(bag => {
+            updateDshProviderSettings(bag, {
+              cliPath: '', cliPathsByHost: { ...getDshProviderSettings(bag).cliPathsByHost, [getHostnameKey()]: install.root },
+              models: [],
+            });
+          });
+          pathText?.setValue(install.root);
           ProviderWorkspaceRegistry.getCliResolver('dsh')?.reset();
           await context.plugin.recycleProviderRuntimes?.('dsh');
           context.refreshModelSelectors();
-        }));
+          feedbackBus.success(
+            'dsh.desktop.found',
+            `Found DeepSeek Harness ${install.version ?? ''}`.trim(),
+          );
+        } finally {
+          button.setDisabled(false);
+        }
+      }));
 
     new Setting(container)
       .setName(localeText('启动超时（毫秒）', 'Startup timeout (ms)'))
@@ -51,8 +92,8 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
     new Setting(container)
       .setName(localeText('原生模型目录', 'Native model catalog'))
       .setDesc(localeText(
-        '从原生服务刷新模型。此插件启动 CLI 的 web profile（dsh --profile web），其提供商和凭证需在该原生配置中单独设置，与桌面应用的配置相互独立。',
-        'Refresh models from the native host. This plugin boots the CLI web profile (`dsh --profile web`); its providers and credentials are configured there and are separate from the Desktop app profile.',
+        '从原生服务刷新模型。插件启动桌面安装自带的运行时（自带 Node，无需额外安装），并沿用桌面配置里的提供商与默认模型；凭证仍由 DeepSeek Harness 管理。',
+        'Refresh models from the native host. This plugin boots the runtime shipped with the Desktop app (no extra Node install) and inherits the providers and default model from the Desktop configuration; credentials stay managed by DeepSeek Harness.',
       ))
       .addButton(button => {
         refreshButton = button;
@@ -76,7 +117,7 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
     renderEnvironmentSettingsSection({
       container, plugin: context.plugin, scope: 'provider:dsh',
       name: localeText('DeepSeek Harness 环境变量', 'DeepSeek Harness environment variables'),
-      desc: localeText('传递给 DeepSeek Harness 的环境变量。原生配置和凭证由 CLI 管理。', 'Environment variables passed to DeepSeek Harness. Native profiles and credentials remain managed by the CLI.'),
+      desc: localeText('传递给 DeepSeek Harness 的环境变量。原生配置和凭证由 DeepSeek Harness 管理。', 'Environment variables passed to DeepSeek Harness. Native profiles and credentials remain managed by DeepSeek Harness.'),
       placeholder: 'DSH_HOME=/path/to/deepseek-harness',
     });
   },

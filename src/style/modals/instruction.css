@@ -6,61 +6,61 @@
 }
 
 .claudian-plus-instruction-section {
-  margin-bottom: 16px;
+  margin-bottom: var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-instruction-label {
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 500;
   color: var(--text-muted);
-  margin-bottom: 6px;
+  margin-bottom: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-instruction-original {
-  padding: 8px 10px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   background: var(--background-secondary);
   border-radius: var(--claudian-plus-radius-sm);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   color: var(--text-muted);
   font-style: normal;
   white-space: pre-wrap;
 }
 
 .claudian-plus-instruction-refined {
-  padding: 12px 0;
+  padding: var(--claudian-plus-space-md) 0;
   background: transparent;
   border: 0;
   border-top: 1px solid var(--background-modifier-border);
   border-radius: 0;
   font-family: var(--font-text);
-  font-size: 14px;
+  font-size: var(--claudian-plus-font-body-md);
   color: var(--text-normal);
   line-height: 1.6;
   white-space: pre-wrap;
 }
 
 .claudian-plus-instruction-clarification {
-  padding: 12px 0;
+  padding: var(--claudian-plus-space-md) 0;
   background: transparent;
   border: 0;
   border-top: 1px solid var(--background-modifier-border);
   border-radius: 0;
   font-family: var(--font-text);
-  font-size: 14px;
+  font-size: var(--claudian-plus-font-body-md);
   color: var(--text-normal);
   line-height: 1.6;
   white-space: pre-wrap;
 }
 
 .claudian-plus-instruction-edit-container {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-instruction-edit-textarea {
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   font-family: var(--font-text);
-  font-size: 14px;
+  font-size: var(--claudian-plus-font-body-md);
   line-height: 1.5;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-sm);
@@ -68,20 +68,20 @@
   color: var(--text-normal);
   resize: vertical;
   min-height: 80px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-instruction-edit-textarea:focus {
   outline: none;
   border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 1px var(--interactive-accent);
+  box-shadow: var(--claudian-plus-shadow-focus);
 }
 
 .claudian-plus-instruction-response-textarea {
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   font-family: var(--font-text);
-  font-size: 14px;
+  font-size: var(--claudian-plus-font-body-md);
   line-height: 1.5;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-sm);
@@ -89,32 +89,32 @@
   color: var(--text-normal);
   resize: vertical;
   min-height: 60px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-instruction-response-textarea:focus {
   outline: none;
   border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 1px var(--interactive-accent);
+  box-shadow: var(--claudian-plus-shadow-focus);
 }
 
 .claudian-plus-instruction-buttons {
   display: flex;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
   justify-content: flex-end;
-  margin-top: 20px;
-  padding-top: 12px;
+  margin-top: var(--claudian-plus-space-xl);
+  padding-top: var(--claudian-plus-space-md);
   border-top: 1px solid var(--background-modifier-border);
 }
 
 .claudian-plus-instruction-btn {
-  padding: 6px 14px;
-  font-size: 13px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-md);
+  font-size: var(--claudian-plus-font-body);
   border: 1px solid transparent;
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   font-weight: 500;
-  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  transition: background var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast), opacity var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-instruction-reject-btn {
@@ -153,8 +153,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 20px;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-xl);
   color: var(--text-muted);
 }
 
@@ -169,10 +169,10 @@
 
 /* Instruction modal content sections */
 .claudian-plus-instruction-content-section {
-  margin: 8px 0;
+  margin: var(--claudian-plus-space-sm) 0;
 }
 
 .claudian-plus-instruction-clarification-section,
 .claudian-plus-instruction-confirmation-section {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }

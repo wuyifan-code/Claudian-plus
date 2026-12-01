@@ -44,4 +44,30 @@ describe('ThinkingBlockRenderer timer cleanup', () => {
     expect(state.timerWindow).toBeNull();
     expect(state.timerInterval).toBeNull();
   });
+
+  it('destroys the animated blob engine after the celebrate beat on finalize', () => {
+    jest.useFakeTimers();
+    try {
+      const destroy = jest.fn();
+      const setState = jest.fn();
+      const timerWin = {
+        clearInterval: jest.fn(),
+        setTimeout: globalThis.setTimeout.bind(globalThis),
+        clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      } as unknown as Window;
+      const state = createThinkingState(1);
+      state.timerWindow = timerWin;
+      state.blobEngine = { destroy, setState } as unknown as ThinkingBlockState['blobEngine'];
+
+      finalizeThinkingBlock(state);
+      expect(setState).toHaveBeenCalledWith('celebrate');
+      expect(destroy).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(1200);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(state.blobEngine).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

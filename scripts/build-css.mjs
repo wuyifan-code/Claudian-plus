@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'fs';
 import { join, dirname, resolve, relative } from 'path';
 import { fileURLToPath } from 'url';
+import { transformSync } from 'esbuild';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -111,7 +112,10 @@ function build() {
     process.exit(1);
   }
 
-  const output = parts.join('\n');
+  const { code: output } = transformSync(parts.join('\n'), {
+    loader: 'css',
+    minify: true,
+  });
   writeFileSync(OUTPUT, output);
 }
 

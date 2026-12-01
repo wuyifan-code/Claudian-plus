@@ -429,6 +429,24 @@ describe('ModelSelector', () => {
     expect(options[1].querySelector('.claudian-plus-model-provider-icon')).toBeNull();
     expect(options[2].querySelector('.claudian-plus-model-provider-icon')).not.toBeNull();
   });
+
+  it('reads active capabilities once per render rather than once per model option row', () => {
+    const manyModels = Array.from({ length: 20 }, (_, i) => ({
+      value: `model-${i}`,
+      label: `Model ${i}`,
+      group: 'GroupA',
+    }));
+    const uiConfig = createMockUIConfig();
+    uiConfig.getModelOptions.mockReturnValue(manyModels);
+    callbacks.getUIConfig.mockReturnValue(uiConfig);
+    callbacks.getCapabilities.mockClear();
+    uiConfig.getModelOptions.mockClear();
+
+    selector.renderOptions();
+
+    expect(callbacks.getCapabilities).toHaveBeenCalledTimes(1);
+    expect(uiConfig.getModelOptions).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ModeSelector', () => {

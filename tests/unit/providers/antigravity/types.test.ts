@@ -123,7 +123,7 @@ describe('antigravity session state helpers', () => {
   });
 
   describe('ANTIGRAVITY_PROVIDER_CAPABILITIES', () => {
-    it('stays conservative until protocol evidence lands', () => {
+    it('reflects verified capabilities including per-turn reasoning effort control', () => {
       expect(ANTIGRAVITY_PROVIDER_CAPABILITIES).toMatchObject({
         providerId: 'antigravity',
         supportsPersistentRuntime: false,
@@ -136,7 +136,7 @@ describe('antigravity session state helpers', () => {
         supportsInstructionMode: false,
         supportsMcpTools: false,
         supportsTurnSteer: false,
-        reasoningControl: 'none',
+        reasoningControl: 'effort',
       });
     });
   });

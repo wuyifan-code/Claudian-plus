@@ -296,23 +296,3 @@ export function openPluginSettings(app: App): void {
   setting.open();
   setting.openTabById('claudian-plus');
 }
-
-export function openMindSettings(app: App): void {
-  const setting = (app as unknown as {
-    setting?: {
-      open: () => void;
-      openTabById: (id: string) => void;
-      activeTab?: { selectCategory?: (id: string) => void };
-    };
-  }).setting;
-
-  if (!setting) return;
-  setting.open();
-  setting.openTabById('claudian-plus');
-  window.setTimeout(() => {
-    const tab = setting.activeTab;
-    if (tab && typeof tab.selectCategory === 'function') {
-      tab.selectCategory('memory');
-    }
-  }, 50);
-}

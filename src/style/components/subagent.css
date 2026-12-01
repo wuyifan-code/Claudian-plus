@@ -1,28 +1,28 @@
 .claudian-plus-subagent-list {
-  margin: 8px 0;
+  margin: var(--claudian-plus-space-sm) 0;
 }
 
 .claudian-plus-text-block+.claudian-plus-subagent-list {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-subagent-list+.claudian-plus-text-block {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-tool-call+.claudian-plus-subagent-list {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-subagent-list+.claudian-plus-tool-call {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-subagent-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-xs) 0;
   cursor: pointer;
   overflow: hidden;
 }
@@ -42,7 +42,7 @@
 .claudian-plus-subagent-label {
   flex: 1;
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   font-weight: 400;
   color: var(--text-normal);
 }
@@ -71,26 +71,26 @@
 }
 
 .claudian-plus-subagent-content {
-  padding: 4px 0;
-  padding-inline-start: 16px;
-  margin-inline-start: 7px;
+  padding: var(--claudian-plus-space-xs) 0;
+  padding-inline-start: var(--claudian-plus-space-lg);
+  margin-inline-start: var(--claudian-plus-space-sm);
   border-inline-start: 2px solid var(--background-modifier-border);
 }
 
 .claudian-plus-subagent-section {
-  margin: 2px 0 6px;
+  margin: var(--claudian-plus-space-2xs) 0 var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-subagent-section-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   cursor: pointer;
   user-select: none;
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
-  padding: 2px 0;
+  padding: var(--claudian-plus-space-2xs) 0;
 }
 
 .claudian-plus-subagent-section-header:hover {
@@ -103,13 +103,13 @@
 }
 
 .claudian-plus-subagent-section-body {
-  padding-inline-start: 6px;
+  padding-inline-start: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-subagent-prompt-text,
 .claudian-plus-subagent-result-output {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1.4;
   color: var(--text-muted);
   white-space: pre-wrap;
@@ -124,7 +124,7 @@
 .claudian-plus-subagent-tools {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-subagent-tool-item {
@@ -134,10 +134,10 @@
 .claudian-plus-subagent-tool-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   cursor: pointer;
   overflow: hidden;
-  padding: 2px 0;
+  padding: var(--claudian-plus-space-2xs) 0;
 }
 
 .claudian-plus-subagent-tool-header:hover {
@@ -158,7 +158,7 @@
 
 .claudian-plus-subagent-tool-name {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-normal);
   white-space: nowrap;
   flex-shrink: 0;
@@ -166,7 +166,7 @@
 
 .claudian-plus-subagent-tool-summary {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -200,23 +200,23 @@
 }
 
 .claudian-plus-subagent-tool-content {
-  padding: 2px 0 2px 16px;
+  padding: var(--claudian-plus-space-2xs) 0 var(--claudian-plus-space-2xs) var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-subagent-tool-empty {
   color: var(--text-faint);
   font-style: italic;
   font-family: var(--font-monospace);
-  font-size: 12px;
-  padding: 2px 0;
+  font-size: var(--claudian-plus-font-caption);
+  padding: var(--claudian-plus-space-2xs) 0;
 }
 
 .claudian-plus-subagent-status-text {
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   font-family: var(--font-monospace);
   color: var(--text-muted);
   margin-inline-start: auto;
-  padding-inline-start: 8px;
+  padding-inline-start: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-subagent-list.async .claudian-plus-subagent-icon {

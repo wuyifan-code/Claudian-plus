@@ -1,10 +1,25 @@
 
 import { Notice, Setting } from 'obsidian';
 
-import type { ProviderSettingsTabRenderer } from '../../../core/providers/types';
+import { sameStringList } from '../../../core/providers/compareCollections';
+import { getRuntimeEnvironmentVariables } from '../../../core/providers/providerEnvironment';
+import type {
+  ProviderSettingsTabRenderer,
+  ProviderSettingsTabRendererContext,
+} from '../../../core/providers/types';
 import { localeText, t } from '../../../i18n/i18n';
-import { detectCliPath, resolveCliPathInput } from '../../../shared/settings/cliPathResolver';
+import {
+  createDebouncedAsyncRunner,
+  detectCliPath,
+  resolveCliPathInput,
+} from '../../../shared/settings/cliPathResolver';
+import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
+import {
+  type ProviderModelPickerModel,
+  type ProviderModelPickerState,
+  renderProviderModelPicker,
+} from '../../../shared/settings/ProviderModelPicker';
 import { getHostnameKey } from '../../../utils/env';
 import {
   type AntigravityWorkspaceServices,
@@ -13,11 +28,16 @@ import {
 import { formatAntigravityDiagnosticsReport } from '../diagnostics/redactAntigravityDiagnostics';
 import type { AntigravityLastFailure } from '../lastFailure';
 import {
+  type AntigravityBaseModel,
+  buildAntigravityBaseModels,
   DEFAULT_ANTIGRAVITY_MODEL_ID,
+  resolveAntigravityBaseModelRawId,
 } from '../models';
+import { AntigravityModelDiscoveryService } from '../runtime/AntigravityModelDiscoveryService';
 import {
   ANTIGRAVITY_DEFAULT_TIMEOUT_MS,
   getAntigravityProviderSettings,
+  normalizeAntigravityVisibleModels,
   requestAntigravityDiagnosticsRefresh,
   updateAntigravityProviderSettings,
 } from '../settings';
@@ -43,6 +63,9 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
           .setValue(antigravitySettings.enabled)
           .onChange(async (value) => {
             await applyProviderEnablementToggle(context, toggle, 'antigravity', value);
+            if (value) {
+              void workspace?.modelCatalogCoordinator?.ensureFresh('enable-provider');
+            }
           })
       );
 
@@ -51,8 +74,7 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
     });
     let cliPathInputEl: HTMLInputElement | null = null;
 
-    const updateCliPathValidation = (value: string, inputEl?: HTMLInputElement): boolean => {
-      const error = validateCliPath(value);
+    const applyCliPathValidation = (error: string | null, inputEl?: HTMLInputElement): boolean => {
       if (error) {
         validationEl.setText(error);
         validationEl.toggleClass('claudian-plus-hidden', false);
@@ -65,20 +87,45 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
       return true;
     };
 
-    const persistCliPath = async (value: string): Promise<void> => {
-      if (!updateCliPathValidation(value, cliPathInputEl ?? undefined)) {
+    const getEnvPath = (): string | undefined =>
+      getRuntimeEnvironmentVariables(settingsBag, 'antigravity').PATH;
+
+    const persistCliPath = async (value: string, generation?: number): Promise<void> => {
+      const resolution = await resolveCliPathInput(value, 'agy', getEnvPath());
+      if (generation !== undefined && !cliPathRunner.isLatest(generation)) {
+        return;
+      }
+
+      const error = resolution.error ? formatCliPathError(resolution.error) : null;
+      if (!applyCliPathValidation(error, cliPathInputEl ?? undefined)) {
         return;
       }
 
       await context.plugin.mutateSettings((settings) => {
         // Bare command names are normalized to the absolute path the runtime spawns.
         updateAntigravityProviderSettings(settings, {
-          cliPath: resolveCliPathInput(value, 'agy').path ?? '',
+          cliPath: resolution.path ?? '',
         });
       });
       workspace?.cliResolver?.reset();
       await context.plugin.recycleProviderRuntimes?.('antigravity');
       context.refreshModelSelectors();
+      if (getAntigravityProviderSettings(settingsBag).enabled) {
+        void workspace?.modelCatalogCoordinator?.refresh();
+      }
+    };
+
+    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
+      await persistCliPath(value, generation);
+    });
+
+    const validateInitialCliPath = async (value: string, inputEl: HTMLInputElement): Promise<void> => {
+      const generation = cliPathRunner.nextGeneration();
+      const error = await validateCliPath(value, getEnvPath());
+      if (!cliPathRunner.isLatest(generation)) {
+        return;
+      }
+      applyCliPathValidation(error, inputEl);
     };
 
     const agyCliPathSetting = new Setting(container)
@@ -95,15 +142,18 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
             : '/usr/local/bin/agy')
           .setValue(currentValue)
           .onChange((value) => {
-            void persistCliPath(value);
+            cliPathRunner.schedule(value);
           });
         cliPathInputEl = text.inputEl;
-        updateCliPathValidation(currentValue, text.inputEl);
+        text.inputEl.addEventListener?.('blur', () => {
+          void cliPathRunner.flush(text.inputEl.value);
+        });
+        void validateInitialCliPath(currentValue, text.inputEl);
       });
     agyCliPathSetting.addButton((button) => button
       .setButtonText(t('settings.cliPath.autoDetect'))
       .onClick(async () => {
-        const detected = detectCliPath('agy');
+        const detected = await detectCliPath('agy', getEnvPath());
         if (!detected) {
           validationEl.setText(t('settings.cliPath.notOnPath'));
           validationEl.toggleClass('claudian-plus-hidden', false);
@@ -112,10 +162,12 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
         if (cliPathInputEl) {
           cliPathInputEl.value = detected;
         }
-        await persistCliPath(detected);
+        await cliPathRunner.flush(detected);
       }));
 
     new Setting(container).setName(localeText('模型', 'Models')).setHeading();
+
+    renderAntigravityModelPicker(container, context, settingsBag, workspace);
 
     const persistManualModelId = async (value: string): Promise<void> => {
       await context.plugin.mutateSettings((settings) => {
@@ -126,10 +178,7 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container)
       .setName(localeText('手动模型 ID', 'Manual model id'))
-      .setDesc(localeText(
-        '传递给 `agy --model` 的模型 ID；留空默认使用 `gemini-3.8-flash-high`，也可在聊天面板直接选用。',
-        'Model ID passed to `agy --model`. Defaults to `gemini-3.8-flash-high` if empty; can also be selected in the chat panel.',
-      ))
+      .setDesc(t('settings.antigravity.manualModelDesc'))
       .addText((text) => {
         text
           .setPlaceholder(DEFAULT_ANTIGRAVITY_MODEL_ID)
@@ -164,6 +213,17 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
             void persistTimeoutMs(value);
           });
       });
+
+    renderEnvironmentSettingsSection({
+      container,
+      plugin: context.plugin,
+      scope: 'provider:antigravity',
+      heading: t('settings.antigravity.environmentHeading'),
+      name: t('settings.antigravity.environmentName'),
+      desc: t('settings.antigravity.environmentDesc'),
+      placeholder: t('settings.antigravity.environmentPlaceholder'),
+      renderCustomContextLimits: (target) => context.renderCustomContextLimits?.(target, 'antigravity'),
+    });
 
     new Setting(container).setName(localeText('诊断', 'Diagnostics')).setHeading();
 
@@ -271,13 +331,194 @@ function describeAntigravityLastFailure(failure: AntigravityLastFailure | null):
   );
 }
 
-function validateCliPath(value: string): string | null {
-  const resolution = resolveCliPathInput(value, 'agy');
+function formatCliPathError(error: 'not-found' | 'not-a-file' | 'not-absolute'): string {
+  return error === 'not-a-file'
+    ? localeText('路径必须指向文件', 'Path must point to a file')
+    : localeText('路径不存在，PATH 中也找不到该命令', 'Path does not exist and the command is not on PATH');
+}
+
+async function validateCliPath(value: string, envPath?: string): Promise<string | null> {
+  const resolution = await resolveCliPathInput(value, 'agy', envPath);
   if (!resolution.error) {
     return null;
   }
 
-  return resolution.error === 'not-a-file'
-    ? localeText('路径必须指向文件', 'Path must point to a file')
-    : localeText('路径不存在，PATH 中也找不到该命令', 'Path does not exist and the command is not on PATH');
+  return formatCliPathError(resolution.error);
+}
+
+function getAntigravityModelFamily(baseRawId: string): string {
+  const lower = baseRawId.toLowerCase();
+  if (lower.startsWith('claude-')) {
+    return 'Claude';
+  }
+  if (lower.startsWith('gemini-')) {
+    return 'Gemini';
+  }
+  return 'Other';
+}
+
+function buildAntigravityPickerModels(
+  baseModels: AntigravityBaseModel[],
+  visibleModels: string[] | null,
+): ProviderModelPickerModel[] {
+  const models: ProviderModelPickerModel[] = [];
+  const baseIdSet = new Set(baseModels.map((model) => model.baseRawId.toLowerCase()));
+
+  for (const model of baseModels) {
+    const family = getAntigravityModelFamily(model.baseRawId);
+    const catalogBadge = model.supportedReasoningEfforts.length > 0
+      ? model.supportedReasoningEfforts.join(' / ')
+      : undefined;
+    models.push({
+      ...(catalogBadge ? { catalogBadge } : {}),
+      description: model.description || undefined,
+      id: model.baseRawId,
+      isAvailable: true,
+      name: model.label,
+      providerKey: family.toLowerCase(),
+      providerLabel: family,
+    });
+  }
+
+  for (const entry of visibleModels ?? []) {
+    const baseId = resolveAntigravityBaseModelRawId(entry);
+    if (!baseId || baseIdSet.has(baseId.toLowerCase())) {
+      continue;
+    }
+    baseIdSet.add(baseId.toLowerCase());
+    const family = getAntigravityModelFamily(baseId);
+    models.push({
+      id: baseId,
+      isAvailable: false,
+      name: baseId,
+      providerKey: family.toLowerCase(),
+      providerLabel: family,
+    });
+  }
+
+  return models;
+}
+
+function resolveAntigravitySelectedPickerIds(
+  baseModels: AntigravityBaseModel[],
+  visibleModels: string[] | null,
+): string[] {
+  if (visibleModels === null) {
+    return baseModels.map((model) => model.baseRawId);
+  }
+  const canonicalByLower = new Map(baseModels.map((model) => [model.baseRawId.toLowerCase(), model.baseRawId]));
+  const selected: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of visibleModels) {
+    const baseId = resolveAntigravityBaseModelRawId(entry);
+    const canonical = canonicalByLower.get(baseId.toLowerCase()) ?? baseId;
+    const key = canonical.toLowerCase();
+    if (!canonical || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    selected.push(canonical);
+  }
+  return selected;
+}
+
+function renderAntigravityModelPicker(
+  container: HTMLElement,
+  context: ProviderSettingsTabRendererContext,
+  settingsBag: Record<string, unknown>,
+  workspace: AntigravityWorkspaceServices | null,
+): void {
+  let lastDiagnostics: string | null = null;
+
+  const getState = (): ProviderModelPickerState => {
+    const current = getAntigravityProviderSettings(settingsBag);
+    const baseModels = buildAntigravityBaseModels(current.discoveredModels);
+    return {
+      aliases: current.modelAliases,
+      discoveredCount: current.discoveredModels.length > 0 ? baseModels.length : 0,
+      models: buildAntigravityPickerModels(baseModels, current.visibleModels),
+      selectedIds: resolveAntigravitySelectedPickerIds(baseModels, current.visibleModels),
+    };
+  };
+
+  renderProviderModelPicker({
+    container,
+    emptyCatalogText: t('settings.antigravity.emptyCatalog'),
+    failedCatalogText: () => lastDiagnostics ?? t('settings.antigravity.failedCatalog'),
+    getState,
+    async loadCatalog(force) {
+      lastDiagnostics = null;
+      const current = getAntigravityProviderSettings(settingsBag);
+      if (!force && current.discoveredModels.length > 0) {
+        return 'loaded';
+      }
+
+      if (workspace?.refreshModelCatalog) {
+        const refreshResult = await workspace.refreshModelCatalog();
+        if (refreshResult.diagnostics) {
+          lastDiagnostics = refreshResult.diagnostics;
+          return 'failed';
+        }
+        context.refreshModelSelectors();
+        const refreshed = getAntigravityProviderSettings(settingsBag);
+        return refreshed.discoveredModels.length > 0 ? 'loaded' : 'empty';
+      }
+
+      const discovery = new AntigravityModelDiscoveryService(context.plugin, {
+        cliResolver: workspace?.cliResolver,
+      });
+      const result = await discovery.discoverModels();
+      if (result.kind === 'skipped') {
+        return current.discoveredModels.length > 0 ? 'loaded' : 'empty';
+      }
+      if (result.diagnostics) {
+        lastDiagnostics = result.diagnostics;
+        return 'failed';
+      }
+
+      const normalizedVisible = normalizeAntigravityVisibleModels(
+        current.visibleModels,
+        result.models,
+      );
+      await context.plugin.mutateSettings((settings) => {
+        updateAntigravityProviderSettings(settings, {
+          discoveredModels: result.models,
+          visibleModels: normalizedVisible,
+          catalogTimestamp: Date.now(),
+        });
+      });
+      context.refreshModelSelectors();
+      return result.models.length > 0 ? 'loaded' : 'empty';
+    },
+    loadingCatalogText: t('settings.antigravity.loadingCatalog'),
+    modifier: 'antigravity',
+    async onAliasesChange(modelAliases) {
+      await context.plugin.mutateSettings((settings) => {
+        updateAntigravityProviderSettings(settings, { modelAliases });
+      });
+      context.refreshModelSelectors();
+    },
+    async onSelectedIdsChange(selectedIds) {
+      const current = getAntigravityProviderSettings(settingsBag);
+      const normalized = normalizeAntigravityVisibleModels(selectedIds, current.discoveredModels);
+      if (
+        (current.visibleModels === null && normalized === null)
+        || (
+          current.visibleModels !== null
+          && normalized !== null
+          && sameStringList(current.visibleModels, normalized)
+        )
+      ) {
+        return;
+      }
+
+      await context.plugin.mutateSettings((settings) => {
+        updateAntigravityProviderSettings(settings, { visibleModels: normalized });
+      });
+      context.refreshModelSelectors();
+    },
+    providerName: 'Antigravity',
+    searchPlaceholder: t('settings.antigravity.searchModels'),
+    settingDescription: t('settings.antigravity.visibleModelsDesc'),
+  });
 }

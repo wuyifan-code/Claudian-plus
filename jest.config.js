@@ -21,6 +21,8 @@ const baseConfig = {
 };
 
 module.exports = {
+  maxWorkers: '50%',
+  workerIdleMemoryLimit: '512MB',
   projects: [
     {
       ...baseConfig,

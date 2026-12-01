@@ -1,5 +1,6 @@
 import * as childProcess from 'node:child_process';
 
+import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
 import {
   antigravityWorkspaceRegistration,
@@ -27,33 +28,59 @@ const spawnSpies = [
   childProcess.execFileSync,
 ] as unknown as jest.Mock[];
 
+function createMockPlugin(enabled = false): ProviderHost & {
+  fireLayoutReady: () => void;
+} {
+  let layoutReadyCb: (() => void) | null = null;
+  return {
+    app: {
+      vault: { adapter: { basePath: 'D:\\Vault' } },
+      workspace: {
+        onLayoutReady: jest.fn((cb: () => void) => {
+          layoutReadyCb = cb;
+        }),
+      },
+    },
+    settings: {
+      providerConfigs: {
+        antigravity: {
+          enabled,
+          discoveredModels: [],
+        },
+      },
+    },
+    getResolvedProviderCliPath: jest.fn().mockResolvedValue(null),
+    mutateSettingsConditionally: jest.fn(async () => false),
+    fireLayoutReady: () => layoutReadyCb?.(),
+  } as unknown as ProviderHost & { fireLayoutReady: () => void };
+}
+
 describe('AntigravityWorkspaceServices', () => {
   afterEach(() => {
     ProviderWorkspaceRegistry.clear();
     jest.clearAllMocks();
   });
 
-  it('initializes exactly the CLI resolver and the settings tab renderer', async () => {
-    const services = await createAntigravityWorkspaceServices();
+  it('initializes CLI resolver, settings tab renderer, and model catalog services when plugin is provided', async () => {
+    const plugin = createMockPlugin(false);
+    const services = await createAntigravityWorkspaceServices(plugin);
 
     expect(services.cliResolver).toBeInstanceOf(AntigravityCliResolver);
     expect(services.settingsTabRenderer).toBe(antigravitySettingsTabRenderer);
-    expect(Object.keys(services).sort()).toEqual(['cliResolver', 'settingsTabRenderer']);
+    expect(services.modelCatalogCoordinator).toBeDefined();
+    expect(services.refreshModelCatalog).toEqual(expect.any(Function));
+    expect(services.dispose).toEqual(expect.any(Function));
   });
 
   it('omits the workspace services the provider cannot honestly serve', async () => {
-    const services = await createAntigravityWorkspaceServices();
+    const services = await createAntigravityWorkspaceServices(createMockPlugin());
 
-    // Commands, agent mentions, MCP, model discovery, and a tab warmup policy
-    // are all unsupported: each would either expose a feature the provider has
-    // no capability for, or launch `agy` without a user turn.
     for (const unsupported of [
       'agentMentionProvider',
       'commandCatalog',
       'mcpServerManager',
       'prepareSettings',
       'refreshAgentMentions',
-      'refreshModelCatalog',
       'runtimeCommandLoader',
       'tabWarmupPolicy',
     ]) {
@@ -61,8 +88,11 @@ describe('AntigravityWorkspaceServices', () => {
     }
   });
 
-  it('reports no capability-backed entry point through the workspace registry', async () => {
-    ProviderWorkspaceRegistry.setServices('antigravity', await createAntigravityWorkspaceServices());
+  it('reports capability-backed entries cleanly through the workspace registry', async () => {
+    ProviderWorkspaceRegistry.setServices(
+      'antigravity',
+      await createAntigravityWorkspaceServices(createMockPlugin()),
+    );
 
     expect(ProviderWorkspaceRegistry.getCliResolver('antigravity')).toBeInstanceOf(AntigravityCliResolver);
     expect(ProviderWorkspaceRegistry.getSettingsTabRenderer('antigravity')).toBe(antigravitySettingsTabRenderer);
@@ -70,28 +100,32 @@ describe('AntigravityWorkspaceServices', () => {
     expect(ProviderWorkspaceRegistry.getAgentMentionProvider('antigravity')).toBeNull();
     expect(ProviderWorkspaceRegistry.getRuntimeCommandLoader('antigravity')).toBeNull();
     expect(ProviderWorkspaceRegistry.getMcpServerManager('antigravity')).toBeNull();
-    // A null warmup policy resolves to 'none', so opening a tab never launches the CLI.
     expect(ProviderWorkspaceRegistry.getTabWarmupPolicy('antigravity')).toBeNull();
   });
 
   it('returns null until the workspace services are initialized', async () => {
     expect(maybeGetAntigravityWorkspaceServices()).toBeNull();
 
-    const services = await createAntigravityWorkspaceServices();
+    const services = await createAntigravityWorkspaceServices(createMockPlugin());
     ProviderWorkspaceRegistry.setServices('antigravity', services);
 
     expect(maybeGetAntigravityWorkspaceServices()).toBe(services);
   });
 
-  it('registers a workspace entry point that builds the same services', async () => {
-    const services = await antigravityWorkspaceRegistration.initialize({} as never);
+  it('registers a workspace entry point that builds services with or without full host metadata', async () => {
+    const minimalServices = await antigravityWorkspaceRegistration.initialize({} as never);
+    expect(minimalServices.cliResolver).toBeInstanceOf(AntigravityCliResolver);
+    expect(minimalServices.settingsTabRenderer).toBe(antigravitySettingsTabRenderer);
 
-    expect(services.cliResolver).toBeInstanceOf(AntigravityCliResolver);
-    expect(services.settingsTabRenderer).toBe(antigravitySettingsTabRenderer);
+    const plugin = createMockPlugin(true);
+    const fullServices = await antigravityWorkspaceRegistration.initialize({ plugin } as never);
+    expect(fullServices.refreshModelCatalog).toEqual(expect.any(Function));
+    expect(plugin.app.workspace.onLayoutReady).toHaveBeenCalledTimes(1);
+    fullServices.dispose?.();
   });
 
   it('never launches the CLI while initializing its services', async () => {
-    await createAntigravityWorkspaceServices();
+    await createAntigravityWorkspaceServices(createMockPlugin(true));
 
     for (const spawnSpy of spawnSpies) {
       expect(spawnSpy).not.toHaveBeenCalled();

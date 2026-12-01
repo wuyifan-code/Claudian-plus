@@ -7,20 +7,20 @@
 
 .claudian-plus-file-viewer-tabs {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--claudian-plus-space-sm);
+  margin-bottom: var(--claudian-plus-space-md);
   border-bottom: 1px solid var(--background-modifier-border);
-  padding-bottom: 8px;
+  padding-bottom: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-file-viewer-tab-btn {
-  padding: 4px 12px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-md);
   border-radius: var(--claudian-plus-radius-sm);
   background: transparent;
   color: var(--text-muted);
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
 }
 
 .claudian-plus-file-viewer-tab-btn:hover {
@@ -36,11 +36,11 @@
 
 .claudian-plus-file-viewer-path {
   font-family: var(--font-monospace);
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-muted);
   word-break: break-all;
-  margin-bottom: 12px;
-  padding: 6px 10px;
+  margin-bottom: var(--claudian-plus-space-md);
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
   background: var(--background-secondary);
   border-radius: var(--claudian-plus-radius-xs);
 }
@@ -48,9 +48,9 @@
 .claudian-plus-file-viewer-textarea {
   width: 100%;
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   line-height: 1.5;
-  padding: 10px;
+  padding: var(--claudian-plus-space-sm);
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--background-primary);
   color: var(--text-normal);

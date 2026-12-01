@@ -144,4 +144,38 @@ describe('OpencodeRuntimeCommandLoader', () => {
     expect(getSupportedCommandsSpy).toHaveBeenCalledTimes(1);
     expect(cleanupSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('does not poison a bound tab runtime with :memory: during blank-tab command warmup', async () => {
+    const commands = [{ id: 'acp:review', name: 'review', content: '' }];
+    const syncSpy = jest.spyOn(OpencodeChatRuntime.prototype, 'syncConversationState').mockImplementation(() => {});
+    const ensureReadySpy = jest.spyOn(OpencodeChatRuntime.prototype, 'ensureReady').mockResolvedValue(true);
+    const getSupportedCommandsSpy = jest.spyOn(OpencodeChatRuntime.prototype, 'getSupportedCommands').mockResolvedValue(commands);
+    const cleanupSpy = jest.spyOn(OpencodeChatRuntime.prototype, 'cleanup').mockImplementation(() => {});
+    const boundRuntime = {
+      providerId: 'opencode',
+      cleanup: jest.fn(),
+      ensureReady: jest.fn(),
+      getSupportedCommands: jest.fn(),
+      syncConversationState: jest.fn(),
+    };
+    const loader = new OpencodeRuntimeCommandLoader();
+
+    await expect(loader.loadCommands({
+      allowSessionCreation: true,
+      conversation: null,
+      externalContextPaths: [],
+      plugin: createMockPlugin(),
+      runtime: boundRuntime as any,
+    })).resolves.toEqual(commands);
+
+    expect(boundRuntime.syncConversationState).not.toHaveBeenCalled();
+    expect(boundRuntime.ensureReady).not.toHaveBeenCalled();
+    expect(syncSpy).toHaveBeenCalledWith({
+      providerState: { databasePath: ':memory:' },
+      sessionId: null,
+    });
+    expect(ensureReadySpy).toHaveBeenCalledWith({ allowSessionCreation: true });
+    expect(getSupportedCommandsSpy).toHaveBeenCalledTimes(1);
+    expect(cleanupSpy).toHaveBeenCalledTimes(1);
+  });
 });

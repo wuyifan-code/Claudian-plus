@@ -8,6 +8,7 @@ import {
   buildPortableObsidianMcpScript,
   buildPortablePiExtensionScript,
   ensurePortablePiExtension,
+  ensurePortablePiExtensionAsync,
   PORTABLE_OBSIDIAN_TOOL_NAMES,
 } from '../../../../src/core/obsidian/portableToolRuntime';
 
@@ -101,6 +102,10 @@ describe('portable Obsidian tool runtime', () => {
     const first = await fs.readFile(extensionPath, 'utf8');
     expect(ensurePortablePiExtension(extensionPath)).toBe(extensionPath);
     expect(await fs.readFile(extensionPath, 'utf8')).toBe(first);
+
+    const asyncExtensionPath = path.join(root, '.claudian-plus', 'pi', 'obsidian-tools-async.mjs');
+    expect(await ensurePortablePiExtensionAsync(asyncExtensionPath)).toBe(asyncExtensionPath);
+    expect(await fs.readFile(asyncExtensionPath, 'utf8')).toBe(first);
   });
 
   it('routes the generated MCP server through a configured native bridge', async () => {

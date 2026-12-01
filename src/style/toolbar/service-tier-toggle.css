@@ -2,7 +2,7 @@
 .claudian-plus-service-tier-toggle {
   display: flex;
   align-items: center;
-  padding-left: 2px;
+  padding-left: var(--claudian-plus-space-2xs);
 }
 
 .claudian-plus-service-tier-button {
@@ -15,7 +15,7 @@
   color: var(--text-muted);
   background: transparent;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast), background var(--claudian-plus-transition-fast);
   flex-shrink: 0;
 }
 

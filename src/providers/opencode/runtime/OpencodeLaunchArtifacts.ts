@@ -15,7 +15,7 @@ import {
   OPENCODE_SAFE_MODE_ID,
   OPENCODE_YOLO_MODE_ID,
 } from '../modes';
-import { resolveOpencodeDatabasePath } from './OpencodePaths';
+import { resolveOpencodeDatabasePathAsync } from './OpencodePaths';
 
 export interface OpencodeLaunchArtifacts {
   configPath: string;
@@ -62,7 +62,6 @@ export interface PrepareOpencodeLaunchArtifactsParams {
   artifactsSubdir?: string;
   defaultAgentId?: string;
   managedAgents?: readonly OpencodeManagedAgentConfig[];
-  memoryAppendix?: string;
   runtimeEnv: NodeJS.ProcessEnv;
   settings?: SystemPromptSettings;
   systemPromptKey?: string;
@@ -89,12 +88,12 @@ export async function prepareOpencodeLaunchArtifacts(
   const systemPromptPath = path.join(artifactsDir, 'system.md');
   const configPath = path.join(artifactsDir, 'config.json');
   const systemPrompt = normalizeSystemPrompt(
-    params.systemPromptText ?? buildSystemPrompt(requireSettings(params), { memoryAppendix: params.memoryAppendix }),
+    params.systemPromptText ?? buildSystemPrompt(requireSettings(params)),
   );
   const promptKey = params.systemPromptKey
     ?? (params.systemPromptText !== undefined
       ? params.systemPromptText
-      : computeSystemPromptKey(requireSettings(params), { memoryAppendix: params.memoryAppendix }));
+      : computeSystemPromptKey(requireSettings(params)));
   const baseConfig = await loadOpencodeBaseConfig(
     params.runtimeEnv.OPENCODE_CONFIG,
     params.workspaceRoot,
@@ -121,7 +120,7 @@ export async function prepareOpencodeLaunchArtifacts(
     null,
     2,
   )}\n`;
-  const databasePath = resolveOpencodeDatabasePath(params.runtimeEnv);
+  const databasePath = await resolveOpencodeDatabasePathAsync(params.runtimeEnv);
 
   await fs.mkdir(artifactsDir, { recursive: true });
   await ensureOpencodeDatabaseDirectory(databasePath);

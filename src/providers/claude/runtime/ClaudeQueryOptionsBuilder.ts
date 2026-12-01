@@ -39,7 +39,7 @@ export interface QueryOptionsContext {
   enhancedPath: string;
   mcpManager: McpServerManager;
   pluginManager: AppPluginManager;
-  memoryAppendix?: string;
+  appendices?: string[];
   /** Built-in in-process tools for the current Obsidian vault. */
   obsidianMcpServer?: McpSdkServerConfigWithInstance;
 }
@@ -301,7 +301,7 @@ export class QueryOptionsBuilder {
     };
     const options: Options = {
       cwd: ctx.vaultPath,
-      systemPrompt: buildSystemPrompt(systemPromptSettings, { memoryAppendix: ctx.memoryAppendix }),
+      systemPrompt: buildSystemPrompt(systemPromptSettings, { appendices: ctx.appendices }),
       model,
       abortController,
       pathToClaudeCodeExecutable: ctx.cliPath,

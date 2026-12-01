@@ -110,6 +110,9 @@ CLAUDE.local.md
 .jupyter-runtime/
 .zcode/
 
+# Python venv
+.venv/
+
 # meow-memory database (workspace-local; deleting it is unrecoverable)
 .dsh-meow/
 # Runtime-managed provider state written into test fixtures

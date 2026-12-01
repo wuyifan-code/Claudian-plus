@@ -10,7 +10,7 @@
 }
 
 .claudian-plus-sessions-search-header {
-  padding: 8px 12px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border-bottom: 1px solid var(--background-modifier-border);
   flex-shrink: 0;
 }
@@ -41,9 +41,9 @@
 
 .claudian-plus-sessions-search-input {
   width: 100%;
-  padding: 0 10px 0 30px !important;
+  padding: 0 var(--claudian-plus-space-sm) 0 var(--claudian-plus-space-3xl) !important;
   height: 28px;
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   border-radius: var(--claudian-plus-radius-xs);
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
@@ -60,24 +60,24 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 0;
+  padding: var(--claudian-plus-space-xs) 0;
 }
 
 .claudian-plus-sessions-empty {
-  padding: 24px 16px;
+  padding: var(--claudian-plus-space-2xl) var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
 }
 
 .claudian-plus-session-row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   cursor: pointer;
   border-bottom: 1px solid var(--background-modifier-border);
-  transition: background 0.12s ease;
+  transition: background var(--claudian-plus-transition-fast);
   position: relative;
 }
 
@@ -94,7 +94,7 @@
   display: flex;
   align-items: center;
   color: var(--text-accent);
-  margin-top: 2px;
+  margin-top: var(--claudian-plus-space-2xs);
   flex-shrink: 0;
 }
 
@@ -108,18 +108,18 @@
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-  gap: 2px;
+  gap: var(--claudian-plus-space-2xs);
 }
 
 .claudian-plus-session-title-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-session-title {
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   font-weight: 550;
   color: var(--text-normal);
   white-space: nowrap;
@@ -128,14 +128,14 @@
 }
 
 .claudian-plus-session-time {
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-faint);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .claudian-plus-session-preview {
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -146,7 +146,7 @@
 .claudian-plus-session-actions {
   display: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
   flex-shrink: 0;
   margin-left: auto;
 }
@@ -185,8 +185,8 @@
 
 .claudian-plus-session-rename-input {
   width: 100%;
-  font-size: 13px;
-  padding: 2px 4px;
+  font-size: var(--claudian-plus-font-body);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   height: 22px;
   border-radius: var(--claudian-plus-radius-xs);
   border: 1px solid var(--interactive-accent);

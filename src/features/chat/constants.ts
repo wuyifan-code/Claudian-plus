@@ -75,7 +75,6 @@ export const FLAVOR_TEXTS = [
   'Running inference...',
   'Querying the void...',
   'Defragmenting brain...',
-  'Allocating memory...',
   'Optimizing...',
   'Indexing...',
   'Syncing neurons...',

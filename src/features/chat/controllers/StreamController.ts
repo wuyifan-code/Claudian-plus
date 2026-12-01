@@ -291,8 +291,6 @@ export class StreamController {
       default:
         break;
     }
-
-    this.scrollToBottom();
   }
 
   // ============================================
@@ -416,6 +414,7 @@ export class StreamController {
 
         parentEl = this.activeToolGroup.listEl;
         this.activeToolGroup.addToolCall(toolCall);
+        this.scrollToBottom();
       }
 
       state.pendingTools.set(chunk.id, {
@@ -531,20 +530,19 @@ export class StreamController {
     return this.deps.plugin.settings.expandFileEditsByDefault === true;
   }
 
-  private getStreamingRenderOptions(content: string): RenderContentOptions | undefined {
-    // Keep the plain-text call shape untouched: options are only built when the
-    // frame actually needs deferred math or may contain a UI fence.
-    const mayContainFence = mayContainUiFence(content);
-    const needsDeferredMath = this.shouldDeferMathRendering() && hasStreamingMathDelimiters(content);
-    if (!mayContainFence && !needsDeferredMath) return undefined;
-
-    const options: RenderContentOptions = {};
-    if (mayContainFence) {
+  private getStreamingRenderOptions(
+    content: string,
+    extra: { stripMemoryDirective?: boolean } = {},
+  ): RenderContentOptions {
+    const options: RenderContentOptions = { streaming: true };
+    if (extra.stripMemoryDirective && content.toLowerCase().includes('claudian-')) {
+      options.stripMemoryDirective = true;
+    }
+    if (mayContainUiFence(content)) {
       options.allowUi = true;
-      options.streaming = true;
       options.messageId = this.activeAssistantMessageId ?? 'live';
     }
-    if (needsDeferredMath) {
+    if (this.shouldDeferMathRendering() && hasStreamingMathDelimiters(content)) {
       options.deferMath = true;
     }
     return options;
@@ -585,6 +583,7 @@ export class StreamController {
     }
 
     state.pendingTools.clear();
+    this.scrollToBottom();
   }
 
   /**
@@ -659,6 +658,7 @@ export class StreamController {
         prompt: subagentInfo.prompt,
       });
       this.lifecycleSubagentStates.set(chunk.id, subagentState);
+      this.scrollToBottom();
     }
   }
 
@@ -766,23 +766,27 @@ export class StreamController {
     const subagentState = subagentManager.getSyncSubagent(chunk.id);
     if (subagentState) {
       this.finalizeSubagent(chunk, msg);
+      this.scrollToBottom();
       return;
     }
 
     // Check if it's an async task result
     if (await this.handleAsyncTaskToolResult(chunk)) {
       this.showThinkingIndicator();
+      this.scrollToBottom();
       return;
     }
 
     // Check if it's an agent output result
     if (await this.handleAgentOutputToolResult(chunk)) {
       this.showThinkingIndicator();
+      this.scrollToBottom();
       return;
     }
 
     if (this.handleProviderSubagentResult(chunk, msg)) {
       this.showThinkingIndicator();
+      this.scrollToBottom();
       return;
     }
 
@@ -844,6 +848,7 @@ export class StreamController {
     }
 
     this.showThinkingIndicator();
+    this.scrollToBottom();
   }
 
   // ============================================
@@ -872,22 +877,30 @@ export class StreamController {
     if (msg && state.currentTextContent) {
       const content = state.currentTextContent;
       const hasUi = mayContainUiFence(content);
+      const hasMemoryDirective = content.toLowerCase().includes('claudian-');
       const needsFinalMathRender = this.shouldDeferMathRendering()
         && hasStreamingMathDelimiters(content);
-      if (state.currentTextEl && (hasUi || needsFinalMathRender)) {
+      if (state.currentTextEl) {
         if (hasUi) {
           await renderer.renderContent(state.currentTextEl, content, {
             allowUi: true,
+            stripMemoryDirective: true,
             messageId: msg.id,
             streaming: false,
             // The streaming frames keyed widget state by message id; move it to
             // the content key that survives reload and replay.
             migrateFromLive: true,
           });
-        } else {
-          // Finalize renders math for real; streaming-only escaping must not
-          // leak into the settled text.
+        } else if (hasMemoryDirective) {
+          // Finalize strips completed memory fences (and renders math if also deferred).
+          await renderer.renderContent(state.currentTextEl, content, {
+            stripMemoryDirective: true,
+          });
+        } else if (needsFinalMathRender) {
+          // Finalize deferred streaming math once with the original LaTeX delimiters.
           await renderer.renderContent(state.currentTextEl, content);
+        } else {
+          renderer.finalizeStreamingMarkdown?.(state.currentTextEl);
         }
       }
       msg.contentBlocks = msg.contentBlocks || [];
@@ -896,6 +909,8 @@ export class StreamController {
       if (state.currentTextEl) {
         renderer.addTextCopyButton(state.currentTextEl, state.currentTextContent);
       }
+    } else if (state.currentTextEl) {
+      renderer.finalizeStreamingMarkdown?.(state.currentTextEl);
     }
     state.currentTextEl = null;
     state.currentTextContent = '';
@@ -987,7 +1002,7 @@ export class StreamController {
     try {
       if (textEl) {
         this.lastTextRenderAtMs = performance.now();
-        const options = this.getStreamingRenderOptions(content);
+        const options = this.getStreamingRenderOptions(content, { stripMemoryDirective: true });
         if (options) {
           await renderer.renderContent(textEl, content, options);
         } else {
@@ -1091,8 +1106,20 @@ export class StreamController {
     await this.flushPendingThinkingRender();
 
     const thinkingState = state.currentThinkingState;
-    if (this.getStreamingRenderOptions(thinkingState.content)) {
+    const hasUi = mayContainUiFence(thinkingState.content);
+    const needsFinalMathRender = this.shouldDeferMathRendering()
+      && hasStreamingMathDelimiters(thinkingState.content);
+    if (hasUi) {
+      await renderer.renderContent(thinkingState.contentEl, thinkingState.content, {
+        allowUi: true,
+        messageId: msg?.id ?? this.activeAssistantMessageId ?? 'live',
+        streaming: false,
+        migrateFromLive: true,
+      });
+    } else if (needsFinalMathRender) {
       await renderer.renderContent(thinkingState.contentEl, thinkingState.content);
+    } else {
+      renderer.finalizeStreamingMarkdown?.(thinkingState.contentEl);
     }
 
     const durationSeconds = finalizeThinkingBlock(thinkingState);
@@ -1164,7 +1191,7 @@ export class StreamController {
     try {
       if (thinkingState) {
         this.lastThinkingRenderAtMs = performance.now();
-        const options = this.getStreamingRenderOptions(content);
+        const options = this.getStreamingRenderOptions(content, { stripMemoryDirective: false });
         if (options) {
           await renderer.renderContent(thinkingState.contentEl, content, options);
         } else {
@@ -1227,15 +1254,18 @@ export class StreamController {
       case 'created_sync':
         this.recordSubagentInMessage(msg, result.subagentState.info, chunk.id);
         this.showThinkingIndicator();
+        this.scrollToBottom();
         break;
       case 'created_async':
         this.recordSubagentInMessage(msg, result.info, chunk.id, 'async');
         this.showThinkingIndicator();
+        this.scrollToBottom();
         break;
       case 'buffered':
         this.showThinkingIndicator();
         break;
       case 'label_updated':
+        this.scrollToBottom();
         break;
     }
   }
@@ -1343,6 +1373,8 @@ export class StreamController {
       default:
         break;
     }
+
+    this.scrollToBottom();
   }
 
   /** Finalizes a sync subagent when its Agent tool_result is received. */
@@ -1767,6 +1799,7 @@ export class StreamController {
     this.hideThinkingIndicator();
     const el = state.currentContentEl.createDiv({ cls: 'claudian-plus-compact-boundary' });
     el.createSpan({ cls: 'claudian-plus-compact-boundary-label', text: 'Conversation compacted' });
+    this.scrollToBottom();
   }
 
   // ============================================

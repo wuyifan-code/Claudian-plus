@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as path from 'path';
 
 import {
   getOpencodeProviderSettings,
@@ -26,7 +27,18 @@ const mockCreatedAgentSettings: Array<{
   storage: unknown;
 }> = [];
 
-jest.mock('fs');
+jest.mock('fs', () => {
+  const actual = jest.requireActual('fs');
+  return {
+    ...actual,
+    existsSync: jest.fn(),
+    statSync: jest.fn(),
+    promises: {
+      ...actual.promises,
+      stat: jest.fn(),
+    },
+  };
+});
 jest.mock('@/core/providers/ProviderSettingsCoordinator', () => ({
   ProviderSettingsCoordinator: {
     applyProviderEnablement: jest.fn((settings: Record<string, unknown>, providerId: string, enabled: boolean) => {
@@ -42,6 +54,7 @@ jest.mock('obsidian', () => {
     public heading = false;
     public textComponents: MockTextComponent[] = [];
     public toggleComponents: MockToggleComponent[] = [];
+    public buttonComponents: Array<{ onClickCallback: (() => Promise<void> | void) | null }> = [];
 
     constructor(_container: unknown) {
       createdSettings.push(this);
@@ -77,14 +90,27 @@ jest.mock('obsidian', () => {
     }
 
     addButton(callback: (button: any) => void) {
-      const component = {
+      const component: {
+        onClickCallback: (() => Promise<void> | void) | null;
+        setButtonText: jest.Mock;
+        setCta: jest.Mock;
+        setWarning: jest.Mock;
+        setTooltip: jest.Mock;
+        setIcon: jest.Mock;
+        onClick: (cb: () => Promise<void> | void) => unknown;
+      } = {
+        onClickCallback: null,
         setButtonText: jest.fn().mockReturnThis(),
         setCta: jest.fn().mockReturnThis(),
         setWarning: jest.fn().mockReturnThis(),
         setTooltip: jest.fn().mockReturnThis(),
         setIcon: jest.fn().mockReturnThis(),
-        onClick: jest.fn().mockReturnThis(),
+        onClick: jest.fn((cb: () => Promise<void> | void) => {
+          component.onClickCallback = cb;
+          return component;
+        }),
       };
+      this.buttonComponents.push(component);
       callback(component);
       return this;
     }
@@ -182,6 +208,7 @@ type MockSettingRecord = {
   heading: boolean;
   textComponents: MockTextComponent[];
   toggleComponents: MockToggleComponent[];
+  buttonComponents: Array<{ onClickCallback: (() => Promise<void> | void) | null }>;
 };
 
 type MockElementRecord = {
@@ -465,6 +492,7 @@ function findElement(tag: string, cls: string): any {
 describe('OpencodeSettingsTab', () => {
   const mockedExistsSync = fs.existsSync as jest.MockedFunction<typeof fs.existsSync>;
   const mockedStatSync = fs.statSync as jest.MockedFunction<typeof fs.statSync>;
+  const mockedPromiseStat = fs.promises.stat as jest.Mock;
 
   beforeEach(() => {
     createdSettings.length = 0;
@@ -476,6 +504,7 @@ describe('OpencodeSettingsTab', () => {
     mockRuntimeWarmModelMetadata.mockResolvedValue(false);
     mockedExistsSync.mockReturnValue(false);
     mockedStatSync.mockReturnValue({ isFile: () => true } as fs.Stats);
+    mockedPromiseStat.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
   });
 
   it('refreshes title model options after OpenCode enablement changes', async () => {
@@ -489,26 +518,39 @@ describe('OpencodeSettingsTab', () => {
   });
 
   it('stores the CLI path per host and resets active runtime state across all views', async () => {
-    mockedExistsSync.mockImplementation((filePath: fs.PathLike) => String(filePath) === '/custom/opencode');
-    const plugin = createPlugin();
+    jest.useFakeTimers();
+    try {
+      mockedPromiseStat.mockImplementation(async (filePath: fs.PathLike) => {
+        if (String(filePath) === '/custom/opencode') {
+          return { isFile: () => true } as fs.Stats;
+        }
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      });
+      const plugin = createPlugin();
 
-    opencodeSettingsTabRenderer.render(createContainer(), createContext(plugin));
+      opencodeSettingsTabRenderer.render(createContainer(), createContext(plugin));
 
-    const cliPathSetting = findSetting('CLI path');
-    await cliPathSetting.textComponents[0].onChangeCallback?.('/custom/opencode');
+      const cliPathSetting = findSetting('CLI path');
+      void cliPathSetting.textComponents[0].onChangeCallback?.('/custom/opencode');
+      expect(mockSaveSettings).not.toHaveBeenCalled();
 
-    expect(plugin.settings.providerConfigs.opencode.cliPathsByHost).toEqual({
-      'host-a': '/custom/opencode',
-    });
-    expect(mockSaveSettings).toHaveBeenCalledTimes(1);
-    expect(mockCliResolverReset).toHaveBeenCalledTimes(1);
-    expect(mockBroadcastToProviderTabs).toHaveBeenCalledTimes(2);
-    expect(mockBroadcastToProviderTabs).toHaveBeenCalledWith(
-      'opencode',
-      expect.any(Function),
-    );
-    expect(mockInvalidateProviderCommandCaches).toHaveBeenCalledTimes(2);
-    expect(mockRefreshModelSelector).toHaveBeenCalledTimes(2);
+      await jest.advanceTimersByTimeAsync(250);
+
+      expect(plugin.settings.providerConfigs.opencode.cliPathsByHost).toEqual({
+        'host-a': '/custom/opencode',
+      });
+      expect(mockSaveSettings).toHaveBeenCalledTimes(1);
+      expect(mockCliResolverReset).toHaveBeenCalledTimes(1);
+      expect(mockBroadcastToProviderTabs).toHaveBeenCalledTimes(2);
+      expect(mockBroadcastToProviderTabs).toHaveBeenCalledWith(
+        'opencode',
+        expect.any(Function),
+      );
+      expect(mockInvalidateProviderCommandCaches).toHaveBeenCalledTimes(2);
+      expect(mockRefreshModelSelector).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('renders a notice explaining where vault-level commands and skills are managed', () => {
@@ -762,5 +804,35 @@ describe('OpencodeSettingsTab', () => {
       'deepseek/deepseek-v4-pro': 'V4 Pro',
     });
     expect(context.refreshModelSelectors).toHaveBeenCalled();
+  });
+
+  it('uses custom provider PATH when auto-detecting the OpenCode CLI path', async () => {
+    const customDir = path.join(path.sep, 'custom-opencode-env-bin');
+    const customBinary = path.join(customDir, 'opencode');
+    mockedPromiseStat.mockImplementation(async (filePath: fs.PathLike) => {
+      if (String(filePath) === customBinary) {
+        return { isFile: () => true } as fs.Stats;
+      }
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    });
+    const plugin = createPlugin({
+      providerConfigs: {
+        opencode: {
+          cliPath: '',
+          cliPathsByHost: {},
+          environmentVariables: `PATH=${customDir}`,
+        },
+      },
+    });
+
+    opencodeSettingsTabRenderer.render(createContainer(), createContext(plugin));
+
+    const cliPathSetting = findSetting('CLI path');
+    await cliPathSetting.buttonComponents[0]?.onClickCallback?.();
+    await flushPromises();
+
+    expect(plugin.settings.providerConfigs.opencode.cliPathsByHost).toEqual({
+      'host-a': customBinary,
+    });
   });
 });

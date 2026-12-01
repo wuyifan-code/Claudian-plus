@@ -1,3 +1,5 @@
+import { decodeProviderModelSelectionId } from '../../../core/providers/modelSelection';
+import { formatReasoningValueLabel } from '../../../core/providers/reasoning';
 import type {
   ProviderChatUIConfig,
   ProviderIconSvg,
@@ -6,16 +8,26 @@ import type {
 } from '../../../core/providers/types';
 import { ANTIGRAVITY_PROVIDER_ICON } from '../../../shared/icons';
 import {
+  type AntigravityBaseModel,
+  buildAntigravityBaseModels,
+  decodeAntigravityModelSelectionId,
   DEFAULT_ANTIGRAVITY_MODEL_ID,
-  DEFAULT_ANTIGRAVITY_MODELS,
   encodeAntigravityModelSelectionId,
+  extractAntigravityModelEffort,
+  findAntigravityBaseModel,
   getAntigravityModelContextWindow,
   isAntigravityModelSelectionId,
   looksLikeAntigravityModel,
+  normalizeAntigravityReasoningEffort,
+  resolveAntigravityBaseModelRawId,
   resolveAntigravityContextLimit,
   toAntigravityRuntimeModelId,
 } from '../models';
-import { getAntigravityProviderSettings } from '../settings';
+import { ANTIGRAVITY_PROVIDER_ID } from '../runtime/AntigravityLaunchSpec';
+import {
+  getAntigravityProviderSettings,
+  updateAntigravityProviderSettings,
+} from '../settings';
 
 function pushOption(options: ProviderUIOption[], seenValues: Set<string>, option: ProviderUIOption): void {
   if (seenValues.has(option.value)) {
@@ -35,9 +47,41 @@ function getSavedAntigravityModelSelection(settings: Record<string, unknown>): s
     : '';
 }
 
+function resolveDisplayLabel(
+  baseModel: AntigravityBaseModel,
+  aliases: Record<string, string>,
+): string {
+  return aliases[baseModel.baseRawId]?.trim()
+    || aliases[baseModel.encodedBaseId]?.trim()
+    || baseModel.label;
+}
+
+function getVisibleBaseModels(settings: Record<string, unknown>): AntigravityBaseModel[] {
+  const antigravitySettings = getAntigravityProviderSettings(settings);
+  const allBaseModels = buildAntigravityBaseModels(antigravitySettings.discoveredModels);
+  if (antigravitySettings.visibleModels === null) {
+    return allBaseModels;
+  }
+
+  const visibleIds = new Set(
+    antigravitySettings.visibleModels.map((entry) =>
+      resolveAntigravityBaseModelRawId(entry, antigravitySettings.discoveredModels).toLowerCase(),
+    ),
+  );
+  return allBaseModels.filter((model) => visibleIds.has(model.baseRawId.toLowerCase()));
+}
+
+function resolveBaseModelForSelection(
+  model: string,
+  settings: Record<string, unknown>,
+): AntigravityBaseModel | null {
+  const antigravitySettings = getAntigravityProviderSettings(settings);
+  return findAntigravityBaseModel(model, antigravitySettings.discoveredModels);
+}
+
 /**
- * Chat UI projection for Antigravity. Models are offered from manual model id
- * when set, plus the official verified Gemini models supported by agy.
+ * Chat UI projection for Antigravity. Groups effort variants from CLI/default
+ * catalogs into base models paired with per-model `EffortSlider` ladders.
  */
 export const antigravityChatUIConfig: ProviderChatUIConfig = {
   getModelOptions(settings): ProviderUIOption[] {
@@ -46,24 +90,30 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
     const options: ProviderUIOption[] = [];
 
     if (antigravitySettings.manualModelId) {
+      const manualBaseId = resolveAntigravityBaseModelRawId(
+        antigravitySettings.manualModelId,
+        antigravitySettings.discoveredModels,
+      );
+      const matchedBase = findAntigravityBaseModel(manualBaseId, antigravitySettings.discoveredModels);
       pushOption(options, seenValues, {
         description: 'Manual model id from provider settings',
-        label: antigravitySettings.manualModelId,
-        value: encodeAntigravityModelSelectionId(antigravitySettings.manualModelId),
+        label: matchedBase
+          ? resolveDisplayLabel(matchedBase, antigravitySettings.modelAliases)
+          : antigravitySettings.manualModelId,
+        value: encodeAntigravityModelSelectionId(manualBaseId),
       });
     }
 
-    // Offer verified Gemini models
-    for (const model of DEFAULT_ANTIGRAVITY_MODELS) {
+    for (const baseModel of getVisibleBaseModels(settings)) {
       pushOption(options, seenValues, {
-        description: model.description,
-        label: model.label,
-        value: encodeAntigravityModelSelectionId(model.rawId),
+        description: baseModel.description,
+        label: resolveDisplayLabel(baseModel, antigravitySettings.modelAliases),
+        value: baseModel.encodedBaseId,
       });
     }
 
-    // Pin selections existing conversations already use so a changed manual id
-    // never strands them.
+    // Pin selections existing conversations already use so catalog or filter
+    // changes never strand them.
     const pinnedSelections = [
       typeof settings.model === 'string' ? settings.model : '',
       getSavedAntigravityModelSelection(settings),
@@ -73,10 +123,14 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
         continue;
       }
 
+      const canonicalValue = this.normalizeModelVariant(selection, settings);
+      const matchedBase = resolveBaseModelForSelection(canonicalValue, settings);
       pushOption(options, seenValues, {
         description: 'Selected in an existing session',
-        label: toAntigravityRuntimeModelId(selection),
-        value: selection,
+        label: matchedBase
+          ? resolveDisplayLabel(matchedBase, antigravitySettings.modelAliases)
+          : toAntigravityRuntimeModelId(canonicalValue, antigravitySettings.discoveredModels),
+        value: canonicalValue,
       });
     }
 
@@ -84,28 +138,52 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
   },
 
   getDefaultModel(settings): string | null {
-    const manualModelId = getAntigravityProviderSettings(settings).manualModelId;
-    return manualModelId
-      ? encodeAntigravityModelSelectionId(manualModelId)
-      : encodeAntigravityModelSelectionId(DEFAULT_ANTIGRAVITY_MODEL_ID);
+    const antigravitySettings = getAntigravityProviderSettings(settings);
+    if (antigravitySettings.manualModelId) {
+      const baseId = resolveAntigravityBaseModelRawId(
+        antigravitySettings.manualModelId,
+        antigravitySettings.discoveredModels,
+      );
+      return encodeAntigravityModelSelectionId(baseId);
+    }
+
+    const visibleBaseModels = getVisibleBaseModels(settings);
+    const defaultBaseId = resolveAntigravityBaseModelRawId(
+      DEFAULT_ANTIGRAVITY_MODEL_ID,
+      antigravitySettings.discoveredModels,
+    );
+    const preferredDefault = visibleBaseModels.find(
+      (model) => model.baseRawId.toLowerCase() === defaultBaseId.toLowerCase(),
+    );
+    if (preferredDefault) {
+      return preferredDefault.encodedBaseId;
+    }
+
+    if (visibleBaseModels.length > 0) {
+      return visibleBaseModels[0].encodedBaseId;
+    }
+
+    return encodeAntigravityModelSelectionId(defaultBaseId);
   },
 
   ownsModel(model: string, settings?: Record<string, unknown>): boolean {
     if (!model || !model.trim()) {
       return false;
     }
-    if (isAntigravityModelSelectionId(model)) {
-      return true;
+    const decodedSelection = decodeProviderModelSelectionId(model);
+    if (decodedSelection) {
+      return decodedSelection.providerId === ANTIGRAVITY_PROVIDER_ID;
     }
-    const runtimeModel = toAntigravityRuntimeModelId(model);
-    if (looksLikeAntigravityModel(runtimeModel)) {
+    const discovered = settings ? getAntigravityProviderSettings(settings).discoveredModels : undefined;
+    const runtimeModel = toAntigravityRuntimeModelId(model, discovered);
+    if (looksLikeAntigravityModel(runtimeModel, discovered)) {
       return true;
     }
     if (settings) {
       const options = this.getModelOptions(settings);
       if (options.some(opt =>
         opt.value === model
-        || toAntigravityRuntimeModelId(opt.value) === runtimeModel
+        || toAntigravityRuntimeModelId(opt.value, discovered) === runtimeModel
         || opt.label.toLowerCase() === model.toLowerCase()
       )) {
         return true;
@@ -114,16 +192,37 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
     return false;
   },
 
-  isAdaptiveReasoningModel(): boolean {
-    return false;
+  isAdaptiveReasoningModel(model: string, settings: Record<string, unknown>): boolean {
+    return this.getReasoningOptions(model, settings).length > 0;
   },
 
-  getReasoningOptions(): ProviderReasoningOption[] {
-    return [];
+  getReasoningOptions(model: string, settings: Record<string, unknown>): ProviderReasoningOption[] {
+    const baseModel = resolveBaseModelForSelection(model, settings);
+    if (!baseModel || baseModel.supportedReasoningEfforts.length === 0) {
+      return [];
+    }
+
+    return baseModel.supportedReasoningEfforts.map((level) => ({
+      value: level,
+      label: formatReasoningValueLabel(level),
+    }));
   },
 
-  getDefaultReasoningValue(): string {
-    return '';
+  getDefaultReasoningValue(model: string, settings: Record<string, unknown>): string {
+    const baseModel = resolveBaseModelForSelection(model, settings);
+    if (!baseModel || baseModel.supportedReasoningEfforts.length === 0) {
+      return '';
+    }
+
+    const antigravitySettings = getAntigravityProviderSettings(settings);
+    const preferred = normalizeAntigravityReasoningEffort(
+      antigravitySettings.preferredThinkingByModel[baseModel.baseRawId],
+    );
+    if (preferred && baseModel.supportedReasoningEfforts.includes(preferred)) {
+      return preferred;
+    }
+
+    return baseModel.defaultReasoningEffort || baseModel.supportedReasoningEfforts[0] || '';
   },
 
   getContextWindowSize(model: string, customLimits?: Record<string, number>): number {
@@ -145,16 +244,84 @@ export const antigravityChatUIConfig: ProviderChatUIConfig = {
     }
 
     const settingsBag = settings as Record<string, unknown>;
-    if (isAntigravityModelSelectionId(model) || looksLikeAntigravityModel(model)) {
-      settingsBag.model = encodeAntigravityModelSelectionId(toAntigravityRuntimeModelId(model));
-    } else {
+    if (!this.ownsModel(model, settingsBag)) {
       settingsBag.model = '';
+      return;
     }
+
+    const antigravitySettings = getAntigravityProviderSettings(settingsBag);
+    const normalizedSelection = this.normalizeModelVariant(model, settingsBag);
+    settingsBag.model = normalizedSelection;
+
+    const baseModel = resolveBaseModelForSelection(normalizedSelection, settingsBag);
+    if (!baseModel || baseModel.supportedReasoningEfforts.length === 0) {
+      settingsBag.effortLevel = '';
+      return;
+    }
+
+    const preferred = normalizeAntigravityReasoningEffort(
+      antigravitySettings.preferredThinkingByModel[baseModel.baseRawId],
+    );
+    if (preferred && baseModel.supportedReasoningEfforts.includes(preferred)) {
+      settingsBag.effortLevel = preferred;
+      return;
+    }
+
+    const decodedRaw = decodeAntigravityModelSelectionId(model)
+      ?? toAntigravityRuntimeModelId(model, antigravitySettings.discoveredModels);
+    const inlineEffort = decodedRaw !== baseModel.baseRawId
+      ? extractAntigravityModelEffort(decodedRaw).effort
+      : null;
+    if (inlineEffort && baseModel.supportedReasoningEfforts.includes(inlineEffort)) {
+      settingsBag.effortLevel = inlineEffort;
+      return;
+    }
+
+    settingsBag.effortLevel = this.getDefaultReasoningValue(normalizedSelection, settingsBag);
   },
 
-  normalizeModelVariant(model: string): string {
-    if (isAntigravityModelSelectionId(model) || looksLikeAntigravityModel(model)) {
-      return encodeAntigravityModelSelectionId(toAntigravityRuntimeModelId(model));
+  applyModelProjectionDefaults(model: string, settings: unknown): void {
+    this.applyModelDefaults(model, settings);
+  },
+
+  applyReasoningSelection(model: string, value: string, settings: unknown): void {
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+      return;
+    }
+
+    const settingsBag = settings as Record<string, unknown>;
+    const baseModel = resolveBaseModelForSelection(model, settingsBag);
+    if (!baseModel || baseModel.supportedReasoningEfforts.length === 0) {
+      return;
+    }
+
+    const antigravitySettings = getAntigravityProviderSettings(settingsBag);
+    const nextPreferred = { ...antigravitySettings.preferredThinkingByModel };
+    const effort = normalizeAntigravityReasoningEffort(value);
+
+    if (
+      !effort
+      || !baseModel.supportedReasoningEfforts.includes(effort)
+      || effort === baseModel.defaultReasoningEffort
+    ) {
+      delete nextPreferred[baseModel.baseRawId];
+    } else {
+      nextPreferred[baseModel.baseRawId] = effort;
+    }
+
+    updateAntigravityProviderSettings(settingsBag, {
+      preferredThinkingByModel: nextPreferred,
+    });
+  },
+
+  normalizeModelVariant(model: string, settings: Record<string, unknown>): string {
+    if (!model || !model.trim()) {
+      return model;
+    }
+
+    const discovered = settings ? getAntigravityProviderSettings(settings).discoveredModels : undefined;
+    if (isAntigravityModelSelectionId(model) || looksLikeAntigravityModel(model, discovered)) {
+      return encodeAntigravityModelSelectionId(resolveAntigravityBaseModelRawId(model, discovered));
     }
     return model;
   },

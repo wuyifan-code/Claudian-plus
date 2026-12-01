@@ -4,15 +4,15 @@
   display: flex;
   align-items: center;
   margin-left: auto;
-  padding-left: var(--claudian-plus-ui-space-md);
-  padding-right: var(--claudian-plus-ui-space-sm);
+  padding-left: var(--claudian-plus-space-md);
+  padding-right: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-permission-button {
   display: inline-flex;
   align-items: center;
-  gap: var(--claudian-plus-ui-space-2xs);
-  padding: var(--claudian-plus-ui-space-2xs) var(--claudian-plus-ui-space-sm);
+  gap: var(--claudian-plus-space-2xs);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   color: var(--claudian-plus-text-muted);
@@ -43,7 +43,7 @@
 }
 
 .claudian-plus-permission-label {
-  font-size: var(--claudian-plus-ui-font-caption);
+  font-size: var(--claudian-plus-font-caption);
   color: var(--claudian-plus-text-muted);
   white-space: nowrap;
 }
@@ -77,14 +77,14 @@
 
 .claudian-plus-permission-menu {
   position: absolute;
-  bottom: calc(100% + var(--claudian-plus-ui-space-xs));
+  bottom: calc(100% + var(--claudian-plus-space-xs));
   right: 0;
-  z-index: 1000;
+  z-index: var(--claudian-plus-z-floating);
   display: flex;
   flex-direction: column;
-  gap: var(--claudian-plus-ui-space-2xs);
+  gap: var(--claudian-plus-space-2xs);
   min-width: 168px;
-  padding: var(--claudian-plus-ui-space-2xs);
+  padding: var(--claudian-plus-space-2xs);
   border: 1px solid var(--claudian-plus-border);
   border-radius: var(--claudian-plus-radius-lg);
   background: var(--claudian-plus-surface-primary);
@@ -94,11 +94,11 @@
 .claudian-plus-permission-option {
   display: flex;
   align-items: center;
-  gap: var(--claudian-plus-ui-space-sm);
-  padding: var(--claudian-plus-ui-space-xs) var(--claudian-plus-ui-space-sm);
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
   border-radius: var(--claudian-plus-radius-sm);
   color: var(--claudian-plus-text-normal);
-  font-size: var(--claudian-plus-ui-font-body);
+  font-size: var(--claudian-plus-font-body);
   cursor: pointer;
 }
 

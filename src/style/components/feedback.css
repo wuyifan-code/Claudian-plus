@@ -10,7 +10,7 @@
   flex-direction: column;
   gap: var(--claudian-plus-ui-space-xs);
   pointer-events: none;
-  z-index: 60;
+  z-index: var(--claudian-plus-z-toast);
 }
 
 /* Announced by screen readers only; never visible or reachable by Tab. */
@@ -245,7 +245,7 @@
   flex-direction: column;
   background-color: var(--claudian-plus-surface-primary);
   border-block-start: 1px solid var(--claudian-plus-border);
-  z-index: 89;
+  z-index: calc(var(--claudian-plus-z-drawer) - 1);
 }
 
 .claudian-plus-feedback-drawer-header {

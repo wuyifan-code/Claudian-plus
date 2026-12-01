@@ -1,4 +1,5 @@
-import * as fs from 'node:fs';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const mockRenderEnvironmentSettingsSection = jest.fn();
 const mockCliResolverReset = jest.fn();
@@ -110,7 +111,18 @@ class MockSetting {
   }
 }
 
-jest.mock('node:fs');
+jest.mock('fs', () => {
+  const actual = jest.requireActual('fs');
+  return {
+    ...actual,
+    existsSync: jest.fn(),
+    statSync: jest.fn(),
+    promises: {
+      ...actual.promises,
+      stat: jest.fn(),
+    },
+  };
+});
 jest.mock('obsidian', () => ({
   Notice: class MockNotice {
     constructor(message: string) {
@@ -425,23 +437,39 @@ describe('PiSettingsTab', () => {
   });
 
   it('validates host-scoped CLI paths and resets the resolver after valid changes', async () => {
-    const settings: Record<string, unknown> = { providerConfigs: { pi: {} } };
-    const context = render(settings);
-    const cliInput = findSetting('CLI path').textComponents[0];
+    jest.useFakeTimers();
+    try {
+      const mockedPromiseStat = fs.promises.stat as jest.Mock;
+      mockedPromiseStat.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
 
-    mockedExists.mockReturnValue(false);
-    await cliInput.onChangeCallback?.('/missing/pi');
-    expect(context.plugin.saveSettings).not.toHaveBeenCalled();
-    expect(mockCliResolverReset).not.toHaveBeenCalled();
+      const settings: Record<string, unknown> = { providerConfigs: { pi: {} } };
+      const context = render(settings);
+      const cliInput = findSetting('CLI path').textComponents[0];
 
-    mockedExists.mockReturnValue(true);
-    mockedStat.mockReturnValue({ isFile: () => true });
-    await cliInput.onChangeCallback?.('/valid/pi');
-    expect(getPiProviderSettings(settings).cliPathsByHost).toEqual({
-      'current-host': '/valid/pi',
-    });
-    expect(mockCliResolverReset).toHaveBeenCalled();
-    expect(context.plugin.saveSettings).toHaveBeenCalled();
+      void cliInput.onChangeCallback?.('/missing/pi');
+      await jest.advanceTimersByTimeAsync(250);
+      expect(context.plugin.saveSettings).not.toHaveBeenCalled();
+      expect(mockCliResolverReset).not.toHaveBeenCalled();
+
+      mockedPromiseStat.mockImplementation(async (filePath: fs.PathLike) => {
+        if (String(filePath) === '/valid/pi') {
+          return { isFile: () => true };
+        }
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      });
+
+      void cliInput.onChangeCallback?.('/valid/pi');
+      expect(context.plugin.saveSettings).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(250);
+      expect(getPiProviderSettings(settings).cliPathsByHost).toEqual({
+        'current-host': '/valid/pi',
+      });
+      expect(mockCliResolverReset).toHaveBeenCalled();
+      expect(context.plugin.saveSettings).toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('discovers models through PiModelDiscoveryService and reports failures', async () => {
@@ -550,5 +578,35 @@ describe('PiSettingsTab', () => {
       'pi:anthropic/claude-sonnet-4': 'Sonnet',
     });
     expect(context.refreshModelSelectors).toHaveBeenCalled();
+  });
+
+  it('uses custom provider PATH when auto-detecting the Pi CLI path', async () => {
+    const customDir = path.join(path.sep, 'custom-pi-env-bin');
+    const customBinary = path.join(customDir, 'pi');
+    const mockedPromiseStat = fs.promises.stat as jest.Mock;
+    mockedPromiseStat.mockImplementation(async (filePath: fs.PathLike) => {
+      if (String(filePath) === customBinary) {
+        return { isFile: () => true };
+      }
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    });
+
+    const settings: Record<string, unknown> = {
+      providerConfigs: {
+        pi: {
+          cliPathsByHost: {},
+          environmentVariables: `PATH=${customDir}`,
+        },
+      },
+    };
+    render(settings);
+
+    const cliPathSetting = findSetting('CLI path');
+    await cliPathSetting.buttonComponents[0]?.onClickCallback?.();
+    await flushPromises();
+
+    expect(getPiProviderSettings(settings).cliPathsByHost).toEqual({
+      'current-host': customBinary,
+    });
   });
 });

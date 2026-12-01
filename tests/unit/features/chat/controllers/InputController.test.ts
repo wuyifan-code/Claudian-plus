@@ -1,6 +1,7 @@
 import { createMockEl } from '@test/helpers/mockElement';
 import { Notice } from 'obsidian';
 
+import { type GlobalMemoryStorageAdapter,GlobalMemoryStore } from '@/core/memory';
 import { InputController, type InputControllerDeps } from '@/features/chat/controllers/InputController';
 import { ChatState } from '@/features/chat/state/ChatState';
 import { encodeClaudeTurn } from '@/providers/claude/prompt/ClaudeTurnEncoder';
@@ -232,69 +233,6 @@ function createSendableDeps(
   return result;
 }
 
-describe('InputController memory extraction', () => {
-  function createMemoryStore() {
-    return {
-      load: jest.fn().mockResolvedValue([]),
-      add: jest.fn().mockResolvedValue(undefined),
-      remove: jest.fn().mockResolvedValue(0),
-    };
-  }
-
-  it('routes explicit memory commands through the V2 coordinator only', async () => {
-    const deps = createMockDeps();
-    const memoryStore = createMemoryStore();
-    const handleExplicitCommand = jest.fn().mockResolvedValue(true);
-    const extractImplicit = jest.fn();
-    Object.assign(deps.plugin.settings, {
-      memoryEnabled: true,
-      consciousnessEnabled: true,
-      consciousnessAutoMemory: true,
-    });
-    Object.assign(deps.plugin, {
-      getMemoryCoordinator: jest.fn(() => ({ handleExplicitCommand })),
-      getMemoryStore: jest.fn(() => memoryStore),
-      memoryExtractor: {
-        isListRequest: jest.fn(),
-        extractForgetRequest: jest.fn(),
-        extract: jest.fn().mockReturnValue({ entries: [] }),
-        extractImplicit,
-      },
-    });
-
-    await (new InputController(deps) as any).extractAndSaveMemories('记住：我喜欢简洁回复');
-
-    expect(handleExplicitCommand).toHaveBeenCalledWith('记住：我喜欢简洁回复', { vaultId: 'default-vault' });
-    expect(memoryStore.add).not.toHaveBeenCalled();
-    expect(extractImplicit).not.toHaveBeenCalled();
-  });
-
-  it('does not fall back to legacy regex extraction when the coordinator is unavailable', async () => {
-    const deps = createMockDeps();
-    const memoryStore = createMemoryStore();
-    const extractImplicit = jest.fn().mockReturnValue({ entries: [] });
-    Object.assign(deps.plugin.settings, {
-      memoryEnabled: true,
-      consciousnessEnabled: true,
-      consciousnessAutoMemory: true,
-    });
-    Object.assign(deps.plugin, {
-      getMemoryStore: jest.fn(() => memoryStore),
-      memoryExtractor: {
-        isListRequest: jest.fn().mockReturnValue(false),
-        extractForgetRequest: jest.fn().mockReturnValue(null),
-        extract: jest.fn().mockReturnValue({ entries: [] }),
-        extractImplicit,
-      },
-    });
-
-    await (new InputController(deps) as any).extractAndSaveMemories('I prefer dark mode');
-
-    expect(extractImplicit).not.toHaveBeenCalled();
-    expect(memoryStore.add).not.toHaveBeenCalled();
-  });
-});
-
 describe('InputController ambient context assembly', () => {
   it('attaches the ambient snapshot to the turn request', () => {
     const snapshot = { mode: 'auto' } as any;
@@ -315,6 +253,141 @@ describe('InputController ambient context assembly', () => {
     const { turnRequest } = controller.buildTurnSubmission({ content: 'hello' });
 
     expect(turnRequest.ambientContext).toBeUndefined();
+  });
+});
+
+describe('InputController - Global memory directives', () => {
+  function createInMemoryGlobalStore(initialContent: string | null = null) {
+    let raw = initialContent;
+    const adapter: GlobalMemoryStorageAdapter = {
+      exists: async () => raw !== null,
+      read: async () => {
+        if (raw === null) throw new Error('ENOENT');
+        return raw;
+      },
+      write: async (_filePath: string, content: string) => {
+        raw = content;
+      },
+      delete: async () => {
+        raw = null;
+      },
+      stat: async () => (raw === null ? null : { mtimeMs: 1, size: raw.length }),
+    };
+    return {
+      store: new GlobalMemoryStore(adapter),
+      getRaw: () => raw,
+    };
+  }
+
+  function createMemoryDeps(options: { memoryEnabled?: boolean; initialMemory?: string | null } = {}) {
+    const mem = createInMemoryGlobalStore(options.initialMemory ?? null);
+    const deps = createSendableDeps({
+      streamController: {
+        showThinkingIndicator: jest.fn(),
+        hideThinkingIndicator: jest.fn(),
+        handleStreamChunk: jest.fn(async (chunk: any, msg: any) => {
+          msg.contentBlocks = msg.contentBlocks || [];
+          if (chunk.type === 'text') {
+            msg.content += chunk.content;
+            const last = msg.contentBlocks[msg.contentBlocks.length - 1];
+            if (last?.type === 'text') {
+              last.content += chunk.content;
+            } else {
+              msg.contentBlocks.push({ type: 'text', content: chunk.content });
+            }
+          } else if (chunk.type === 'thinking') {
+            msg.contentBlocks.push({ type: 'thinking', content: chunk.content });
+          }
+        }),
+        finalizeCurrentTextBlock: jest.fn(),
+        finalizeCurrentThinkingBlock: jest.fn(),
+        appendText: jest.fn(),
+      } as any,
+    });
+    deps.plugin.settings.memoryEnabled = options.memoryEnabled ?? true;
+    (deps.plugin as any).getGlobalMemoryStore = () => mem.store;
+    return { ...mem, deps };
+  }
+
+  it('applies inline memory directives once on turn settlement and supports undo via FeedbackBus', async () => {
+    const { store, deps } = createMemoryDeps();
+    const applySpy = jest.spyOn(store, 'applyOperations');
+    const mockAgentService = (deps as any).mockAgentService;
+    mockAgentService.query.mockReturnValue(createMockStream([
+      {
+        type: 'text',
+        content: 'Got it.\n\n```claudian-memory\n{"ops":[{"action":"add","section":"User Preferences","content":"Reply concisely"}]}\n```',
+      },
+      { type: 'done' },
+    ]));
+
+    const controller = new InputController(deps);
+    deps.getInputEl().value = 'Remember to keep replies concise';
+    await controller.sendMessage();
+
+    expect(applySpy).toHaveBeenCalledTimes(1);
+    await expect(store.loadRaw()).resolves.toContain('- Reply concisely');
+
+    const latest = feedbackBus.getState().entries[0];
+    expect(latest).toBeDefined();
+    expect(latest.key).toBe('memory.updated');
+    expect(latest.level).toBe('success');
+    const undoAction = latest.actions?.find(a => a.id === 'undo');
+    expect(undoAction).toBeDefined();
+
+    await undoAction!.run();
+    await expect(store.loadRaw()).resolves.toBe('');
+    expect(feedbackBus.getState().entries[0].key).toBe('memory.undone');
+  });
+
+  it('skips memory directive execution when the turn is cancelled or memory is disabled', async () => {
+    const disabled = createMemoryDeps({ memoryEnabled: false });
+    const disabledSpy = jest.spyOn(disabled.store, 'applyOperations');
+    (disabled.deps as any).mockAgentService.query.mockReturnValue(createMockStream([
+      {
+        type: 'text',
+        content: '```claudian-memory\n{"ops":[{"action":"add","content":"Should not save"}]}\n```',
+      },
+      { type: 'done' },
+    ]));
+    disabled.deps.getInputEl().value = 'Remember this';
+    await new InputController(disabled.deps).sendMessage();
+    expect(disabledSpy).not.toHaveBeenCalled();
+
+    const cancelled = createMemoryDeps({ memoryEnabled: true });
+    const cancelledSpy = jest.spyOn(cancelled.store, 'applyOperations');
+    (cancelled.deps as any).mockAgentService.query.mockImplementation(() =>
+      (async function* () {
+        yield {
+          type: 'text',
+          content: '```claudian-memory\n{"ops":[{"action":"add","content":"Cancelled save"}]}\n```',
+        };
+        cancelled.deps.state.cancelRequested = true;
+        yield { type: 'done' };
+      })(),
+    );
+    cancelled.deps.getInputEl().value = 'Cancelled turn';
+    await new InputController(cancelled.deps).sendMessage();
+    expect(cancelledSpy).not.toHaveBeenCalled();
+  });
+
+  it('ignores claudian-memory fences inside thinking blocks', async () => {
+    const { store, deps } = createMemoryDeps();
+    const applySpy = jest.spyOn(store, 'applyOperations');
+    (deps as any).mockAgentService.query.mockReturnValue(createMockStream([
+      {
+        type: 'thinking',
+        content: '```claudian-memory\n{"ops":[{"action":"add","content":"Secret thought"}]}\n```',
+      },
+      { type: 'text', content: 'Normal answer.' },
+      { type: 'done' },
+    ]));
+
+    deps.getInputEl().value = 'Hello';
+    await new InputController(deps).sendMessage();
+
+    expect(applySpy).not.toHaveBeenCalled();
+    await expect(store.loadRaw()).resolves.toBe('');
   });
 });
 
@@ -3677,139 +3750,6 @@ describe('InputController - Message Queue', () => {
 
       expect(restoreFn).toHaveBeenCalled();
       expect(mockAgentService.query).toHaveBeenCalledTimes(1);
-    });
-  });
-  describe('Built-in /remember and /forget commands', () => {
-    it('handles /remember by routing through MemoryCoordinator', async () => {
-      const deps = createSendableDeps();
-      const mockCoordinator = {
-        handleExplicitCommand: jest.fn().mockResolvedValue({ handled: true, action: 'remember' }),
-        recordTurnCompleted: jest.fn().mockResolvedValue(undefined),
-        processPendingJobs: jest.fn().mockResolvedValue({ processed: 0, deferred: 0, failed: 0 }),
-      };
-      (deps.plugin as any).getMemoryCoordinator = jest.fn().mockReturnValue(mockCoordinator);
-
-      const controller = new InputController(deps);
-      const inputEl = deps.getInputEl();
-      inputEl.value = '/remember Always format dates in ISO format';
-
-      await controller.sendMessage();
-
-      expect(mockCoordinator.handleExplicitCommand).toHaveBeenCalledWith(
-        'remember: Always format dates in ISO format',
-        expect.objectContaining({ vaultId: expect.any(String) }),
-      );
-      expect(mockNotice).toHaveBeenCalledWith('Remembered: "Always format dates in ISO format"');
-    });
-
-    it('handles /forget by routing through MemoryCoordinator', async () => {
-      const deps = createSendableDeps();
-      const mockCoordinator = {
-        handleExplicitCommand: jest.fn().mockResolvedValue({
-          handled: true,
-          action: 'forget',
-          unmatched: false,
-          removedCount: 1,
-        }),
-        recordTurnCompleted: jest.fn().mockResolvedValue(undefined),
-        processPendingJobs: jest.fn().mockResolvedValue({ processed: 0, deferred: 0, failed: 0 }),
-      };
-      (deps.plugin as any).getMemoryCoordinator = jest.fn().mockReturnValue(mockCoordinator);
-
-      const controller = new InputController(deps);
-      const inputEl = deps.getInputEl();
-      inputEl.value = '/forget ISO';
-
-      await controller.sendMessage();
-
-      expect(mockCoordinator.handleExplicitCommand).toHaveBeenCalledWith(
-        'forget: ISO',
-        expect.objectContaining({ vaultId: expect.any(String) }),
-      );
-      expect(mockNotice).toHaveBeenCalledWith('Forgot 1 memory matching "ISO"');
-    });
-  });
-  describe('Memory V2 Integration', () => {
-    it('handles explicit remember via MemoryCoordinator.handleExplicitCommand', async () => {
-      const deps = createSendableDeps();
-      const mockCoordinator = {
-        handleExplicitCommand: jest.fn().mockResolvedValue({ handled: true, action: 'remember' }),
-        recordTurnCompleted: jest.fn().mockResolvedValue(undefined),
-        processPendingJobs: jest.fn().mockResolvedValue({ processed: 0, deferred: 0, failed: 0 }),
-      };
-      (deps.plugin as any).getMemoryCoordinator = jest.fn().mockReturnValue(mockCoordinator);
-      (deps.plugin as any).settings = { ...(deps.plugin as any).settings, memoryEnabled: true };
-
-      const controller = new InputController(deps);
-      const inputEl = deps.getInputEl();
-      inputEl.value = '记住：以后写代码请使用 TypeScript';
-
-      await controller.sendMessage();
-
-      expect(mockCoordinator.handleExplicitCommand).toHaveBeenCalledWith(
-        '记住：以后写代码请使用 TypeScript',
-        expect.objectContaining({ vaultId: expect.any(String) }),
-      );
-      expect(mockNotice).toHaveBeenCalled();
-    });
-
-    it('handles explicit forget via MemoryCoordinator.handleExplicitCommand', async () => {
-      const deps = createSendableDeps();
-      const mockCoordinator = {
-        handleExplicitCommand: jest.fn().mockResolvedValue(true),
-        recordTurnCompleted: jest.fn().mockResolvedValue(undefined),
-        processPendingJobs: jest.fn().mockResolvedValue({ processed: 0, deferred: 0, failed: 0 }),
-      };
-      (deps.plugin as any).getMemoryCoordinator = jest.fn().mockReturnValue(mockCoordinator);
-      (deps.plugin as any).settings = { ...(deps.plugin as any).settings, memoryEnabled: true };
-
-      const controller = new InputController(deps);
-      const inputEl = deps.getInputEl();
-      inputEl.value = '忘记：关于旧框架的偏好';
-
-      await controller.sendMessage();
-
-      expect(mockCoordinator.handleExplicitCommand).toHaveBeenCalledWith(
-        '忘记：关于旧框架的偏好',
-        expect.objectContaining({ vaultId: expect.any(String) }),
-      );
-    });
-
-    it('records complete episode on response end via MemoryCoordinator.recordTurnCompleted', async () => {
-      const deps = createSendableDeps();
-      const mockCoordinator = {
-        handleExplicitCommand: jest.fn().mockResolvedValue(false),
-        recordTurnCompleted: jest.fn().mockResolvedValue(undefined),
-        processPendingJobs: jest.fn().mockResolvedValue({ processed: 0, deferred: 0, failed: 0 }),
-      };
-      (deps.plugin as any).getMemoryCoordinator = jest.fn().mockReturnValue(mockCoordinator);
-      (deps.plugin as any).settings = { ...(deps.plugin as any).settings, memoryEnabled: true };
-
-      (deps.streamController.handleStreamChunk as jest.Mock).mockImplementation(async (chunk, msg) => {
-        if (chunk.type === 'text') msg.content = (msg.content || '') + chunk.content;
-      });
-
-      const mockAgentService = deps.getAgentService!() as any;
-      mockAgentService.query.mockReturnValue(
-        createMockStream([
-          { type: 'text', content: 'Here is the full response to your request.' },
-          { type: 'done' },
-        ]),
-      );
-
-      const controller = new InputController(deps);
-      const inputEl = deps.getInputEl();
-      inputEl.value = 'Please refactor the memory system';
-
-      await controller.sendMessage();
-
-      expect(mockCoordinator.recordTurnCompleted).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userContent: 'Please refactor the memory system',
-          assistantContent: expect.stringContaining('Here is the full response'),
-          scope: expect.objectContaining({ vaultId: expect.any(String) }),
-        }),
-      );
     });
   });
 });

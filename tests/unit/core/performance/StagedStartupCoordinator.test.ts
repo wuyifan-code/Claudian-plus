@@ -31,14 +31,8 @@ describe('StagedStartupCoordinator', () => {
     expect(coordinator.getCurrentPhase()).toBe(StartupPhase.Phase0_ShellReady);
     expect(phase0Events).toEqual(['mounted']);
 
-    const phase1Events: string[] = [];
-    coordinator.registerPhase1Task('restore-active-tab', () => {
-      phase1Events.push('tab-restored');
-    });
-
     await coordinator.advanceToPhase(StartupPhase.Phase1_ActiveTabReady);
     expect(coordinator.getCurrentPhase()).toBe(StartupPhase.Phase1_ActiveTabReady);
-    expect(phase1Events).toEqual(['tab-restored']);
 
     const idleEvents: string[] = [];
     coordinator.registerIdleTask('dream-service', 'Dream Service', () => {
@@ -54,56 +48,20 @@ describe('StagedStartupCoordinator', () => {
     await Promise.resolve();
 
     expect(idleEvents).toEqual(['dream-warmed']);
-    expect(coordinator.isServiceReady('dream-service')).toBe(true);
   });
 
-  it('supports JIT promotion for services requested before idle phase execution', async () => {
-    const readyServices: string[] = [];
-
-    coordinator.registerIdleTask('claude-provider', 'Claude Provider Registration', () => {
-      readyServices.push('claude-provider');
-    });
-    coordinator.registerIdleTask('semantic-index', 'Semantic Index Warmup', () => {
-      readyServices.push('semantic-index');
-    });
-
-    await coordinator.advanceToPhase(StartupPhase.Phase1_ActiveTabReady);
-    await coordinator.advanceToPhase(StartupPhase.Phase2_IdleBackground);
-
-    expect(coordinator.isServiceReady('claude-provider')).toBe(false);
-
-    // User switches tab to Claude -> JIT promotion triggers
-    await coordinator.ensureService('claude-provider');
-
-    expect(coordinator.isServiceReady('claude-provider')).toBe(true);
-    expect(readyServices).toEqual(['claude-provider']);
-    expect(coordinator.isServiceReady('semantic-index')).toBe(false);
-
-    // Later idle slices process the remaining tasks
-    jest.advanceTimersByTime(50);
-    await Promise.resolve();
-
-    expect(coordinator.isServiceReady('semantic-index')).toBe(true);
-    expect(readyServices).toEqual(['claude-provider', 'semantic-index']);
-  });
-
-  it('records startup spans and JIT metrics in StartupProfiler', async () => {
+  it('records phase0 startup spans in StartupProfiler', async () => {
     coordinator.registerPhase0Task('p0-work', () => {});
-    coordinator.registerPhase1Task('p1-work', () => {});
     coordinator.registerIdleTask('jit-svc', 'JIT Service', () => {});
 
     await coordinator.advanceToPhase(StartupPhase.Phase0_ShellReady);
     await coordinator.advanceToPhase(StartupPhase.Phase1_ActiveTabReady);
     await coordinator.advanceToPhase(StartupPhase.Phase2_IdleBackground);
 
-    await coordinator.ensureService('jit-svc');
-
     const report = StartupProfiler.getReport();
     const spanNames = report.spans.map(s => s.name);
 
     expect(spanNames).toContain('phase0-shell-duration');
-    expect(spanNames).toContain('phase1-active-tab-duration');
-    expect(report.counts['jit-promotion-count']).toBe(1);
   });
 
   it('isolates errors during phase task execution without breaking subsequent phases', async () => {

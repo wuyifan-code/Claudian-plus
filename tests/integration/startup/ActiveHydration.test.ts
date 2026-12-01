@@ -20,6 +20,8 @@
  *   4. Compare `.context/phase1-hydration-baseline.json` against the previous run
  */
 
+import '@/providers';
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

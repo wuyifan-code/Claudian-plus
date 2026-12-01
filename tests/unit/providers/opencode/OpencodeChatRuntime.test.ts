@@ -2,6 +2,7 @@ import * as path from 'node:path';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '@/core/providers/ProviderSettingsCoordinator';
+import { registerBuiltInProviders } from '@/providers/index';
 import {
   OPENCODE_BUILD_MODE_ID,
   OPENCODE_SAFE_MODE_ID,
@@ -42,6 +43,10 @@ function createMockPlugin(overrides: Record<string, unknown> = {}): any {
 }
 
 describe('OpencodeChatRuntime', () => {
+  beforeAll(() => {
+    registerBuiltInProviders();
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -1223,5 +1228,43 @@ describe('OpencodeChatRuntime', () => {
     jest.spyOn(ProviderSettingsCoordinator, 'getProviderSettingsSnapshot').mockReturnValue(plugin.settings);
 
     expect(runtime.getAuxiliaryModel()).toBe('opencode:anthropic/claude-sonnet-4');
+  });
+  it('injects global memory via <system_context> without recreating launch artifacts across updates', async () => {
+    const getMemoryInjectionText = jest.fn()
+      .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Memory v1\n</global_memory>')
+      .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Memory v2\n</global_memory>');
+    const plugin = createMockPlugin({
+      getMemoryInjectionText,
+      settings: {
+        providerConfigs: {
+          opencode: { enabled: true },
+        },
+      },
+    });
+    const runtime = new OpencodeChatRuntime(plugin);
+    const prepareArtifacts = jest.spyOn(launchArtifacts, 'prepareOpencodeLaunchArtifacts');
+    const promptSpy = jest.fn().mockResolvedValue({ userMessageId: 'u-oc-1' });
+    jest.spyOn(runtime, 'ensureReady').mockResolvedValue(true);
+    jest.spyOn(runtime as any, 'applySelectedMode').mockResolvedValue(undefined);
+    jest.spyOn(runtime as any, 'applySelectedModel').mockResolvedValue(undefined);
+    jest.spyOn(runtime as any, 'applySelectedEffort').mockResolvedValue(undefined);
+    (runtime as any).ready = true;
+    (runtime as any).sessionId = 'opencode-session-1';
+    (runtime as any).connection = { prompt: promptSpy };
+
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'First question' }))) {
+      void chunk;
+    }
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'Second question' }))) {
+      void chunk;
+    }
+
+    expect(prepareArtifacts).not.toHaveBeenCalled();
+    expect(promptSpy).toHaveBeenCalledTimes(2);
+    const firstText = promptSpy.mock.calls[0][0].prompt.map((b: any) => b.text ?? '').join('\n');
+    const secondText = promptSpy.mock.calls[1][0].prompt.map((b: any) => b.text ?? '').join('\n');
+    expect(firstText).toContain('<system_context>');
+    expect(firstText).toContain('Memory v1');
+    expect(secondText).toContain('Memory v2');
   });
 });

@@ -43,15 +43,6 @@ export interface ProviderHost {
   ): Promise<string | null>;
 
   /**
-   * Get the memory injection text for system prompt, or null if disabled/empty.
-   * The optional prompt is the current user message and drives retrieval.
-   */
-  getMemoryInjectionText(userPrompt?: string): Promise<string | null>;
-
-  /** Get the consciousness injection text for system prompt, or null if disabled. */
-  getConsciousnessInjectionText(): Promise<string | null>;
-
-  /**
    * Get the response-format instructions (generative UI) for this turn, or null
    * when the capability is off.
    *
@@ -59,6 +50,9 @@ export interface ProviderHost {
    * lives on the host contract rather than in a single provider.
    */
   getResponseFormatInjectionText?(): Promise<string | null>;
+
+  /** Get the global memory instruction and snapshot for this turn, or null if disabled. */
+  getMemoryInjectionText?(): Promise<string | null>;
 
   /** Start the loopback native Obsidian bridge for external providers, when available. */
   ensureObsidianToolBridge?(): Promise<ObsidianToolBridgeHandle>;

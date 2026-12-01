@@ -1,8 +1,35 @@
-import { mkdir, mkdtemp, readFile,rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { getDshHome,prepareDshLaunch, resolveDshNodeEntry } from '@/providers/dsh/runtime/DshLaunch';
+import {
+  buildDshLaunchArgs,
+  getDshHome,
+  prepareDshLaunch,
+  resolveDshLaunchTarget,
+  resolveDshNodeEntry,
+} from '@/providers/dsh/runtime/DshLaunch';
+
+async function writeFileAt(path: string, contents = ''): Promise<void> {
+  await mkdir(join(path, '..'), { recursive: true });
+  await writeFile(path, contents);
+}
+
+async function createDesktopInstall(root: string): Promise<void> {
+  await writeFileAt(join(root, 'DeepSeek Harness.exe'));
+  await writeFileAt(join(root, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js'));
+  await writeFileAt(join(root, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-cmdline', 'lib', 'index.js'));
+}
+
+async function createNpmInstall(root: string): Promise<string> {
+  const entry = join(root, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
+  await writeFileAt(entry);
+  await writeFileAt(join(root, 'node_modules', '@deepseek-ai', 'dsh-cmdline', 'package.json'), JSON.stringify({
+    name: '@deepseek-ai/dsh-cmdline', main: 'lib/index.js',
+  }));
+  await writeFileAt(join(root, 'node_modules', '@deepseek-ai', 'dsh-cmdline', 'lib', 'index.js'));
+  return entry;
+}
 
 describe('native DSH launch boundary', () => {
   let directory: string;
@@ -28,10 +55,64 @@ describe('native DSH launch boundary', () => {
     expect(getDshHome({ DSH_HOME: 'local' }, directory)).toBe(join(directory, 'local'));
   });
 
-  it('writes only a temporary invocation overlay with native readiness and EOF shutdown', async () => {
-    const launch = await prepareDshLaunch('/native/cmdline.js', directory);
+  it('launches a Desktop install in Electron node mode and inherits its provider routing', async () => {
+    const root = join(directory, 'DeepSeek Harness');
+    await createDesktopInstall(root);
+    await writeFileAt(join(directory, 'profiles', 'desktop', 'cordis.patch.yml'), '- id: llm-pi-ai\n  config:\n    providers: {}\n');
+    const target = await resolveDshLaunchTarget({
+      configuredPath: root,
+      env: { PATH: '' } as NodeJS.ProcessEnv,
+      home: directory,
+    });
+    expect(target).toEqual({
+      kind: 'desktop',
+      command: join(root, 'DeepSeek Harness.exe'),
+      args: ['--expose-internals', join(root, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js')],
+      environment: { ELECTRON_RUN_AS_NODE: '1' },
+      cmdlineModule: join(root, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-cmdline', 'lib', 'index.js'),
+      inheritedOverlay: '- id: llm-pi-ai\n  config:\n    providers: {}\n',
+    });
+  });
+
+  it('falls back to the npm CLI layout when the configured path is its JS entry', async () => {
+    const entry = await createNpmInstall(join(directory, 'npm'));
+    const bin = join(directory, 'bin');
+    await writeFileAt(join(bin, process.platform === 'win32' ? 'node.exe' : 'node'));
+    const target = await resolveDshLaunchTarget({
+      configuredPath: entry, env: { PATH: bin } as NodeJS.ProcessEnv, home: directory,
+    });
+    expect(target.kind).toBe('npm');
+    expect(target.command).toBe(join(bin, process.platform === 'win32' ? 'node.exe' : 'node'));
+    expect(target.args).toEqual([entry]);
+    expect(target.environment).toEqual({});
+    expect(target.inheritedOverlay).toBeUndefined();
+  });
+
+  it('places the invocation overlay before the inherited Desktop layer and keeps launcher flags ordered', async () => {
+    const launch = await prepareDshLaunch('/native/cmdline.js', {
+      parent: directory, inheritedOverlay: '- id: llm-pi-ai\n',
+    });
     try {
-      const overlay = JSON.parse(await readFile(launch.patchPath, 'utf8'));
+      expect(launch.patchPaths).toHaveLength(2);
+      expect(launch.patchPaths[0]).toMatch(/overlay\.json$/);
+      expect(launch.patchPaths[1]).toMatch(/desktop\.yaml$/);
+      expect(await readFile(launch.patchPaths[1], 'utf8')).toBe('- id: llm-pi-ai\n');
+      const args = buildDshLaunchArgs({
+        kind: 'desktop', command: 'exe', args: ['--expose-internals', 'entry'],
+        environment: {}, cmdlineModule: 'cmdline',
+      }, launch.patchPaths);
+      expect(args).toEqual([
+        '--expose-internals', 'entry', '--profile', 'web',
+        '--patch', launch.patchPaths[0], '--patch', launch.patchPaths[1],
+        '--no-open', '--port', '0',
+      ]);
+    } finally { await launch.dispose(); }
+  });
+
+  it('writes only a temporary invocation overlay with native readiness and EOF shutdown', async () => {
+    const launch = await prepareDshLaunch('/native/cmdline.js', { parent: directory });
+    try {
+      const overlay = JSON.parse(await readFile(launch.patchPaths[0], 'utf8'));
       expect(overlay.find((row: { id: string }) => row.id === 'web-runtime').config).toMatchObject({ openBrowser: false, printUrl: false });
       const preset = overlay.flatMap((row: { insert?: unknown[] }) => row.insert ?? []).find((row: { id: string }) => row.id === 'claudian-plus-preset');
       expect(preset.config).toMatchObject({ id: 'claudian-plus' });

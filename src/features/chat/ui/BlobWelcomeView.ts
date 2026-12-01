@@ -9,6 +9,8 @@ export class BlobWelcomeView {
   private container: HTMLElement | null = null;
   private blobHost: HTMLElement | null = null;
   private engine: ReturnType<typeof createBlobEngine> | null = null;
+  private onboardingIntervalId: number | null = null;
+  private paused = false;
 
   constructor(private readonly deps: BlobWelcomeViewDeps) {}
 
@@ -38,39 +40,41 @@ export class BlobWelcomeView {
 
   playOnboarding(): void {
     if (!this.engine) return;
-    // Simple: cycle through onboarding states quickly for preview
-    const states: Array<'curious' | 'happy' | 'playful' | 'excited' | 'listening' | 'proud' | 'laughing' | 'shy'> = [
-      'curious',
-      'happy',
-      'playful',
-      'excited',
-      'listening',
-      'proud',
-      'laughing',
-      'shy',
-    ];
-    let n = 1;
-    const interval = window.setInterval(() => {
-      const mood = n % 2 === 0 ? 'idle' : states[Math.floor((n - 1) / 2) % states.length];
-      // Map mood to blob state where possible, fallback to idle
-      const map: Record<string, 'idle' | 'listening' | 'thinking' | 'writing' | 'celebrate'> = {
-        curious: 'thinking',
-        happy: 'celebrate',
-        playful: 'celebrate',
-        excited: 'celebrate',
-        listening: 'listening',
-        proud: 'celebrate',
-        laughing: 'celebrate',
-        shy: 'idle',
-      };
-      const blobState = (map[mood] ?? 'idle') as unknown as Parameters<typeof this.engine.setState>[0];
-      this.engine?.setState(blobState);
-      n += 1;
-      if (n > 16) window.clearInterval(interval);
+    // Gentle 2-beat greeting that settles calmly into idle.
+    const sequence: Array<'listening' | 'celebrate' | 'idle'> = ['listening', 'celebrate', 'idle'];
+    this.clearOnboardingInterval();
+    let step = 0;
+    this.onboardingIntervalId = window.setInterval(() => {
+      if (this.paused || !this.engine) return;
+      const nextState = sequence[step] ?? 'idle';
+      this.engine.setState(nextState);
+      step += 1;
+      if (step >= sequence.length) {
+        this.clearOnboardingInterval();
+      }
     }, 1200);
   }
 
+  pause(): void {
+    this.paused = true;
+    this.engine?.pause();
+  }
+
+  resume(): void {
+    this.paused = false;
+    this.engine?.resume();
+  }
+
+  private clearOnboardingInterval(): void {
+    if (this.onboardingIntervalId !== null) {
+      window.clearInterval(this.onboardingIntervalId);
+      this.onboardingIntervalId = null;
+    }
+  }
+
   unmount(): void {
+    this.clearOnboardingInterval();
+    this.paused = false;
     this.engine?.destroy();
     this.engine = null;
     this.blobHost = null;

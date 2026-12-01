@@ -1,12 +1,17 @@
 import { Setting } from 'obsidian';
 
 import { sameStringList } from '../../../core/providers/compareCollections';
+import { getRuntimeEnvironmentVariables } from '../../../core/providers/providerEnvironment';
 import type {
   ProviderSettingsTabRenderer,
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
 import { localeText, t } from '../../../i18n/i18n';
-import { detectCliPath, resolveCliPathInput } from '../../../shared/settings/cliPathResolver';
+import {
+  createDebouncedAsyncRunner,
+  detectCliPath,
+  resolveCliPathInput,
+} from '../../../shared/settings/cliPathResolver';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
@@ -68,8 +73,7 @@ export const opencodeSettingsTabRenderer: ProviderSettingsTabRenderer = {
     const currentValue = opencodeSettings.cliPathsByHost[hostnameKey] || '';
     let cliPathInputEl: HTMLInputElement | null = null;
 
-    const updateCliPathValidation = (value: string, inputEl?: HTMLInputElement): boolean => {
-      const error = validateCliPath(value);
+    const applyCliPathValidation = (error: string | null, inputEl?: HTMLInputElement): boolean => {
       if (error) {
         validationEl.setText(error);
         validationEl.toggleClass('claudian-plus-hidden', false);
@@ -86,14 +90,23 @@ export const opencodeSettingsTabRenderer: ProviderSettingsTabRenderer = {
       await context.plugin.recycleProviderRuntimes?.('opencode');
     };
 
-    const persistCliPath = async (value: string): Promise<boolean> => {
-      if (!updateCliPathValidation(value, cliPathInputEl ?? undefined)) {
+    const getEnvPath = (): string | undefined =>
+      getRuntimeEnvironmentVariables(settingsBag, 'opencode').PATH;
+
+    const persistCliPath = async (value: string, generation?: number): Promise<boolean> => {
+      const resolution = await resolveCliPathInput(value, 'opencode', getEnvPath());
+      if (generation !== undefined && !cliPathRunner.isLatest(generation)) {
+        return false;
+      }
+
+      const error = resolution.error ? formatCliPathError(resolution.error) : null;
+      if (!applyCliPathValidation(error, cliPathInputEl ?? undefined)) {
         return false;
       }
 
       // Bare command names are normalized to the absolute path the runtime will
       // spawn, so the field accepts what people actually type.
-      const trimmed = resolveCliPathInput(value, 'opencode').path ?? '';
+      const trimmed = resolution.path ?? '';
       if (trimmed) {
         cliPathsByHost[hostnameKey] = trimmed;
       } else {
@@ -109,23 +122,39 @@ export const opencodeSettingsTabRenderer: ProviderSettingsTabRenderer = {
       return true;
     };
 
+    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
+      await persistCliPath(value, generation);
+    });
+
+    const validateInitialCliPath = async (value: string, inputEl: HTMLInputElement): Promise<void> => {
+      const generation = cliPathRunner.nextGeneration();
+      const error = await validateCliPath(value, getEnvPath());
+      if (!cliPathRunner.isLatest(generation)) {
+        return;
+      }
+      applyCliPathValidation(error, inputEl);
+    };
+
     cliPathSetting.addText((text) => {
       text
         .setPlaceholder(process.platform === 'win32'
           ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\opencode.cmd'
           : '/usr/local/bin/opencode')
         .setValue(currentValue)
-        .onChange(async (value) => {
-          await persistCliPath(value);
+        .onChange((value) => {
+          cliPathRunner.schedule(value);
         });
       text.inputEl.addClass('claudian-plus-settings-cli-path-input');
       cliPathInputEl = text.inputEl;
-      updateCliPathValidation(currentValue, text.inputEl);
+      text.inputEl.addEventListener?.('blur', () => {
+        void cliPathRunner.flush(text.inputEl.value);
+      });
+      void validateInitialCliPath(currentValue, text.inputEl);
     });
     cliPathSetting.addButton((button) => button
       .setButtonText(t('settings.cliPath.autoDetect'))
       .onClick(async () => {
-        const detected = detectCliPath('opencode');
+        const detected = await detectCliPath('opencode', getEnvPath());
         if (!detected) {
           validationEl.setText(t('settings.cliPath.notOnPath'));
           validationEl.toggleClass('claudian-plus-hidden', false);
@@ -134,7 +163,7 @@ export const opencodeSettingsTabRenderer: ProviderSettingsTabRenderer = {
         if (cliPathInputEl) {
           cliPathInputEl.value = detected;
         }
-        await persistCliPath(detected);
+        await cliPathRunner.flush(detected);
       }));
 
     new Setting(container).setName(localeText('模型', 'Models')).setHeading();
@@ -289,14 +318,18 @@ function renderOpencodeModelPicker(
   });
 }
 
-function validateCliPath(value: string): string | null {
-  const resolution = resolveCliPathInput(value, 'opencode');
+function formatCliPathError(error: 'not-found' | 'not-a-file' | 'not-absolute'): string {
+  return error === 'not-a-file'
+    ? localeText('路径必须指向文件', 'Path must point to a file')
+    : localeText('路径不存在，PATH 中也找不到该命令', 'Path does not exist and the command is not on PATH');
+}
+
+async function validateCliPath(value: string, envPath?: string): Promise<string | null> {
+  const resolution = await resolveCliPathInput(value, 'opencode', envPath);
   if (!resolution.error) {
     return null;
   }
-  return resolution.error === 'not-a-file'
-    ? localeText('路径必须指向文件', 'Path must point to a file')
-    : localeText('路径不存在，PATH 中也找不到该命令', 'Path does not exist and the command is not on PATH');
+  return formatCliPathError(resolution.error);
 }
 
 function buildOpencodePickerModels(

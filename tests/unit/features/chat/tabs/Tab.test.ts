@@ -1820,7 +1820,13 @@ describe('Tab - Destruction', () => {
       const tab = createTab(options);
 
       const destroyFileContext = jest.fn();
+      const destroyImageContext = jest.fn();
+      const destroyModelSelector = jest.fn();
+      const destroyThinkingBudget = jest.fn();
       const destroyExternalContext = jest.fn();
+      const destroyPermissionToggle = jest.fn();
+      const destroyContextMeter = jest.fn();
+      const destroyInterruptButton = jest.fn();
       const destroySlashDropdown = jest.fn();
       const destroyInstructionMode = jest.fn();
       const cancelInstructionRefine = jest.fn();
@@ -1830,7 +1836,13 @@ describe('Tab - Destruction', () => {
 
       tab.controllers.inputController = { destroyResumeDropdown, dismissPendingApproval: jest.fn() } as any;
       tab.ui.fileContextManager = { destroy: destroyFileContext } as any;
+      tab.ui.imageContextManager = { destroy: destroyImageContext } as any;
+      tab.ui.modelSelector = { destroy: destroyModelSelector } as any;
+      tab.ui.thinkingBudgetSelector = { destroy: destroyThinkingBudget } as any;
       tab.ui.externalContextSelector = { destroy: destroyExternalContext } as any;
+      tab.ui.permissionToggle = { destroy: destroyPermissionToggle } as any;
+      tab.ui.contextUsageMeter = { destroy: destroyContextMeter } as any;
+      tab.ui.interruptButton = { destroy: destroyInterruptButton } as any;
       tab.ui.slashCommandDropdown = { destroy: destroySlashDropdown } as any;
       tab.ui.instructionModeManager = { destroy: destroyInstructionMode } as any;
       tab.services.instructionRefineService = { cancel: cancelInstructionRefine, resetConversation: jest.fn() } as any;
@@ -1841,12 +1853,22 @@ describe('Tab - Destruction', () => {
 
       expect(destroyResumeDropdown).toHaveBeenCalled();
       expect(destroyFileContext).toHaveBeenCalled();
+      expect(destroyImageContext).toHaveBeenCalled();
+      expect(destroyModelSelector).toHaveBeenCalled();
+      expect(destroyThinkingBudget).toHaveBeenCalled();
       expect(destroyExternalContext).toHaveBeenCalled();
+      expect(destroyPermissionToggle).toHaveBeenCalled();
+      expect(destroyContextMeter).toHaveBeenCalled();
+      expect(destroyInterruptButton).toHaveBeenCalled();
       expect(destroySlashDropdown).toHaveBeenCalled();
       expect(destroyInstructionMode).toHaveBeenCalled();
       expect(cancelInstructionRefine).toHaveBeenCalled();
       expect(cancelTitleGeneration).toHaveBeenCalled();
       expect(destroyTodoPanel).toHaveBeenCalled();
+      expect(tab.ui.modelSelector).toBeNull();
+      expect(tab.ui.permissionToggle).toBeNull();
+      expect(tab.ui.contextUsageMeter).toBeNull();
+      expect(tab.ui.interruptButton).toBeNull();
     });
   });
 });

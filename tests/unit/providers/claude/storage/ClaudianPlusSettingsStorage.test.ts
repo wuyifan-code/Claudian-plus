@@ -169,30 +169,30 @@ describe('ClaudianPlusSettingsStorage', () => {
       expect(result.chatViewPlacement).toBe('right-sidebar');
       expect(writtenContent.chatViewPlacement).toBe('right-sidebar');
     });
-
-    it('normalizes memory injection sub-caps on load', async () => {
+    it('should normalize memoryEnabled and clamp memoryMaxLines on load', async () => {
       mockAdapter.exists.mockResolvedValue(true);
       mockAdapter.read.mockResolvedValue(JSON.stringify({
-        memoryMaxGlobalInjectionChars: 800,
-        memoryMaxProjectInjectionChars: 'wide',
+        memoryEnabled: false,
+        memoryMaxLines: 10,
       }));
+      const tooLow = await storage.load();
+      expect(tooLow.memoryEnabled).toBe(false);
+      expect(tooLow.memoryMaxLines).toBe(200);
 
-      const result = await storage.load();
-
-      expect(result.memoryMaxGlobalInjectionChars).toBe(800);
-      expect(result.memoryMaxProjectInjectionChars).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryMaxProjectInjectionChars);
-    });
-
-    it('defaults memory injection sub-caps for settings written before they existed', async () => {
-      mockAdapter.exists.mockResolvedValue(true);
       mockAdapter.read.mockResolvedValue(JSON.stringify({
-        memoryMaxInjectionChars: 2000,
+        memoryMaxLines: 1500,
       }));
+      const tooHigh = await storage.load();
+      expect(tooHigh.memoryEnabled).toBe(true);
+      expect(tooHigh.memoryMaxLines).toBe(200);
 
-      const result = await storage.load();
-
-      expect(result.memoryMaxGlobalInjectionChars).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryMaxGlobalInjectionChars);
-      expect(result.memoryMaxProjectInjectionChars).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryMaxProjectInjectionChars);
+      mockAdapter.read.mockResolvedValue(JSON.stringify({
+        memoryEnabled: true,
+        memoryMaxLines: 349.8,
+      }));
+      const valid = await storage.load();
+      expect(valid.memoryEnabled).toBe(true);
+      expect(valid.memoryMaxLines).toBe(349);
     });
 
     it('should strip legacy blocklist fields from loaded data', async () => {
@@ -669,6 +669,15 @@ describe('ClaudianPlusSettingsStorage', () => {
       expect(writtenContent.envSnippets[0].modelAliases).toEqual({
         'custom-model': 'Snippet model',
       });
+    });
+
+    it('falls back to defaults when settings file is empty or whitespace-only', async () => {
+      mockAdapter.exists.mockResolvedValue(true);
+      mockAdapter.read.mockResolvedValue('   ');
+
+      const { settings, exists } = await storage.loadWithStatus();
+      expect(exists).toBe(false);
+      expect(settings.memoryEnabled).toBe(true);
     });
 
     it('should throw on JSON parse error', async () => {

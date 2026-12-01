@@ -2,15 +2,15 @@
 
 .claudian-plus-plan-approval-inline {
   font-family: var(--font-interface);
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-font-body);
   outline: none;
 }
 
 .claudian-plus-plan-inline-title {
   font-weight: 600;
   color: var(--text-muted);
-  padding: 6px 8px 0;
-  font-size: var(--font-ui-smaller);
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm) 0;
+  font-size: var(--claudian-plus-font-caption);
 }
 
 /* ── Plan content preview ────────────────────────── */
@@ -18,13 +18,13 @@
 .claudian-plus-plan-content-preview {
   max-height: 300px;
   overflow-y: auto;
-  margin: 6px 8px 8px;
-  padding: 10px 12px;
+  margin: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm) var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--background-primary);
   font-family: var(--font-text);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   line-height: 1.6;
   color: var(--text-normal);
 }
@@ -35,11 +35,11 @@
 
 .claudian-plus-plan-content-preview::-webkit-scrollbar-thumb {
   background: var(--background-modifier-border);
-  border-radius: 2px;
+  border-radius: var(--claudian-plus-radius-2xs);
 }
 
 .claudian-plus-plan-content-preview p {
-  margin: 0 0 6px;
+  margin: 0 0 var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-plan-content-preview p:last-child {
@@ -50,15 +50,15 @@
 .claudian-plus-plan-content-preview h2,
 .claudian-plus-plan-content-preview h3,
 .claudian-plus-plan-content-preview h4 {
-  margin: 8px 0 4px;
-  font-size: 13px;
+  margin: var(--claudian-plus-space-sm) 0 var(--claudian-plus-space-xs);
+  font-size: var(--claudian-plus-font-body);
   font-weight: 600;
 }
 
 .claudian-plus-plan-content-preview ul,
 .claudian-plus-plan-content-preview ol {
-  margin: 2px 0 6px;
-  padding-left: 18px;
+  margin: var(--claudian-plus-space-2xs) 0 var(--claudian-plus-space-xs);
+  padding-left: var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-plan-content-preview li {
@@ -67,8 +67,8 @@
 
 .claudian-plus-plan-content-preview code {
   font-family: var(--font-monospace);
-  font-size: 11px;
-  padding: 1px 4px;
+  font-size: var(--claudian-plus-font-2xs);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   border-radius: var(--claudian-plus-radius-xs);
   background: var(--background-secondary);
 }
@@ -86,19 +86,19 @@
 /* ── Permissions list ──────────────────────────── */
 
 .claudian-plus-plan-permissions {
-  padding: 4px 8px 8px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm) var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-plan-permissions-label {
   color: var(--text-muted);
   font-weight: 500;
-  font-size: var(--font-ui-smaller);
-  margin-bottom: 4px;
+  font-size: var(--claudian-plus-font-caption);
+  margin-bottom: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-plan-permissions-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--claudian-plus-space-lg);
   color: var(--text-normal);
   line-height: 1.5;
 }
@@ -111,5 +111,4 @@
 
 .claudian-plus-input-wrapper.claudian-plus-input-plan-mode {
   --claudian-plus-input-wrapper-border-color: var(--background-modifier-border);
-  --claudian-plus-input-wrapper-box-shadow: none;
 }

@@ -105,36 +105,6 @@ describe('CooperativeIdleScheduler', () => {
     }
   });
 
-  it('promotes task for immediate JIT execution', async () => {
-    const executed: string[] = [];
-    scheduler.schedule({
-      id: 'low-priority',
-      name: 'Low Priority',
-      priority: 'idle',
-      run: () => { executed.push('low'); },
-    });
-    scheduler.schedule({
-      id: 'deferred-provider',
-      name: 'Deferred Provider',
-      priority: 'idle',
-      run: () => { executed.push('deferred-provider'); },
-    });
-
-    expect(executed).toEqual([]);
-
-    // JIT promote the deferred provider task
-    const promise = scheduler.promote('deferred-provider');
-    await promise;
-
-    expect(executed).toContain('deferred-provider');
-    expect(executed).not.toContain('low');
-
-    // Remaining idle tasks run later
-    jest.advanceTimersByTime(50);
-    await Promise.resolve();
-    expect(executed).toEqual(['deferred-provider', 'low']);
-  });
-
   it('cancels pending task', () => {
     const executed: string[] = [];
     const taskId = scheduler.schedule({

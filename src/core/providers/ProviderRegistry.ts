@@ -117,6 +117,36 @@ export class ProviderRegistry {
     return registration.createAuxQueryRunner(plugin);
   }
 
+  /**
+   * Resolves an enabled provider capable of running auxiliary queries, preferring
+   * `preferredProviderId`, then the default chat provider, then any enabled aux provider.
+   */
+  static resolveAuxQueryProviderId(
+    settings: Record<string, unknown>,
+    preferredProviderId?: ProviderId | null,
+  ): ProviderId | null {
+    const canServe = (candidate: ProviderId): boolean => {
+      const registration = this.registrations[candidate];
+      if (!registration) {
+        return false;
+      }
+      return Boolean(registration.createAuxQueryRunner) && this.isEnabled(candidate, settings);
+    };
+
+    if (preferredProviderId && canServe(preferredProviderId)) {
+      return preferredProviderId;
+    }
+    if (canServe(DEFAULT_CHAT_PROVIDER_ID)) {
+      return DEFAULT_CHAT_PROVIDER_ID;
+    }
+    for (const providerId of this.getRegisteredProviderIds()) {
+      if (canServe(providerId)) {
+        return providerId;
+      }
+    }
+    return null;
+  }
+
   static getTitleGenerationModelOptions(
     settings: Record<string, unknown>,
   ): ProviderUIOption[] {

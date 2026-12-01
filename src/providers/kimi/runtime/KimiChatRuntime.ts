@@ -141,6 +141,7 @@ export class KimiChatRuntime implements ChatRuntime {
   private conversationId: string | null = null;
   private conversationGeneration = 0;
   private contextUsage: AcpUsageUpdate | null = null;
+  private currentBaseLaunchKey: string | null = null;
   private currentLaunchKey: string | null = null;
   private currentArtifacts: KimiLaunchArtifacts | null = null;
   private currentSessionModelId: string | null = null;
@@ -326,18 +327,11 @@ export class KimiChatRuntime implements ChatRuntime {
       runtimeEnv.CLAUDIAN_PLUS_OBSIDIAN_BRIDGE_TOKEN = obsidianBridge.token;
     }
     const promptSettings = this.getSystemPromptSettings(cwd);
-    const [memoryAppendix, consciousnessAppendix, responseFormatAppendix] = await Promise.all([
-      this.plugin.getMemoryInjectionText(),
-      this.plugin.getConsciousnessInjectionText(),
-      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
-    ]);
-    const combinedAppendix = [memoryAppendix, consciousnessAppendix, responseFormatAppendix].filter(Boolean).join('\n\n') || undefined;
 
     const baseLaunchKey = JSON.stringify({
       command: resolvedCliPath,
       envText: getRuntimeEnvironmentText(this.plugin.settings, 'kimi'),
       promptKey: computeSystemPromptKey(promptSettings),
-      appendixKey: combinedAppendix ?? '',
     });
 
     const shouldRestart = !this.process
@@ -347,7 +341,7 @@ export class KimiChatRuntime implements ChatRuntime {
       || this.transport.isClosed
       || options?.force === true
       || this.restartRequiredAfterCancel
-      || this.currentLaunchKey !== baseLaunchKey;
+      || this.currentBaseLaunchKey !== baseLaunchKey;
 
     if (shouldRestart) {
       await this.shutdownProcess();
@@ -376,6 +370,7 @@ export class KimiChatRuntime implements ChatRuntime {
         return false;
       }
       this.restartRequiredAfterCancel = false;
+      this.currentBaseLaunchKey = baseLaunchKey;
       this.currentLaunchKey = JSON.stringify({
         base: baseLaunchKey,
         mcp: artifacts.launchKey,
@@ -506,16 +501,16 @@ export class KimiChatRuntime implements ChatRuntime {
       return;
     }
 
-    const [memoryAppendix, consciousnessAppendix] = await Promise.all([
-      this.plugin.getMemoryInjectionText(turn.prompt),
-      this.plugin.getConsciousnessInjectionText(),
+    const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+      this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
+      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
     ]);
 
     const promptPromise = this.connection.prompt({
       prompt: buildKimiPromptBlocks(
         turn.request,
         shouldBootstrapHistory ? previousMessages : [],
-        [memoryAppendix, consciousnessAppendix].filter(Boolean) as string[],
+        [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[],
       ),
       sessionId,
     }).then((response) => {
@@ -757,6 +752,8 @@ export class KimiChatRuntime implements ChatRuntime {
 
   private async shutdownProcess(): Promise<void> {
     this.connectionGeneration += 1;
+    this.currentBaseLaunchKey = null;
+    this.currentLaunchKey = null;
     this.setReady(false);
     this.settleActiveTurn();
     this.currentSessionModelId = null;

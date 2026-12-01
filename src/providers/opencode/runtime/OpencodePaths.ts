@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as fsp from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
@@ -35,6 +36,36 @@ export function resolveOpencodeDatabasePath(
   const candidates = getOpencodeDatabasePathCandidates(env);
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  return candidates[0] ?? null;
+}
+
+async function pathExistsAsync(filePath: string): Promise<boolean> {
+  try {
+    await fsp.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function resolveOpencodeDatabasePathAsync(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string | null> {
+  const override = env.OPENCODE_DB?.trim();
+  if (override) {
+    if (override === ':memory:' || path.isAbsolute(override)) {
+      return override;
+    }
+    return path.join(resolveOpencodeDataDir(env), override);
+  }
+
+  const candidates = await getOpencodeDatabasePathCandidatesAsync(env);
+  for (const candidate of candidates) {
+    if (await pathExistsAsync(candidate)) {
       return candidate;
     }
   }
@@ -93,6 +124,52 @@ function getOpencodeDatabasePathCandidates(
         });
 
       for (const entry of matches) {
+        pushCandidate(candidates, seen, path.join(dataDir, entry));
+      }
+    } catch {
+      // Ignore missing dirs and unreadable locations.
+    }
+  }
+
+  return candidates;
+}
+
+function getOpencodeDataDirs(env: NodeJS.ProcessEnv): string[] {
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const dataDirs = [
+    resolveOpencodeDataDir(env),
+    path.join(home, 'Library', 'Application Support', OPENCODE_APP_NAME),
+  ];
+  // Older OpenCode layouts on Windows kept the database under %APPDATA%\opencode.
+  // Keep it reachable as a fallback so existing local databases are not orphaned.
+  if (process.platform === 'win32') {
+    const appData = env.APPDATA || env.LOCALAPPDATA || path.join(home, 'AppData', 'Roaming');
+    dataDirs.push(path.join(appData, OPENCODE_APP_NAME));
+  }
+  return dataDirs;
+}
+
+function sortDatabaseCandidates(entries: string[]): string[] {
+  return entries
+    .filter((entry) => DATABASE_NAME_PATTERN.test(entry))
+    .sort((left, right) => {
+      if (left === DEFAULT_DATABASE_NAME) return -1;
+      if (right === DEFAULT_DATABASE_NAME) return 1;
+      return left.localeCompare(right);
+    });
+}
+
+async function getOpencodeDatabasePathCandidatesAsync(
+  env: NodeJS.ProcessEnv,
+): Promise<string[]> {
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+
+  for (const dataDir of getOpencodeDataDirs(env)) {
+    pushCandidate(candidates, seen, path.join(dataDir, DEFAULT_DATABASE_NAME));
+    try {
+      const entries = await fsp.readdir(dataDir);
+      for (const entry of sortDatabaseCandidates(entries)) {
         pushCandidate(candidates, seen, path.join(dataDir, entry));
       }
     } catch {

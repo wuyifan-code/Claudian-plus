@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 
 import { getCodexProviderSettings } from '../settings';
@@ -94,30 +94,41 @@ export function parseDefaultWslDistroListOutput(output: string | Buffer): string
 
 const execFileAsync = promisify(execFile);
 
-function resolveDefaultWslDistroName(): string | undefined {
-  try {
-    const output = execFileSync('wsl.exe', ['--list', '--verbose'], {
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 5_000,
-      windowsHide: true,
-    });
-    return parseDefaultWslDistroListOutput(output);
-  } catch {
-    return undefined;
-  }
+const DEFAULT_WSL_DISTRO_TTL_MS = 60_000;
+let cachedDefaultWslDistro: { expiresAt: number; value: string | undefined } | null = null;
+let pendingDefaultWslDistro: Promise<string | undefined> | null = null;
+
+export function resetDefaultWslDistroCache(): void {
+  cachedDefaultWslDistro = null;
+  pendingDefaultWslDistro = null;
 }
 
 async function resolveDefaultWslDistroNameAsync(): Promise<string | undefined> {
-  try {
-    const { stdout } = await execFileAsync('wsl.exe', ['--list', '--verbose'], {
-      encoding: null,
-      timeout: 5_000,
-      windowsHide: true,
-    });
-    return parseDefaultWslDistroListOutput(stdout);
-  } catch {
-    return undefined;
+  if (cachedDefaultWslDistro && Date.now() < cachedDefaultWslDistro.expiresAt) {
+    return cachedDefaultWslDistro.value;
   }
+  if (pendingDefaultWslDistro) {
+    return pendingDefaultWslDistro;
+  }
+
+  pendingDefaultWslDistro = (async () => {
+    try {
+      const { stdout } = await execFileAsync('wsl.exe', ['--list', '--verbose'], {
+        encoding: null,
+        timeout: 5_000,
+        windowsHide: true,
+      });
+      const distro = parseDefaultWslDistroListOutput(stdout);
+      cachedDefaultWslDistro = { expiresAt: Date.now() + DEFAULT_WSL_DISTRO_TTL_MS, value: distro };
+      return distro;
+    } catch {
+      return undefined;
+    } finally {
+      pendingDefaultWslDistro = null;
+    }
+  })();
+
+  return pendingDefaultWslDistro;
 }
 
 export function resolveCodexExecutionTarget(
@@ -137,7 +148,9 @@ export function resolveCodexExecutionTarget(
     const distroName = codexSettings.wslDistroOverride
       || inferWslDistroFromWindowsPath(options.hostVaultPath)
       || options.resolveDefaultWslDistro?.()
-      || resolveDefaultWslDistroName();
+      || (cachedDefaultWslDistro && Date.now() < cachedDefaultWslDistro.expiresAt
+        ? cachedDefaultWslDistro.value
+        : undefined);
 
     return {
       method: 'wsl',

@@ -16,8 +16,7 @@ import {
   extractAcpSessionModelState,
   selectPermissionOption,
 } from '../../acp';
-import { decodeKimiModelId } from '../models';
-import { kimiChatUIConfig } from '../ui/KimiChatUIConfig';
+import { decodeKimiModelId, isKimiModelSelectionId } from '../models';
 import { buildKimiRuntimeEnv } from './KimiRuntimeEnvironment';
 
 export class KimiAuxQueryRunner implements AuxQueryRunner {
@@ -264,7 +263,7 @@ export class KimiAuxQueryRunner implements AuxQueryRunner {
       if (!trimmed) {
         return undefined;
       }
-      return kimiChatUIConfig.ownsModel(trimmed, projectedSettings)
+      return isKimiModelSelectionId(trimmed)
         ? decodeKimiModelId(trimmed) ?? undefined
         : trimmed;
     }
@@ -272,7 +271,7 @@ export class KimiAuxQueryRunner implements AuxQueryRunner {
     const selectedModel = typeof projectedSettings.model === 'string'
       ? projectedSettings.model
       : '';
-    return kimiChatUIConfig.ownsModel(selectedModel, projectedSettings)
+    return isKimiModelSelectionId(selectedModel)
       ? decodeKimiModelId(selectedModel) ?? undefined
       : undefined;
   }

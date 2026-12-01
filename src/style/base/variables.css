@@ -1,9 +1,9 @@
-/* Brand & semantic color tokens & design system variables.
-   `.claudian-plus-ui-embed` lets a generated interface rendered inside a note
-   read the same ladder without inheriting the chat container's layout rules. */
-.claudian-plus-container,
-.claudian-plus-settings,
-.claudian-plus-ui-embed {
+/* Brand & semantic tokens & design system variables.
+   Declared on `body` so Obsidian theme variables (`--background-*`, `--text-*`,
+   `--font-ui-*` on `body.theme-dark` / `body.theme-light`) resolve and inherit
+   across panel views, settings, Modals, `.claudian-plus-ui-embed`, and
+   `ownerDocument.body`-mounted overlays. */
+body {
   /* Provider Brands */
   --claudian-plus-brand: #D97757;
   --claudian-plus-brand-rgb: 217, 119, 87;
@@ -19,8 +19,10 @@
   --claudian-plus-brand-antigravity-rgb: 26, 115, 232;
   --claudian-plus-brand-kimi: #2563eb;
   --claudian-plus-brand-kimi-rgb: 37, 99, 235;
+  --claudian-plus-brand-dsh: #4d6bfe;
+  --claudian-plus-brand-dsh-rgb: 77, 107, 254;
 
-  /* Status Colors: Obsidian semantics with fallback to the previous palette.
+  /* Status Colors: Obsidian semantics with fallback to palette literals.
      The -rgb triplets stay literal (Obsidian exposes no rgb status vars) for
      rgba(var(--x-rgb), a) alpha compositing. */
   --claudian-plus-error: var(--text-error, #ef4444);
@@ -36,49 +38,89 @@
   --claudian-plus-stop-btn-bg: #ffffff;
   --claudian-plus-stop-btn-fg: #111111;
 
+  /* Typography */
+  --claudian-plus-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter Variable", Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --claudian-plus-font-micro: 10px;
+  --claudian-plus-font-2xs: 11px;
+  --claudian-plus-font-caption: var(--font-ui-smaller);
+  --claudian-plus-font-body: var(--font-ui-small);
+  --claudian-plus-font-body-md: 14px;
+  --claudian-plus-font-body-lg: var(--font-ui-medium);
+  --claudian-plus-font-heading: var(--font-ui-large);
+  --claudian-plus-font-display: calc(var(--font-ui-large) * 1.2);
+
+  /* Shared Spacing Ladder */
+  --claudian-plus-space-2xs: 2px;
+  --claudian-plus-space-xs: 4px;
+  --claudian-plus-space-sm: 8px;
+  --claudian-plus-space-md: 12px;
+  --claudian-plus-space-lg: 16px;
+  --claudian-plus-space-xl: 20px;
+  --claudian-plus-space-2xl: 24px;
+  --claudian-plus-space-3xl: 32px;
+
   /* Design System Radii */
+  --claudian-plus-radius-2xs: 2px;
   --claudian-plus-radius-xs: 4px;
   --claudian-plus-radius-sm: 6px;
   --claudian-plus-radius-md: 8px;
   --claudian-plus-radius-lg: 12px;
-  --claudian-plus-radius-xl: 16px;
   --claudian-plus-radius-full: 9999px;
 
-  /* Generative UI scale: one ladder per axis so the widget set reads as a
-     single family. The type ladder is absolute on purpose — GenUI must not
-     inherit the em-relative --h1/h2/h3 sizes, which drift with the block
-     font size and collapse md/lg into the same rendered size. */
-  --claudian-plus-ui-space-2xs: 2px;
-  --claudian-plus-ui-space-xs: 4px;
-  --claudian-plus-ui-space-sm: 8px;
-  --claudian-plus-ui-space-md: 12px;
-  --claudian-plus-ui-space-lg: 16px;
+  /* Generative UI scale: aliased to shared tokens so GenUI and the app shell
+     move in lockstep. The type ladder stays absolute so GenUI never inherits
+     em-relative --h1/h2/h3 sizes. */
+  --claudian-plus-ui-space-2xs: var(--claudian-plus-space-2xs);
+  --claudian-plus-ui-space-xs: var(--claudian-plus-space-xs);
+  --claudian-plus-ui-space-sm: var(--claudian-plus-space-sm);
+  --claudian-plus-ui-space-md: var(--claudian-plus-space-md);
+  --claudian-plus-ui-space-lg: var(--claudian-plus-space-lg);
   --claudian-plus-ui-control-h: 28px;
   --claudian-plus-ui-icon-sm: 14px;
   --claudian-plus-ui-icon-md: 16px;
-  --claudian-plus-ui-font-caption: var(--font-ui-smaller);
-  --claudian-plus-ui-font-body: var(--font-ui-small);
-  --claudian-plus-ui-font-body-lg: var(--font-ui-medium);
-  --claudian-plus-ui-font-heading: var(--font-ui-large);
-  --claudian-plus-ui-font-display: calc(var(--font-ui-large) * 1.2);
+  --claudian-plus-ui-font-caption: var(--claudian-plus-font-caption);
+  --claudian-plus-ui-font-body: var(--claudian-plus-font-body);
+  --claudian-plus-ui-font-body-lg: var(--claudian-plus-font-body-lg);
+  --claudian-plus-ui-font-heading: var(--claudian-plus-font-heading);
+  --claudian-plus-ui-font-display: var(--claudian-plus-font-display);
 
-  /* Design System Elevation Shadows */
+  /* Design System Elevation Shadows & Focus Rings */
   --claudian-plus-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --claudian-plus-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.15), 0 2px 6px -1px rgba(0, 0, 0, 0.1);
   --claudian-plus-shadow-lg: 0 12px 28px -4px rgba(0, 0, 0, 0.25), 0 4px 12px -2px rgba(0, 0, 0, 0.15);
-  --claudian-plus-shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.22);
+  --claudian-plus-shadow-focus: 0 0 0 1px var(--interactive-accent);
+  --claudian-plus-shadow-focus-strong: 0 0 0 2px var(--interactive-accent);
+  --claudian-plus-shadow-focus-border: 0 0 0 2px var(--claudian-plus-border-focus);
+  --claudian-plus-shadow-focus-soft: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 25%, transparent);
+  --claudian-plus-shadow-accent: 0 2px 6px color-mix(in srgb, var(--interactive-accent) 25%, transparent);
 
   /* Transitions */
-  --claudian-plus-transition-fast: 120ms cubic-bezier(0.4, 0, 0.2, 1);
-  --claudian-plus-transition-normal: 200ms cubic-bezier(0.4, 0, 0.2, 1);
-  --claudian-plus-transition-bounce: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  --claudian-plus-duration-fast: 120ms;
+  --claudian-plus-duration-normal: 200ms;
+  --claudian-plus-duration-bounce: 240ms;
+  --claudian-plus-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --claudian-plus-ease-bounce: cubic-bezier(0.22, 1, 0.36, 1);
+  --claudian-plus-transition-fast: var(--claudian-plus-duration-fast) var(--claudian-plus-ease-standard);
+  --claudian-plus-transition-normal: var(--claudian-plus-duration-normal) var(--claudian-plus-ease-standard);
+  --claudian-plus-transition-bounce: var(--claudian-plus-duration-bounce) var(--claudian-plus-ease-bounce);
+
+  /* Stacking Layers */
+  --claudian-plus-z-base: 1;
+  --claudian-plus-z-raised: 2;
+  --claudian-plus-z-sticky: 10;
+  --claudian-plus-z-toast: 60;
+  --claudian-plus-z-drawer: 90;
+  --claudian-plus-z-popover: 100;
+  --claudian-plus-z-floating: 1000;
+  --claudian-plus-z-floating-high: 1001;
+  --claudian-plus-z-overlay: 2000;
+  --claudian-plus-z-modal: 10000;
+  --claudian-plus-z-modal-top: 10001;
 }
 
-body.theme-light .claudian-plus-container,
-body.theme-light .claudian-plus-settings,
-.theme-light.claudian-plus-container,
-.theme-light .claudian-plus-container,
-.theme-light .claudian-plus-settings {
+body.theme-light,
+:root.theme-light body,
+.theme-light {
   --claudian-plus-brand-codex: #059669;
   --claudian-plus-brand-codex-rgb: 5, 150, 105;
   --claudian-plus-brand-opencode: #4f46e5;
@@ -89,11 +131,12 @@ body.theme-light .claudian-plus-settings,
   --claudian-plus-brand-antigravity-rgb: 26, 115, 232;
   --claudian-plus-brand-kimi: #2563eb;
   --claudian-plus-brand-kimi-rgb: 37, 99, 235;
+  --claudian-plus-brand-dsh: #3b5bfe;
+  --claudian-plus-brand-dsh-rgb: 59, 91, 254;
 
   --claudian-plus-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
   --claudian-plus-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
   --claudian-plus-shadow-lg: 0 10px 24px -4px rgba(0, 0, 0, 0.12), 0 4px 8px -2px rgba(0, 0, 0, 0.06);
-  --claudian-plus-shadow-glass: 0 8px 24px 0 rgba(0, 0, 0, 0.08);
 
   --claudian-plus-stop-btn-bg: #111111;
   --claudian-plus-stop-btn-fg: #ffffff;
@@ -128,4 +171,9 @@ body.theme-light .claudian-plus-settings,
 .claudian-plus-container[data-provider="kimi"] {
   --claudian-plus-brand: var(--claudian-plus-brand-kimi);
   --claudian-plus-brand-rgb: var(--claudian-plus-brand-kimi-rgb);
+}
+
+.claudian-plus-container[data-provider="dsh"] {
+  --claudian-plus-brand: var(--claudian-plus-brand-dsh);
+  --claudian-plus-brand-rgb: var(--claudian-plus-brand-dsh-rgb);
 }

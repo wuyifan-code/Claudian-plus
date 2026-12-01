@@ -4,10 +4,10 @@
   align-items: center;
   flex-wrap: wrap;
   flex-shrink: 0;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   min-width: 0;
   max-width: 100%;
-  padding: 8px 8px 0;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-sm) 0;
 }
 
 .claudian-plus-context-row.has-content {
@@ -18,18 +18,18 @@
   display: inline-flex;
   align-items: center;
   flex: 0 1 auto;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
   min-width: 0;
   max-width: min(200px, 100%);
   height: 23px;
-  padding: 3px 6px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   overflow: hidden;
   box-sizing: border-box;
   border: 0;
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--background-secondary);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1;
 }
 
@@ -40,7 +40,7 @@
 .claudian-plus-context-chip-main {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
   flex: 1 1 auto;
   min-width: 0;
   height: 16px;
@@ -50,7 +50,7 @@
   background: transparent;
   color: inherit;
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1;
   text-align: start;
   box-shadow: none;
@@ -106,11 +106,11 @@
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--claudian-plus-font-body-md);
   line-height: 1;
   cursor: pointer;
   box-shadow: none;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast), background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-context-chip > button.claudian-plus-context-chip-remove,
@@ -141,13 +141,13 @@
   justify-content: center;
   flex: 0 0 auto;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 var(--claudian-plus-space-sm);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-lg);
   background: var(--background-primary);
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   line-height: 1;
   cursor: pointer;
   box-shadow: none;

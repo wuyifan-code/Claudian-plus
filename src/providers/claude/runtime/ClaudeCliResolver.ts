@@ -17,7 +17,7 @@ export class ClaudeCliResolver extends CachedCliResolver {
     const normalizedLegacy = claudeSettings.cliPath.trim();
     const normalizedEnv = getRuntimeEnvironmentText(settings, 'claude');
 
-    return this.resolveMemoized(hostnamePath, normalizedLegacy, normalizedEnv, () => (
+    return this.resolveMemoized(normalizedLegacy, hostnamePath, normalizedEnv, () => (
       resolveClaudeCliPath(hostnamePath, normalizedLegacy, normalizedEnv)
     ));
   }

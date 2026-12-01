@@ -83,6 +83,7 @@ jest.mock('@/providers/pi/runtime/PiRpcTransport', () => ({
 import '@/providers';
 
 import type { ChatMessage, Conversation } from '@/core/types';
+import * as PiHistoryStore from '@/providers/pi/history/PiHistoryStore';
 import { PiChatRuntime } from '@/providers/pi/runtime/PiChatRuntime';
 
 function createPlugin(): any {
@@ -1008,5 +1009,152 @@ describe('PiChatRuntime', () => {
       providerState: { sessionId: 'new-session' },
       sessionId: 'new-session',
     });
+  });
+
+  it('reads only newly appended tail bytes on turn metadata updates and consecutive turns', async () => {
+    const parseSpy = jest.spyOn(PiHistoryStore, 'parsePiSessionEntries');
+    try {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-runtime-tail-'));
+      const sessionFile = path.join(dir, 'session.jsonl');
+      const initialLines = [
+        JSON.stringify({ type: 'session', id: 'session-1' }),
+        JSON.stringify({ id: 'u0', parentId: null, type: 'message', message: { role: 'user', content: 'Before' } }),
+        JSON.stringify({ id: 'a0', parentId: 'u0', type: 'message', message: { role: 'assistant', content: 'Ready' } }),
+      ];
+      await fs.writeFile(sessionFile, `${initialLines.join('\n')}\n`);
+
+      const runtime = new PiChatRuntime(createPlugin());
+      runtime.syncConversationState({
+        providerState: { sessionFile, sessionId: 'session-1' },
+        sessionId: 'session-1',
+      });
+
+      const turn1 = runtime.query(createTurn(runtime));
+      await expect(turn1.next()).resolves.toEqual({
+        done: false,
+        value: { type: 'user_message_start', content: 'Hello Pi' },
+      });
+
+      await fs.appendFile(sessionFile, [
+        JSON.stringify({ id: 'u1', parentId: 'a0', type: 'message', message: { role: 'user', content: 'Turn 1' } }),
+        JSON.stringify({ id: 'a1', parentId: 'u1', type: 'message', message: { role: 'assistant', content: 'Reply 1' } }),
+      ].join('\n') + '\n');
+      mockTransportInstances[0].eventHandlers[0]({ type: 'agent_end' });
+      while (!(await turn1.next()).done) { /* drain */ }
+
+      expect(runtime.consumeTurnMetadata()).toMatchObject({
+        assistantMessageId: 'a1',
+        userMessageId: 'u1',
+        wasSent: true,
+      });
+
+      const turn2 = runtime.query(runtime.prepareTurn({ text: 'Second turn' }));
+      await expect(turn2.next()).resolves.toEqual({
+        done: false,
+        value: { type: 'user_message_start', content: 'Second turn' },
+      });
+
+      await fs.appendFile(sessionFile, [
+        JSON.stringify({ id: 'u2', parentId: 'a1', type: 'message', message: { role: 'user', content: 'Turn 2' } }),
+        JSON.stringify({ id: 'a2', parentId: 'u2', type: 'message', message: { role: 'assistant', content: 'Reply 2' } }),
+      ].join('\n') + '\n');
+      mockTransportInstances[0].eventHandlers[0]({ type: 'agent_end' });
+      while (!(await turn2.next()).done) { /* drain */ }
+
+      expect(runtime.consumeTurnMetadata()).toMatchObject({
+        assistantMessageId: 'a2',
+        userMessageId: 'u2',
+        wasSent: true,
+      });
+
+      expect(parseSpy).toHaveBeenCalledTimes(3);
+      expect(parseSpy.mock.calls[0][0]).toContain('"Before"');
+      expect(parseSpy.mock.calls[1][0]).not.toContain('"Before"');
+      expect(parseSpy.mock.calls[1][0]).toContain('"Turn 1"');
+      expect(parseSpy.mock.calls[2][0]).not.toContain('"Turn 1"');
+      expect(parseSpy.mock.calls[2][0]).toContain('"Turn 2"');
+    } finally {
+      parseSpy.mockRestore();
+    }
+  });
+
+  it('falls back to a full read when the Pi session file shrinks after caching its offset', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-runtime-shrink-'));
+    const sessionFile = path.join(dir, 'session.jsonl');
+    await fs.writeFile(sessionFile, [
+      JSON.stringify({ type: 'session', id: 'session-1' }),
+      JSON.stringify({ id: 'u0', parentId: null, type: 'message', message: { role: 'user', content: 'Long initial message '.repeat(20) } }),
+      JSON.stringify({ id: 'a0', parentId: 'u0', type: 'message', message: { role: 'assistant', content: 'Long initial reply '.repeat(20) } }),
+    ].join('\n') + '\n');
+
+    const runtime = new PiChatRuntime(createPlugin());
+    runtime.syncConversationState({
+      providerState: { sessionFile, sessionId: 'session-1' },
+      sessionId: 'session-1',
+    });
+
+    const turn1 = runtime.query(createTurn(runtime));
+    await expect(turn1.next()).resolves.toEqual({
+      done: false,
+      value: { type: 'user_message_start', content: 'Hello Pi' },
+    });
+
+    await fs.writeFile(sessionFile, [
+      JSON.stringify({ type: 'session', id: 'session-1' }),
+      JSON.stringify({ id: 'u-short', parentId: null, type: 'message', message: { role: 'user', content: 'Short' } }),
+      JSON.stringify({ id: 'a-short', parentId: 'u-short', type: 'message', message: { role: 'assistant', content: 'Ok' } }),
+    ].join('\n') + '\n');
+    mockTransportInstances[0].eventHandlers[0]({ type: 'agent_end' });
+    while (!(await turn1.next()).done) { /* drain */ }
+
+    expect(runtime.consumeTurnMetadata()).toMatchObject({
+      assistantMessageId: 'a-short',
+      userMessageId: 'u-short',
+      wasSent: true,
+    });
+  });
+
+  it('injects updated global memory per turn inside <system_context> without restarting Pi', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-runtime-memory-'));
+    const sessionFile = path.join(dir, 'session.jsonl');
+    await fs.writeFile(sessionFile, `${JSON.stringify({ type: 'session', id: 'session-1' })}\n`);
+
+    const plugin = createPlugin();
+    plugin.getMemoryInjectionText
+      .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- First rule\n</global_memory>')
+      .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Second rule\n</global_memory>');
+
+    const runtime = new PiChatRuntime(plugin);
+    runtime.syncConversationState({
+      providerState: { sessionFile, sessionId: 'session-1' },
+      sessionId: 'session-1',
+    });
+
+    const turn1 = runtime.query(runtime.prepareTurn({ text: 'First prompt' }));
+    await expect(turn1.next()).resolves.toEqual({
+      done: false,
+      value: { type: 'user_message_start', content: 'First prompt' },
+    });
+    mockTransportInstances[0].eventHandlers[0]({ type: 'agent_end' });
+    while (!(await turn1.next()).done) { /* drain */ }
+
+    const turn2 = runtime.query(runtime.prepareTurn({ text: 'Second prompt' }));
+    await expect(turn2.next()).resolves.toEqual({
+      done: false,
+      value: { type: 'user_message_start', content: 'Second prompt' },
+    });
+    mockTransportInstances[0].eventHandlers[0]({ type: 'agent_end' });
+    while (!(await turn2.next()).done) { /* drain */ }
+
+    expect(mockSubprocessInstances).toHaveLength(1);
+    const promptCalls = mockTransportInstances[0].request.mock.calls.filter(([type]) => type === 'prompt');
+    expect(promptCalls).toHaveLength(2);
+    const firstPayload = promptCalls[0][1] as { message: string };
+    const secondPayload = promptCalls[1][1] as { message: string };
+    expect(firstPayload.message).toContain('<system_context>');
+    expect(firstPayload.message).toContain('First rule');
+    expect(firstPayload.message.endsWith('\n\nFirst prompt')).toBe(true);
+    expect(secondPayload.message).toContain('Second rule');
+    expect(secondPayload.message.endsWith('\n\nSecond prompt')).toBe(true);
   });
 });

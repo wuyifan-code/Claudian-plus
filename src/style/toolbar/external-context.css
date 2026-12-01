@@ -3,7 +3,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  margin-left: 8px;
+  margin-left: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-external-context-icon-wrapper {
@@ -21,7 +21,7 @@
   width: 24px;
   height: 24px;
   color: var(--text-faint);
-  transition: color 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-external-context-icon-wrapper:hover .claudian-plus-external-context-icon {
@@ -42,11 +42,11 @@
   position: absolute;
   top: 0;
   right: 0;
-  font-size: 9px;
+  font-size: var(--claudian-plus-font-micro);
   font-weight: 600;
   color: var(--claudian-plus-brand);
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--claudian-plus-transition-fast);
   pointer-events: none;
 }
 
@@ -59,7 +59,7 @@
   left: 50%;
   transform: translateX(-50%);
   bottom: 100%;
-  margin-bottom: 4px;
+  margin-bottom: var(--claudian-plus-space-xs);
   min-width: 260px;
   max-width: 320px;
   background: var(--background-secondary);
@@ -68,8 +68,8 @@
   box-shadow: var(--claudian-plus-shadow-md);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.15s ease, visibility 0.15s ease;
-  z-index: 100;
+  transition: opacity var(--claudian-plus-transition-fast), visibility var(--claudian-plus-transition-fast);
+  z-index: var(--claudian-plus-z-popover);
 }
 
 .claudian-plus-external-context-selector:hover .claudian-plus-external-context-dropdown {
@@ -78,8 +78,8 @@
 }
 
 .claudian-plus-external-context-header {
-  padding: 10px 12px;
-  font-size: 12px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 600;
   color: var(--text-muted);
   border-bottom: 1px solid var(--background-modifier-border);
@@ -91,18 +91,18 @@
 }
 
 .claudian-plus-external-context-empty {
-  padding: 16px 12px;
+  padding: var(--claudian-plus-space-lg) var(--claudian-plus-space-md);
   text-align: center;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   font-style: italic;
 }
 
 .claudian-plus-external-context-item {
   display: flex;
   align-items: center;
-  padding: 8px 12px;
-  gap: 8px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
+  gap: var(--claudian-plus-space-sm);
   border-bottom: 1px solid var(--background-modifier-border-focus);
 }
 
@@ -112,7 +112,7 @@
 
 .claudian-plus-external-context-text {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   font-family: var(--font-monospace);
   color: var(--text-normal);
   overflow: hidden;
@@ -130,7 +130,7 @@
   cursor: pointer;
   color: var(--text-muted);
   opacity: 0.4;
-  transition: all 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-external-context-lock:hover {
@@ -162,7 +162,7 @@
   cursor: pointer;
   color: var(--text-muted);
   opacity: 0.6;
-  transition: all 0.15s ease;
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-external-context-remove:hover {

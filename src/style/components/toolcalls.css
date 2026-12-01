@@ -1,17 +1,17 @@
 .claudian-plus-tool-call {
-  margin: 8px 0;
+  margin: var(--claudian-plus-space-sm) 0;
 }
 
 .claudian-plus-tool-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   min-height: 28px;
-  padding: 2px 6px;
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   overflow: hidden;
-  transition: background 0.12s ease;
+  transition: background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-tool-header:hover {
@@ -32,7 +32,7 @@
 .claudian-plus-tool-name {
   color: var(--text-muted);
   font-family: var(--font-interface);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
   font-weight: var(--font-normal);
   white-space: nowrap;
   flex-shrink: 0;
@@ -40,7 +40,7 @@
 
 .claudian-plus-tool-summary {
   font-family: var(--font-monospace);
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -59,18 +59,18 @@
 
 .claudian-plus-tool-bash-command {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1.4;
   color: var(--text-normal);
   white-space: pre-wrap;
   word-break: break-word;
-  padding: 2px 0 4px;
+  padding: var(--claudian-plus-space-2xs) 0 var(--claudian-plus-space-xs);
 }
 
 /* Legacy: StatusPanel bash entries still use claudian-plus-tool-label */
 .claudian-plus-tool-label {
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   font-weight: 400;
   color: var(--text-normal);
   white-space: nowrap;
@@ -80,7 +80,7 @@
 
 .claudian-plus-tool-current {
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -119,9 +119,9 @@
 
 /* Tool call content - border style (like thinking block) */
 .claudian-plus-tool-content {
-  margin-inline-start: 6px;
-  padding: 4px 0;
-  padding-inline-start: 14px;
+  margin-inline-start: var(--claudian-plus-space-xs);
+  padding: var(--claudian-plus-space-xs) 0;
+  padding-inline-start: var(--claudian-plus-space-md);
   border-inline-start: 1px solid var(--background-modifier-border);
 }
 
@@ -136,13 +136,13 @@
 /* Expanded content: per-line rendering */
 .claudian-plus-tool-lines {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1.4;
   overflow-x: auto;
 }
 
 .claudian-plus-tool-line {
-  padding: 1px 0;
+  padding: var(--claudian-plus-space-2xs) 0;
   color: var(--text-muted);
   white-space: pre;
 }
@@ -161,19 +161,19 @@
 .claudian-plus-tool-truncated {
   color: var(--text-faint);
   font-style: italic;
-  padding: 4px 0;
+  padding: var(--claudian-plus-space-xs) 0;
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
 }
 
 /* ToolSearch expanded: icon + tool name rows */
 .claudian-plus-tool-search-item {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 0;
+  gap: var(--claudian-plus-space-xs);
+  padding: var(--claudian-plus-space-2xs) 0;
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
 }
 
@@ -195,13 +195,13 @@
 .claudian-plus-tool-link {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  padding: 3px 0;
+  gap: var(--claudian-plus-space-xs);
+  padding: var(--claudian-plus-space-2xs) 0;
   color: var(--text-muted);
   text-decoration: none;
   cursor: pointer;
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   line-height: 1.4;
 }
 
@@ -213,7 +213,7 @@
   flex-shrink: 0;
   width: 12px;
   height: 12px;
-  margin-top: 2px;
+  margin-top: var(--claudian-plus-space-2xs);
   color: var(--text-faint);
 }
 
@@ -231,11 +231,11 @@
 /* Web search summary section */
 .claudian-plus-tool-web-summary {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
-  padding-top: 4px;
+  padding-top: var(--claudian-plus-space-xs);
   border-top: 1px solid var(--background-modifier-border);
-  margin-top: 4px;
+  margin-top: var(--claudian-plus-space-xs);
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 200px;
@@ -247,8 +247,8 @@
   color: var(--text-faint);
   font-style: italic;
   font-family: var(--font-monospace);
-  font-size: 12px;
-  padding: 4px 0;
+  font-size: var(--claudian-plus-font-caption);
+  padding: var(--claudian-plus-space-xs) 0;
 }
 
 .claudian-plus-tool-result-row {
@@ -258,7 +258,7 @@
 
 .claudian-plus-tool-result-text {
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
   line-height: 1.4;
   white-space: pre-wrap;
@@ -266,11 +266,8 @@
   flex: 1;
 }
 
-.claudian-plus-tool-result-item {
-}
-
 .claudian-plus-tool-patch-section + .claudian-plus-tool-patch-section {
-  margin-top: 10px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-tool-result-item:last-child {
@@ -282,23 +279,23 @@
    ========================================================================== */
 
 .claudian-plus-tool-group {
-  margin: 6px 0;
+  margin: var(--claudian-plus-space-xs) 0;
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--claudian-plus-radius-md, 6px);
+  border-radius: var(--claudian-plus-radius-sm);
   background: var(--background-secondary);
   overflow: hidden;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--claudian-plus-transition-fast), background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-tool-group-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   min-height: 28px;
-  padding: 4px 8px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
   cursor: pointer;
   user-select: none;
-  transition: background 0.12s ease;
+  transition: background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-tool-group-header:hover {
@@ -318,7 +315,7 @@
   height: 14px;
   color: var(--text-faint);
   flex-shrink: 0;
-  transition: transform 0.15s ease;
+  transition: transform var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-tool-group-chevron svg {
@@ -349,7 +346,7 @@
   display: flex;
   align-items: center;
   font-family: var(--font-interface);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -366,9 +363,9 @@
 
 .claudian-plus-tool-group-preview {
   font-family: var(--font-monospace);
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-faint);
-  margin-inline-start: 6px;
+  margin-inline-start: var(--claudian-plus-space-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -414,24 +411,15 @@
 }
 
 .claudian-plus-tool-group-list {
-  padding: 4px 8px 6px;
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
   border-top: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
 }
 
 .claudian-plus-tool-group-list .claudian-plus-tool-call {
-  margin: 2px 0;
+  margin: var(--claudian-plus-space-2xs) 0;
 }
 
 .claudian-plus-tool-group-list .claudian-plus-write-edit {
-  margin: 4px 0;
-}
-
-@keyframes claudian-plus-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  margin: var(--claudian-plus-space-xs) 0;
 }

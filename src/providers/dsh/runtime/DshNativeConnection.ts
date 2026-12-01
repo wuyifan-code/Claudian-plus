@@ -1,15 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { request } from 'node:http';
-import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
-import { findNodeExecutable, parseEnvironmentVariables } from '../../../utils/env';
+import { getHostnameKey, parseEnvironmentVariables } from '../../../utils/env';
 import { getVaultPath } from '../../../utils/path';
 import { DshRemoteClient } from '../remote/DshRemoteClient';
 import { getDshProviderSettings } from '../settings';
 import type { DshNativeConnection } from './DshHost';
-import { getDshHome, prepareDshLaunch, resolveDshNodeEntry } from './DshLaunch';
+import { buildDshLaunchArgs, getDshHome, prepareDshLaunch, resolveDshLaunchTarget } from './DshLaunch';
 import { DshSubprocess } from './DshSubprocess';
 
 export async function authenticateDshEndpoint(endpoint: string, signal?: AbortSignal): Promise<{ origin: string; cookie: string }> {
@@ -40,20 +39,18 @@ export async function createNativeDshConnection(plugin: ProviderHost, signal?: A
   if (!settings.enabled) throw new Error('Enable DeepSeek Harness before starting its native runtime.');
   const cwd = getVaultPath(plugin.app);
   if (!cwd) throw new Error('DeepSeek Harness requires a local vault.');
-  const cli = await plugin.getResolvedProviderCliPath('dsh');
-  if (!cli) throw new Error('Install the npm DeepSeek Harness CLI and choose its path in settings.');
-  const entry = await resolveDshNodeEntry(cli);
   const env = { ...process.env, ...parseEnvironmentVariables(plugin.getActiveEnvironmentVariables('dsh')) };
-  const node = findNodeExecutable(env.PATH);
-  if (!node) throw new Error('DeepSeek Harness requires Node.js on PATH.');
-  let cmdline: string;
-  try { cmdline = createRequire(entry).resolve('@deepseek-ai/dsh-cmdline'); } catch {
-    throw new Error('This DeepSeek Harness installation does not expose the supported native Web runtime.');
-  }
+  const home = getDshHome(env, cwd);
+  const configuredPath = (settings.cliPathsByHost[getHostnameKey()] ?? settings.cliPath).trim();
   if (signal?.aborted) throw new Error('DeepSeek Harness startup cancelled.');
-  const artifacts = await prepareDshLaunch(cmdline);
-  const runner = new DshSubprocess({ command: node,
-    args: [entry, '--profile', 'web', '--patch', artifacts.patchPath, '--no-open', '--port', '0'], cwd, env });
+  const target = await resolveDshLaunchTarget({ configuredPath, env, home });
+  const artifacts = await prepareDshLaunch(target.cmdlineModule, { inheritedOverlay: target.inheritedOverlay });
+  const runner = new DshSubprocess({
+    command: target.command,
+    args: buildDshLaunchArgs(target, artifacts.patchPaths),
+    cwd,
+    env: { ...env, ...target.environment },
+  });
   let client: DshRemoteClient | undefined;
   let closing: Promise<void> | undefined;
   const dispose = () => closing ??= (async () => {
@@ -67,7 +64,7 @@ export async function createNativeDshConnection(plugin: ProviderHost, signal?: A
     const deadline = Date.now() + settings.startupTimeoutMs;
     let endpoint: string | undefined;
     while (Date.now() < deadline && !signal?.aborted) {
-      if (!runner.isAlive()) throw new Error('DeepSeek Harness exited during startup. Check its CLI installation and native configuration.');
+      if (!runner.isAlive()) throw new Error('DeepSeek Harness exited during startup. Check its installation and native configuration.');
       try {
         const raw: unknown = JSON.parse(await readFile(artifacts.endpointPath, 'utf8'));
         if (raw && typeof raw === 'object' && 'url' in raw && typeof raw.url === 'string') { endpoint = raw.url; break; }
@@ -81,7 +78,7 @@ export async function createNativeDshConnection(plugin: ProviderHost, signal?: A
     await client.connect(signal);
     const activeClient = client;
     runner.onClose(() => activeClient.dispose());
-    return { client, home: getDshHome(env, cwd), dispose };
+    return { client, home, dispose };
   } catch (error) {
     await dispose();
     if (signal?.aborted) throw new Error('DeepSeek Harness startup cancelled.', { cause: error });

@@ -14,6 +14,7 @@ jest.mock('@/providers/pi/runtime/PiChatRuntime', () => ({
       getSupportedCommands: jest.fn().mockResolvedValue([
         { content: '', id: 'pi:runtime:test', name: 'test', source: 'sdk' },
       ]),
+      isReady: jest.fn().mockReturnValue(false),
       providerId: 'pi',
       syncConversationState: jest.fn(),
     };
@@ -140,6 +141,39 @@ describe('PiRuntimeCommandLoader', () => {
 
     expect(commands).toEqual([
       { content: '', id: 'pi:runtime:live', name: 'live', source: 'sdk' },
+    ]);
+    expect(PiChatRuntime).not.toHaveBeenCalled();
+    expect(runtime.syncConversationState).toHaveBeenCalledWith(conversation, ['docs']);
+    expect(runtime.ensureReady).toHaveBeenCalledWith({ allowSessionCreation: false });
+    expect(runtime.cleanup).not.toHaveBeenCalled();
+  });
+
+  it('reuses a cold Pi runtime for persisted sessions without creating a throwaway runtime', async () => {
+    const runtime = {
+      cleanup: jest.fn(),
+      ensureReady: jest.fn().mockResolvedValue(true),
+      getSupportedCommands: jest.fn().mockResolvedValue([
+        { content: '', id: 'pi:runtime:cold', name: 'cold', source: 'sdk' },
+      ]),
+      isReady: jest.fn().mockReturnValue(false),
+      providerId: 'pi',
+      syncConversationState: jest.fn(),
+    };
+    const conversation = createConversation({
+      providerState: { sessionFile: '/tmp/pi-session.jsonl' },
+      sessionId: null,
+    });
+
+    const commands = await new PiRuntimeCommandLoader().loadCommands({
+      allowSessionCreation: false,
+      conversation,
+      externalContextPaths: ['docs'],
+      plugin: {} as any,
+      runtime: runtime as any,
+    });
+
+    expect(commands).toEqual([
+      { content: '', id: 'pi:runtime:cold', name: 'cold', source: 'sdk' },
     ]);
     expect(PiChatRuntime).not.toHaveBeenCalled();
     expect(runtime.syncConversationState).toHaveBeenCalledWith(conversation, ['docs']);

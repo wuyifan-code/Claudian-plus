@@ -1,8 +1,12 @@
 import { createProviderSettingsReconciler } from '../../../core/providers/settingsReconciler';
 import {
+  type AntigravityDiscoveredModel,
   decodeAntigravityModelSelectionId,
   encodeAntigravityModelSelectionId,
+  extractAntigravityModelEffort,
+  findAntigravityBaseModel,
   isAntigravityModelSelectionId,
+  resolveAntigravityBaseModelRawId,
 } from '../models';
 import {
   getAntigravityProviderSettings,
@@ -11,47 +15,80 @@ import {
 
 /**
  * No Antigravity environment variable is verified to redirect agy state,
- * credentials, or session data (A0 2026-09-18, `.context/antigravity/compatibility.md`).
- * The hash therefore stays constant and environment reconciliation never
- * invalidates sessions on its own; extend this list only with keys proven to
- * relocate provider state, and never with credential/token variables.
+ * credentials, or session data. The hash stays constant and environment
+ * reconciliation never invalidates sessions on its own.
  */
 const ANTIGRAVITY_ENV_HASH_KEYS: readonly string[] = [];
 
-function canonicalizeSelection(value: unknown): string | null {
+function canonicalizeSelection(
+  value: unknown,
+  discoveredModels?: readonly AntigravityDiscoveredModel[],
+): { canonical: string; decoded: string; baseRawId: string } | null {
   if (typeof value !== 'string' || !isAntigravityModelSelectionId(value)) {
     return null;
   }
 
-  const modelId = decodeAntigravityModelSelectionId(value);
-  return modelId ? encodeAntigravityModelSelectionId(modelId) : null;
+  const decoded = decodeAntigravityModelSelectionId(value);
+  if (!decoded) {
+    return null;
+  }
+
+  const baseRawId = resolveAntigravityBaseModelRawId(decoded, discoveredModels);
+  const canonical = encodeAntigravityModelSelectionId(baseRawId);
+  return canonical ? { canonical, decoded, baseRawId } : null;
 }
 
 export const antigravitySettingsReconciler = createProviderSettingsReconciler({
   providerId: 'antigravity',
   envHashKeys: ANTIGRAVITY_ENV_HASH_KEYS,
-  // Model discovery is not structurally available (the `agy models` TUI table
-  // is not a stable API), so there is no provider-owned discovery state to
-  // clear; the manual model id is the answer and must survive env changes.
+  // Catalog refreshes track CLI/env changes via catalogFingerprint stale-while-revalidate.
   clearDiscoveryState: () => false,
   getSettings: getAntigravityProviderSettings,
   updateSettings: updateAntigravityProviderSettings,
   normalizeModelVariantSettings(settings: Record<string, unknown>): boolean {
     let changed = false;
+    const antigravitySettings = getAntigravityProviderSettings(settings);
+    const { discoveredModels } = antigravitySettings;
 
-    const canonicalModel = canonicalizeSelection(settings.model);
-    if (typeof settings.model === 'string' && canonicalModel && settings.model !== canonicalModel) {
-      settings.model = canonicalModel;
+    const canonicalModelInfo = canonicalizeSelection(settings.model, discoveredModels);
+    if (
+      typeof settings.model === 'string'
+      && canonicalModelInfo
+      && settings.model !== canonicalModelInfo.canonical
+    ) {
+      settings.model = canonicalModelInfo.canonical;
       changed = true;
+
+      if (canonicalModelInfo.decoded !== canonicalModelInfo.baseRawId) {
+        const inlineEffort = extractAntigravityModelEffort(canonicalModelInfo.decoded).effort;
+        const baseModel = findAntigravityBaseModel(canonicalModelInfo.baseRawId, discoveredModels);
+        if (
+          inlineEffort
+          && baseModel
+          && baseModel.supportedReasoningEfforts.includes(inlineEffort)
+        ) {
+          if (typeof settings.effortLevel !== 'string' || !settings.effortLevel.trim()) {
+            settings.effortLevel = inlineEffort;
+          }
+          if (!antigravitySettings.preferredThinkingByModel[canonicalModelInfo.baseRawId]) {
+            updateAntigravityProviderSettings(settings, {
+              preferredThinkingByModel: {
+                ...antigravitySettings.preferredThinkingByModel,
+                [canonicalModelInfo.baseRawId]: inlineEffort,
+              },
+            });
+          }
+        }
+      }
     }
 
-    const canonicalTitleModel = canonicalizeSelection(settings.titleGenerationModel);
+    const canonicalTitleInfo = canonicalizeSelection(settings.titleGenerationModel, discoveredModels);
     if (
       typeof settings.titleGenerationModel === 'string'
-      && canonicalTitleModel
-      && settings.titleGenerationModel !== canonicalTitleModel
+      && canonicalTitleInfo
+      && settings.titleGenerationModel !== canonicalTitleInfo.canonical
     ) {
-      settings.titleGenerationModel = canonicalTitleModel;
+      settings.titleGenerationModel = canonicalTitleInfo.canonical;
       changed = true;
     }
 
@@ -62,13 +99,13 @@ export const antigravitySettingsReconciler = createProviderSettingsReconciler({
       && !Array.isArray(savedProviderModelRaw)
     ) {
       const savedProviderModel = savedProviderModelRaw as Record<string, unknown>;
-      const canonicalSavedModel = canonicalizeSelection(savedProviderModel.antigravity);
+      const canonicalSavedInfo = canonicalizeSelection(savedProviderModel.antigravity, discoveredModels);
       if (
         typeof savedProviderModel.antigravity === 'string'
-        && canonicalSavedModel
-        && savedProviderModel.antigravity !== canonicalSavedModel
+        && canonicalSavedInfo
+        && savedProviderModel.antigravity !== canonicalSavedInfo.canonical
       ) {
-        savedProviderModel.antigravity = canonicalSavedModel;
+        savedProviderModel.antigravity = canonicalSavedInfo.canonical;
         changed = true;
       }
     }

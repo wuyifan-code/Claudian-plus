@@ -136,8 +136,6 @@ export interface ClaudianPlusSettings {
    * APIs rather than the renderer storage, so it lives here.
    */
   runtimeState?: Record<string, string>;
-  /** Enable the lightweight vault knowledge summary injected into awareness context. */
-  vaultKnowledgeEnabled?: boolean;
 
   // Environment
   sharedEnvironmentVariables: string;
@@ -217,30 +215,9 @@ export interface ClaudianPlusSettings {
   // Provider command visibility
   hiddenProviderCommands: HiddenProviderCommands;
 
-  // Memory system
+  // Global memory (~/.claudian-plus/MEMORY.md)
   memoryEnabled: boolean;
-  memoryFilePath: string;
-  memoryMaxInjectionChars: number;
-  /**
-   * Token budget for the V2 memory-context injection packet. Distinct from
-   * memoryMaxInjectionChars, which caps the legacy character-based injection.
-   */
-  memoryMaxInjectionTokens?: number;
-  /** @deprecated Legacy layer sub-cap; kept for settings compatibility, no longer read. */
-  memoryMaxGlobalInjectionChars: number;
-  /** @deprecated Legacy layer sub-cap; kept for settings compatibility, no longer read. */
-  memoryMaxProjectInjectionChars: number;
-
-  // Consciousness system (QoderWork-inspired)
-  consciousnessEnabled: boolean;
-  consciousnessAutoMemory: boolean;
-
-  // Dream memory consolidation (V2 job scheduling)
-  /** Minimum interval between automatic dream sweeps in ms. */
-  dreamIntervalMs?: number;
-
-  /** V2 memory maintenance: episodes older than this are pruned (0 = keep forever). */
-  memoryEpisodeRetentionDays?: number;
+  memoryMaxLines: number;
 
   // Saving mode for automatic background requests (R1)
   /** Missing values are treated as `standard` for existing installs. */

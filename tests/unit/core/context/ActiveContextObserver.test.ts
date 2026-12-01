@@ -210,4 +210,61 @@ describe('ActiveContextObserver', () => {
 
     observer.dispose();
   });
+
+  it('caches resolvedLinks inlinks index across editor-change refreshes and invalidates on metadata change', () => {
+    let editorChangeCb: (() => void) | undefined;
+    mockApp.workspace.on = jest.fn((event: string, callback: any) => {
+      if (event === 'editor-change') editorChangeCb = callback;
+      return { id: event };
+    });
+
+    const mockFile = { path: 'Notes/Target.md', basename: 'Target', extension: 'md' };
+    let docContent = 'initial text';
+    mockApp.workspace.getActiveViewOfType.mockReturnValue({
+      file: mockFile,
+      editor: {
+        getSelection: () => '',
+        getCursor: () => ({ line: 0, ch: 0 }),
+        getValue: () => docContent,
+      },
+      getViewType: () => 'markdown',
+    });
+    mockApp.metadataCache.getFileCache.mockReturnValue({ headings: [], tags: [], frontmatter: null });
+
+    let ownKeysCalls = 0;
+    const rawLinks: Record<string, Record<string, number>> = {
+      'Notes/Source.md': { 'Notes/Target.md': 1 },
+    };
+    mockApp.metadataCache.resolvedLinks = new Proxy(rawLinks, {
+      ownKeys(target) {
+        ownKeysCalls++;
+        return Reflect.ownKeys(target);
+      },
+    });
+
+    const observer = new ActiveContextObserver(mockApp);
+    observer.start();
+    jest.advanceTimersByTime(150);
+
+    expect(observer.getSnapshot().graph?.inlinks).toEqual(['Notes/Source.md']);
+    expect(ownKeysCalls).toBe(1);
+
+    // Keystroke refresh reuses cached reverse index without scanning resolvedLinks again
+    docContent = 'updated text';
+    editorChangeCb?.();
+    jest.advanceTimersByTime(150);
+
+    expect(observer.getSnapshot().graph?.inlinks).toEqual(['Notes/Source.md']);
+    expect(ownKeysCalls).toBe(1);
+
+    // Metadata cache change invalidates reverse index
+    rawLinks['Notes/Second.md'] = { 'Notes/Target.md': 1 };
+    mockMetadataChangeCallback?.(mockFile);
+    jest.advanceTimersByTime(150);
+
+    expect(observer.getSnapshot().graph?.inlinks).toEqual(['Notes/Source.md', 'Notes/Second.md']);
+    expect(ownKeysCalls).toBe(2);
+
+    observer.dispose();
+  });
 });

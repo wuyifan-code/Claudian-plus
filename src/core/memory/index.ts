@@ -1,36 +1,18 @@
 export {
-  type ActivityContextInput,
-  buildActivityContext,
-  wrapActivityContext,
-} from './activityContext';
-export { ConsciousnessEngine } from './ConsciousnessEngine';
+  createHomeMemoryStorage,
+  DEFAULT_GLOBAL_MEMORY_BACKUP_PATH,
+  DEFAULT_GLOBAL_MEMORY_MAX_CHARS,
+  DEFAULT_GLOBAL_MEMORY_MAX_LINES,
+  DEFAULT_GLOBAL_MEMORY_PATH,
+  type GlobalMemoryApplyResult,
+  type GlobalMemoryFileStat,
+  type GlobalMemorySnapshot,
+  type GlobalMemoryStorageAdapter,
+  GlobalMemoryStore,
+} from './GlobalMemoryStore';
 export {
-  deduplicateMemoryEntries,
-  isMemoryDuplicate,
-  MIN_CONTAINMENT_LENGTH,
-  normalizeMemoryContent,
-} from './deduplication';
-export { IdleActivityObserver, type IdleActivityObserverOptions } from './IdleActivityObserver';
-export { escapePromptTagCloser, formatMemoryAppendix, wrapMemoryInjection } from './memoryPrompt';
-export { MemoryStore } from './MemoryStore';
-export {
-  MicroDreamCoordinator,
-  type MicroDreamRunResult,
-  type SessionEvaluationInput,
-  type SessionMessageInput,
-} from './MicroDreamCoordinator';
-export type {
-  DurableMindEntry,
-  MindCategory,
-  MindScope,
-  MindStoreData,
-  MindTemporalState,
-  StagingMindEntry,
-  StagingStoreData,
-} from './mind-types';
-export { MindStore } from './MindStore';
-export {
-  deriveProjectIdFromGitConfig,
-  deriveProjectIdFromVaultName,
-} from './projectScope';
-export { VaultKnowledgeEngine } from './VaultKnowledgeEngine';
+  extractMemoryOperations,
+  type MemoryDirectiveOp,
+  stripMemoryFences,
+  type StripMemoryFencesOptions,
+} from './memoryFence';

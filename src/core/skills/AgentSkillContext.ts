@@ -4,8 +4,7 @@ export type AgentRole =
   | 'chat'
   | 'subagent'
   | 'title'
-  | 'instruction-refine'
-  | 'dream';
+  | 'instruction-refine';
 
 export interface AgentSkillContext {
   role: AgentRole;

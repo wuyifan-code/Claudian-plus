@@ -22,12 +22,13 @@ describe('enhanced default settings', () => {
     expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.backgroundRequestDailyLimit).toBeNull();
   });
 
-  it('caps the memory injection packet by a dedicated token budget', () => {
-    expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryMaxInjectionTokens).toBe(1200);
-  });
-
   it('resolves missing saved saving modes to standard without disabling user features', () => {
     expect(resolveAuxiliarySavingMode(undefined)).toBe('standard');
     expect(resolveAuxiliarySavingMode('economy')).toBe('economy');
+  });
+
+  it('enables global memory with the default 200-line budget', () => {
+    expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryEnabled).toBe(true);
+    expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryMaxLines).toBe(200);
   });
 });

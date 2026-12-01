@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { formatAmbientContextXml } from '../../../core/context/ambientFormatter';
+import { prependSystemContext } from '../../../core/prompt/injectedContext';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type { ChatRuntime } from '../../../core/runtime/ChatRuntime';
@@ -245,9 +246,11 @@ export class DshChatRuntime implements ChatRuntime {
       }, error => { this.setReady(false); active.close(error); }, undefined, () => active.close(new Error('DeepSeek live follow ended before the requested turn completed.')));
       await active.snapshotReady;
       if (!active.closed) {
-        const responseFormat = this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null);
-        const additions = (await Promise.all([this.plugin.getMemoryInjectionText(turn.prompt), this.plugin.getConsciousnessInjectionText(), responseFormat])).filter((value): value is string => !!value?.trim());
-        const prompt = additions.length ? `<system_context>\n${additions.join('\n\n')}\n</system_context>\n\n${turn.prompt}` : turn.prompt;
+        const [memoryAppendix, responseFormat] = await Promise.all([
+          this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
+          this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+        ]);
+        const prompt = prependSystemContext(turn.prompt, [memoryAppendix, responseFormat]);
         if (!active.closed) await lease.client.call('session/prompt', { request: { sessionId, requestId, mode: 'queue', content: [{ type: 'text', text: prompt }] } });
       }
       while (active.chunks.length || !active.closed) {

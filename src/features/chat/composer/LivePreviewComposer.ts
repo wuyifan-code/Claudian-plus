@@ -25,7 +25,11 @@ function createDetachedElement<K extends keyof HTMLElementTagNameMap>(
   tag: K,
 ): HTMLElementTagNameMap[K] {
   const element = view.dom.createEl(tag);
-  element.detach();
+  if (typeof element.detach === 'function') {
+    element.detach();
+  } else {
+    element.remove();
+  }
   return element;
 }
 
@@ -164,23 +168,83 @@ function createDecorationPlugin(
 ) {
   return ViewPlugin.fromClass(class implements PluginValue {
     decorations: DecorationSet;
+    private candidateSpans: Array<{ from: number; to: number }> = [];
+    private lastSelection: { from: number; to: number; head: number; empty: boolean } | null = null;
 
     constructor(view: EditorView) {
       this.decorations = this.buildDecorations(view);
+      this.lastSelection = this.snapshotSelection(view);
     }
 
     update(update: ViewUpdate): void {
       const refreshRequested = update.transactions.some(transaction => (
         transaction.effects.some(effect => effect.is(refreshDecorationsEffect))
       ));
-      if (update.docChanged || update.selectionSet || update.viewportChanged || refreshRequested) {
+      if (update.docChanged || update.viewportChanged || refreshRequested) {
         this.decorations = this.buildDecorations(update.view);
+        this.lastSelection = this.snapshotSelection(update.view);
+        return;
       }
+
+      if (update.selectionSet) {
+        const nextSelection = this.snapshotSelection(update.view);
+        const selectionTouchesCandidate = (sel: { from: number; to: number; head: number; empty: boolean } | null): boolean => {
+          if (!sel) return false;
+          return this.candidateSpans.some(span => (
+            sel.empty
+              ? sel.head >= span.from && sel.head <= span.to
+              : sel.from <= span.to && sel.to >= span.from
+          ));
+        };
+        if (selectionTouchesCandidate(this.lastSelection) || selectionTouchesCandidate(nextSelection)) {
+          this.decorations = this.buildDecorations(update.view);
+        }
+        this.lastSelection = nextSelection;
+      }
+    }
+
+    private snapshotSelection(view: EditorView): { from: number; to: number; head: number; empty: boolean } {
+      const main = view.state.selection.main;
+      return { from: main.from, to: main.to, head: main.head, empty: main.empty };
+    }
+
+    private getScanWindows(view: EditorView): Array<{ from: number; to: number; startLine: number; endLine: number }> {
+      const doc = view.state.doc;
+      if (doc.length === 0) {
+        return [];
+      }
+      const sourceRanges = view.visibleRanges.length > 0
+        ? view.visibleRanges
+        : [{ from: 0, to: doc.length }];
+
+      const lineWindows = sourceRanges.map((range) => {
+        const startLineObj = doc.lineAt(Math.max(0, Math.min(range.from, doc.length)));
+        const endLineObj = doc.lineAt(Math.max(0, Math.min(range.to, doc.length)));
+        return {
+          from: startLineObj.from,
+          to: endLineObj.to,
+          startLine: startLineObj.number,
+          endLine: endLineObj.number,
+        };
+      });
+      lineWindows.sort((a, b) => a.startLine - b.startLine || a.endLine - b.endLine);
+
+      const merged: Array<{ from: number; to: number; startLine: number; endLine: number }> = [];
+      for (const win of lineWindows) {
+        const prev = merged[merged.length - 1];
+        if (prev && win.startLine <= prev.endLine + 1) {
+          prev.endLine = Math.max(prev.endLine, win.endLine);
+          prev.to = Math.max(prev.to, win.to);
+        } else {
+          merged.push({ ...win });
+        }
+      }
+      return merged;
     }
 
     private buildDecorations(view: EditorView): DecorationSet {
       const ranges: Array<{ from: number; to: number; value: Decoration }> = [];
-      const text = view.state.doc.toString();
+      const candidateSpans: Array<{ from: number; to: number }> = [];
       const selection = view.state.selection.main;
       const selectionIntersects = (from: number, to: number): boolean => (
         selection.empty
@@ -188,91 +252,106 @@ function createDecorationPlugin(
           : selection.from < to && selection.to > from
       );
 
-      for (const reference of getReferences()) {
-        const token = `@${reference.path}${reference.kind === 'folder' ? '/' : ''}`;
-        let from = text.indexOf(token);
-        while (from >= 0) {
-          const to = from + token.length;
-          const hasTokenBoundary = (from === 0 || /\s/.test(text[from - 1]))
-            && (to === text.length || /\s/.test(text[to]));
-          if (!hasTokenBoundary) {
-            from = text.indexOf(token, to);
-            continue;
+      const windows = this.getScanWindows(view);
+      const references = getReferences();
+
+      for (const win of windows) {
+        const sliceText = view.state.doc.sliceString(win.from, win.to);
+
+        for (const reference of references) {
+          const token = `@${reference.path}${reference.kind === 'folder' ? '/' : ''}`;
+          let relFrom = sliceText.indexOf(token);
+          while (relFrom >= 0) {
+            const relTo = relFrom + token.length;
+            const hasTokenBoundary = (relFrom === 0 || /\s/.test(sliceText[relFrom - 1]))
+              && (relTo === sliceText.length || /\s/.test(sliceText[relTo]));
+            if (!hasTokenBoundary) {
+              relFrom = sliceText.indexOf(token, relTo);
+              continue;
+            }
+            const from = win.from + relFrom;
+            const to = win.from + relTo;
+            candidateSpans.push({ from, to });
+            ranges.push({
+              from,
+              to,
+              value: Decoration.replace({
+                widget: new VaultReferenceWidget(
+                  reference,
+                  from,
+                  to,
+                  selection.from === from && selection.to === to,
+                  onOpenReference,
+                ),
+              }),
+            });
+            relFrom = sliceText.indexOf(token, relTo);
           }
+        }
+
+        const overlapsExistingRange = (from: number, to: number): boolean => (
+          ranges.some(range => range.from < to && range.to > from)
+        );
+
+        const linkPattern = /\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
+        let linkMatch: RegExpExecArray | null;
+        while ((linkMatch = linkPattern.exec(sliceText)) !== null) {
+          const from = win.from + linkMatch.index;
+          const to = from + linkMatch[0].length;
+          candidateSpans.push({ from, to });
+          if (selectionIntersects(from, to)) continue;
+          if (overlapsExistingRange(from, to)) continue;
           ranges.push({
             from,
             to,
-            value: Decoration.replace({
-              widget: new VaultReferenceWidget(
-                reference,
-                from,
-                to,
-                selection.from === from && selection.to === to,
-                onOpenReference,
-              ),
-            }),
+            value: Decoration.replace({ widget: new LinkWidget(linkMatch[1], linkMatch[2]) }),
           });
-          from = text.indexOf(token, from + token.length);
+        }
+
+        for (let lineNumber = win.startLine; lineNumber <= win.endLine; lineNumber += 1) {
+          const line = view.state.doc.line(lineNumber);
+          const unorderedMatch = /^(\s*)([-+*])\s/.exec(line.text);
+          const orderedMatch = /^(\s*)(\d+)\.\s/.exec(line.text);
+          if (unorderedMatch) {
+            const from = line.from + unorderedMatch[1].length;
+            const to = from + unorderedMatch[2].length + 1;
+            candidateSpans.push({ from, to });
+            if (selectionIntersects(from, to)) continue;
+            ranges.push({
+              from,
+              to,
+              value: Decoration.replace({ widget: new ListMarkerWidget('•', false) }),
+            });
+          } else if (orderedMatch) {
+            const from = line.from + orderedMatch[1].length;
+            const to = from + orderedMatch[2].length + 2;
+            candidateSpans.push({ from, to });
+            if (selectionIntersects(from, to)) continue;
+            ranges.push({
+              from,
+              to,
+              value: Decoration.replace({ widget: new ListMarkerWidget(`${orderedMatch[2]}.`, true) }),
+            });
+          }
+        }
+
+        const inlineCodePattern = /`([^`\n]+)`/g;
+        let match: RegExpExecArray | null;
+        while ((match = inlineCodePattern.exec(sliceText)) !== null) {
+          const from = win.from + match.index;
+          const to = from + match[0].length;
+          candidateSpans.push({ from, to });
+          if (selectionIntersects(from, to)) continue;
+          if (overlapsExistingRange(from, to)) continue;
+          ranges.push({
+            from,
+            to,
+            value: Decoration.replace({ widget: new InlineCodeWidget(match[1]) }),
+          });
         }
       }
 
-      const overlapsExistingRange = (from: number, to: number): boolean => (
-        ranges.some(range => range.from < to && range.to > from)
-      );
-
-      const linkPattern = /\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
-      let linkMatch: RegExpExecArray | null;
-      while ((linkMatch = linkPattern.exec(text)) !== null) {
-        const from = linkMatch.index;
-        const to = from + linkMatch[0].length;
-        if (selectionIntersects(from, to)) continue;
-        if (overlapsExistingRange(from, to)) continue;
-        ranges.push({
-          from,
-          to,
-          value: Decoration.replace({ widget: new LinkWidget(linkMatch[1], linkMatch[2]) }),
-        });
-      }
-
-      for (let lineNumber = 1; lineNumber <= view.state.doc.lines; lineNumber += 1) {
-        const line = view.state.doc.line(lineNumber);
-        const unorderedMatch = /^(\s*)([-+*])\s/.exec(line.text);
-        const orderedMatch = /^(\s*)(\d+)\.\s/.exec(line.text);
-        if (unorderedMatch) {
-          const from = line.from + unorderedMatch[1].length;
-          const to = from + unorderedMatch[2].length + 1;
-          if (selectionIntersects(from, to)) continue;
-          ranges.push({
-            from,
-            to,
-            value: Decoration.replace({ widget: new ListMarkerWidget('•', false) }),
-          });
-        } else if (orderedMatch) {
-          const from = line.from + orderedMatch[1].length;
-          const to = from + orderedMatch[2].length + 2;
-          if (selectionIntersects(from, to)) continue;
-          ranges.push({
-            from,
-            to,
-            value: Decoration.replace({ widget: new ListMarkerWidget(`${orderedMatch[2]}.`, true) }),
-          });
-        }
-      }
-
-      const inlineCodePattern = /`([^`\n]+)`/g;
-      let match: RegExpExecArray | null;
-      while ((match = inlineCodePattern.exec(text)) !== null) {
-        const from = match.index;
-        const to = from + match[0].length;
-        if (selectionIntersects(from, to)) continue;
-        if (overlapsExistingRange(from, to)) continue;
-        ranges.push({
-          from,
-          to,
-          value: Decoration.replace({ widget: new InlineCodeWidget(match[1]) }),
-        });
-      }
-
+      this.candidateSpans = candidateSpans;
       ranges.sort((left, right) => left.from - right.from || left.to - right.to);
       return Decoration.set(ranges.map(range => range.value.range(range.from, range.to)), true);
     }

@@ -629,6 +629,33 @@ describe('CodexChatRuntime', () => {
       expect(chunks).toContainEqual({ type: 'done' });
     });
 
+    it('injects global memory via <system_context> per turn without recreating the thread', async () => {
+      const plugin = createMockPlugin();
+      plugin.getMemoryInjectionText
+        .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Rule 1\n</global_memory>')
+        .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Rule 2\n</global_memory>');
+      const memRuntime = new CodexChatRuntime(plugin);
+
+      try {
+        await collectChunks(memRuntime.query(createTurn('turn one')));
+        await collectChunks(memRuntime.query(createTurn('turn two')));
+
+        const threadStartCalls = mockTransportRequest.mock.calls.filter(([method]) => method === 'thread/start');
+        const turnStartCalls = mockTransportRequest.mock.calls.filter(([method]) => method === 'turn/start');
+
+        expect(threadStartCalls).toHaveLength(1);
+        expect(threadStartCalls[0][1].baseInstructions).not.toContain('Rule 1');
+        expect(turnStartCalls).toHaveLength(2);
+        expect(turnStartCalls[0][1].input[0].text).toContain('<system_context>');
+        expect(turnStartCalls[0][1].input[0].text).toContain('Rule 1');
+        expect(turnStartCalls[0][1].input[0].text.endsWith('\n\nturn one')).toBe(true);
+        expect(turnStartCalls[1][1].input[0].text).toContain('Rule 2');
+        expect(turnStartCalls[1][1].input[0].text.endsWith('\n\nturn two')).toBe(true);
+      } finally {
+        memRuntime.cleanup();
+      }
+    });
+
     it('registers the workspace dependency tool when the bundled runtime is available', async () => {
       const workspaceRuntime = createTestWorkspaceRuntime();
       useTestWorkspaceRuntime(workspaceRuntime);

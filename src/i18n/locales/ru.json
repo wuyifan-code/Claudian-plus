@@ -19,7 +19,8 @@
     "disabled": "Отключено",
     "platform": "Платформа",
     "refresh": "Обновить",
-    "rewind": "Откатить"
+    "rewind": "Откатить",
+    "undo": "Отменить"
   },
   "feedback": {
     "dismiss": "Dismiss",
@@ -37,7 +38,10 @@
     "actionCopyDiagnostics": "Copy diagnostics",
     "diagnosticsCopied": "Diagnostics copied",
     "diagnosticsFailed": "Could not copy diagnostics",
-    "retryFailed": "Retry failed"
+    "retryFailed": "Retry failed",
+    "memoryUpdated": "Глобальная память обновлена ({count})",
+    "memoryUndone": "Изменение глобальной памяти отменено",
+    "memorySaveFailed": "Не удалось сохранить глобальную память"
   },
   "chat": {
     "tabs": {
@@ -49,10 +53,6 @@
       "newConversationHere": "Start a new conversation here",
       "windows": "Task windows",
       "historyTitle": "Conversation history",
-      "closedSaved": "Window closed · conversation saved",
-      "reopen": "Reopen",
-      "replacedSaved": "New conversation started · previous one saved",
-      "reopenPrevious": "Back to the previous conversation",
       "limitChooserTitle": "Window limit reached ({count})",
       "limitChooserDesc": "Close one window, then a new one opens",
       "limitChoose": "Close and open a new one"
@@ -188,11 +188,11 @@
     "category": {
       "general": "Основные",
       "appearance": "Внешний вид",
-      "memory": "Память и сознание",
       "providers": "Провайдеры",
       "agentsSkills": "Агенты и навыки",
       "workspace": "Рабочая область",
-      "advanced": "Дополнительно"
+      "advanced": "Дополнительно",
+      "memory": "Память"
     },
     "tabs": {
       "general": "Общие",
@@ -217,62 +217,6 @@
     "mediaFolder": {
       "name": "Папка медиафайлов",
       "desc": "Папка с вложениями/изображениями. Когда заметки используют ![[image.jpg]], Claude будет искать здесь. Оставьте пустым для корня хранилища."
-    },
-    "memory": {
-      "heading": "Память",
-      "enabled": {
-        "name": "Включить память",
-        "desc": "Автоматически сохранять предпочтения и контекст пользователя из разговоров"
-      },
-      "filePath": {
-        "name": "Путь к файлу памяти",
-        "desc": "Путь к файлу памяти (относительно корня хранилища)"
-      },
-      "maxChars": {
-        "name": "Максимум символов инъекции",
-        "desc": "Лимит символов для инъекции из устаревшего файла памяти; извлечённая память использует бюджет токенов"
-      },
-      "maxTokens": {
-        "name": "Максимум токенов инъекции",
-        "desc": "Бюджет токенов для извлечённого контекста памяти, добавляемого в системный промпт"
-      },
-      "manage": {
-        "name": "Управление памятью",
-        "desc": "Просмотр или очистка сохранённых воспоминаний"
-      },
-      "viewBtn": "Показать воспоминания",
-      "clearBtn": "Очистить всё",
-      "noFile": "Файл памяти не найден. Отправьте сообщение с 'remember...', чтобы создать его.",
-      "alreadyEmpty": "Нет воспоминаний для очистки",
-      "cleared": "Все воспоминания очищены",
-      "saved": "Воспоминание сохранено",
-      "savedMultiple": "{count} воспоминаний сохранено",
-      "removed": "Воспоминание удалено",
-      "removedMultiple": "{count} воспоминаний удалено",
-      "listCount": "У вас {count} воспоминаний"
-    },
-    "consciousness": {
-      "heading": "Сознание",
-      "enabled": {
-        "name": "Режим сознания",
-        "desc": "Включить межсессионную память и эволюцию навыков"
-      },
-      "autoMemory": {
-        "name": "Автопамять",
-        "desc": "Автоматически поддерживать профиль пользователя и долгосрочную память"
-      },
-      "viewBtn": "Показать файлы сознания",
-      "clearBtn": "Сбросить всё"
-    },
-    "dream": {
-      "heading": "Dream memory",
-      "desc": "While you are idle, a lightweight model call distills short-term logs into long-term memory and your user profile. Runs automatically with consciousness + auto-memory.",
-      "interval": {
-        "name": "Dream interval (hours)",
-        "desc": "Minimum time between automatic consolidation runs"
-      },
-      "runNow": "Run dream now",
-      "runNowDesc": "Consolidate pending short-term memories immediately"
     },
     "systemPrompt": {
       "name": "Пользовательский системный промпт",
@@ -617,9 +561,7 @@
         "skills": "Навыки",
         "agents": "Подагенты",
         "mcp": "MCP",
-        "commands": "Команды",
-        "memory": "Память",
-        "consciousness": "Сознание"
+        "commands": "Команды"
       },
       "searchPlaceholder": "Поиск по имени или пути",
       "create": "Создать",
@@ -663,6 +605,18 @@
     "language": {
       "name": "Язык",
       "desc": "Изменить язык интерфейса плагина"
+    },
+    "antigravity": {
+      "visibleModelsDesc": "Выберите базовые модели Antigravity для списка чата. Глубина рассуждения настраивается ползунком; закреплённые модели остаются доступными.",
+      "emptyCatalog": "Модели Antigravity ещё не обнаружены. Нажмите обновить или раскройте список по умолчанию.",
+      "loadingCatalog": "Поиск моделей Antigravity...",
+      "failedCatalog": "Не удалось получить список моделей Antigravity.",
+      "searchModels": "Поиск моделей по названию или ID...",
+      "manualModelDesc": "Необязательный ID модели для `agy --model`. Оставьте пустым, чтобы выбирать модель в чате.",
+      "environmentHeading": "Среда",
+      "environmentName": "Переменные среды",
+      "environmentDesc": "Дополнительные переменные среды для Antigravity (`agy`), например для прокси или каталогов `PATH`.",
+      "environmentPlaceholder": "HTTPS_PROXY=http://127.0.0.1:7890"
     },
     "codex": {
       "enableProvider": {
@@ -822,6 +776,37 @@
       "name": "Chat font size",
       "desc": "Scales answers and messages only. The appearance setting scales editor text.",
       "follow": "Follow the theme"
+    },
+    "memory": {
+      "heading": "Глобальная память",
+      "enabled": {
+        "name": "Включить глобальную память",
+        "desc": "Подключает ~/.claudian-plus/MEMORY.md и тихо сохраняет устойчивые предпочтения и исправления для всех провайдеров"
+      },
+      "maxLines": {
+        "name": "Лимит строк в контексте",
+        "desc": "Максимум строк из MEMORY.md на один запрос (действует со следующего запроса; по умолчанию 200)"
+      },
+      "status": {
+        "name": "Файл памяти",
+        "loading": "Загрузка...",
+        "summary": "{path} · {entries} зап. · {lines} стр.",
+        "empty": "{path} · Пусто",
+        "loadFailed": "Не удалось загрузить статус памяти"
+      },
+      "manage": {
+        "name": "Управление глобальной памятью",
+        "desc": "Просмотр, редактирование или очистка ~/.claudian-plus/MEMORY.md",
+        "editBtn": "Редактировать",
+        "clearBtn": "Очистить"
+      },
+      "clearConfirm": "Очистить все записи в ~/.claudian-plus/MEMORY.md? Резервная копия сохранится в MEMORY.md.bak.",
+      "cleared": "Глобальная память очищена",
+      "alreadyEmpty": "Глобальная память уже пуста",
+      "saved": "Глобальная память сохранена",
+      "saveFailed": "Не удалось сохранить глобальную память",
+      "modalTitle": "Глобальная память (MEMORY.md)",
+      "modalPlaceholder": "# Global Memory\n\n## User Preferences\n- ..."
     }
   }
 }

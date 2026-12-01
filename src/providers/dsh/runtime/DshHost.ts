@@ -38,6 +38,10 @@ export class DshHost {
   constructor(private readonly start: (signal: AbortSignal) => Promise<DshNativeConnection>, private readonly idleMs = 30000,
     private readonly validateConfiguration: () => void = () => {}) {}
 
+  isConnected(): boolean {
+    return Boolean(this.connection);
+  }
+
   private async getConnection(): Promise<DshNativeConnection> {
     if (this.disposed) throw new Error('DeepSeek Harness Host disposed');
     if (this.stopping) await this.stopping;

@@ -6,36 +6,67 @@ export function computeLineDiff(originalText: string, newText: string): DiffLine
   const oldLines = originalText ? originalText.split(/\r?\n/) : [];
   const newLines = newText ? newText.split(/\r?\n/) : [];
 
-  const m = oldLines.length;
-  const n = newLines.length;
+  let prefixLen = 0;
+  const minLen = Math.min(oldLines.length, newLines.length);
+  while (prefixLen < minLen && oldLines[prefixLen] === newLines[prefixLen]) {
+    prefixLen++;
+  }
 
-  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
-  for (let i = 0; i < m; i++) {
-    for (let j = 0; j < n; j++) {
-      if (oldLines[i] === newLines[j]) {
-        dp[i + 1][j + 1] = dp[i][j] + 1;
-      } else {
-        dp[i + 1][j + 1] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+  let oldEnd = oldLines.length;
+  let newEnd = newLines.length;
+  while (
+    oldEnd > prefixLen
+    && newEnd > prefixLen
+    && oldLines[oldEnd - 1] === newLines[newEnd - 1]
+  ) {
+    oldEnd--;
+    newEnd--;
+  }
+
+  const diffs: DiffLine[] = [];
+  for (let k = 0; k < prefixLen; k++) {
+    diffs.push({ type: 'equal', text: oldLines[k] });
+  }
+
+  const m = oldEnd - prefixLen;
+  const n = newEnd - prefixLen;
+  if (m > 0 || n > 0) {
+    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+    for (let i = 0; i < m; i++) {
+      for (let j = 0; j < n; j++) {
+        if (oldLines[prefixLen + i] === newLines[prefixLen + j]) {
+          dp[i + 1][j + 1] = dp[i][j] + 1;
+        } else {
+          dp[i + 1][j + 1] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
       }
+    }
+
+    let i = m;
+    let j = n;
+    const middleReversed: DiffLine[] = [];
+
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && oldLines[prefixLen + i - 1] === newLines[prefixLen + j - 1]) {
+        middleReversed.push({ type: 'equal', text: oldLines[prefixLen + i - 1] });
+        i--;
+        j--;
+      } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+        middleReversed.push({ type: 'insert', text: newLines[prefixLen + j - 1] });
+        j--;
+      } else if (i > 0 && (j === 0 || dp[i][j - 1] < dp[i - 1][j])) {
+        middleReversed.push({ type: 'delete', text: oldLines[prefixLen + i - 1] });
+        i--;
+      }
+    }
+
+    for (let k = middleReversed.length - 1; k >= 0; k--) {
+      diffs.push(middleReversed[k]);
     }
   }
 
-  let i = m;
-  let j = n;
-  const diffs: DiffLine[] = [];
-
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
-      diffs.unshift({ type: 'equal', text: oldLines[i - 1] });
-      i--;
-      j--;
-    } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-      diffs.unshift({ type: 'insert', text: newLines[j - 1] });
-      j--;
-    } else if (i > 0 && (j === 0 || dp[i][j - 1] < dp[i - 1][j])) {
-      diffs.unshift({ type: 'delete', text: oldLines[i - 1] });
-      i--;
-    }
+  for (let k = oldEnd; k < oldLines.length; k++) {
+    diffs.push({ type: 'equal', text: oldLines[k] });
   }
 
   return diffs;

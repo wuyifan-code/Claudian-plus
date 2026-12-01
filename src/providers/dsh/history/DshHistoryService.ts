@@ -56,7 +56,10 @@ function validatePage(value: unknown, throughSeq: number, beforeSeq: number): { 
 
 /** Reads official native history without modifying native files or invalidating legacy state. */
 export class DshHistoryService implements ProviderConversationHistoryService {
-  constructor(private readonly resolveReader: (vaultPath: string | null) => Promise<DshHistoryReader>) {}
+  constructor(
+    private readonly resolveReader: (vaultPath: string | null) => Promise<DshHistoryReader>,
+    private readonly canCheckAvailability: () => boolean = () => true,
+  ) {}
 
   private async readerFor(conversation: Conversation, vaultPath: string | null): Promise<DshHistoryReader | null> {
     const binding = bindingFor(conversation);
@@ -105,6 +108,9 @@ export class DshHistoryService implements ProviderConversationHistoryService {
   }
 
   async getConversationSessionAvailability(conversation: Conversation, vaultPath: string | null): Promise<ProviderConversationSessionAvailability> {
+    if (!this.canCheckAvailability()) {
+      return 'unknown';
+    }
     try {
       const reader = await this.readerFor(conversation, vaultPath);
       if (!reader || !conversation.sessionId) return 'unknown';

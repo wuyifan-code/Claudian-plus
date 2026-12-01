@@ -152,7 +152,6 @@ export const DEEPSEEK_PROVIDER_ICON: ProviderIconSvg = {
   path: DEEPSEEK_MARK_PATH,
 };
 
-export const GEMINI_PROVIDER_ICON = ANTIGRAVITY_PROVIDER_ICON;
 export interface CreateProviderIconSvgOptions {
   className?: string;
   dataProvider?: string;

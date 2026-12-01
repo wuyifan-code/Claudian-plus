@@ -6,13 +6,15 @@ import { buildAcpPromptBlocks, buildAcpPromptText } from '../../acp/buildAcpProm
 export function buildOpencodePromptText(
   request: ChatTurnRequest,
   conversationHistory: ChatMessage[] = [],
+  appendices: string[] = [],
 ): string {
-  return buildAcpPromptText(request, conversationHistory, []);
+  return buildAcpPromptText(request, conversationHistory, appendices);
 }
 
 export function buildOpencodePromptBlocks(
   request: ChatTurnRequest,
   conversationHistory: ChatMessage[] = [],
+  appendices: string[] = [],
 ): AcpContentBlock[] {
-  return buildAcpPromptBlocks(request, conversationHistory, [], true);
+  return buildAcpPromptBlocks(request, conversationHistory, appendices, true);
 }

@@ -6,7 +6,18 @@ import { claudeSettingsTabRenderer } from '@/providers/claude/ui/ClaudeSettingsT
 const mockRenderEnvironmentSettingsSection = jest.fn();
 const mockSaveSettings = jest.fn().mockResolvedValue(undefined);
 
-jest.mock('fs');
+jest.mock('fs', () => {
+  const actual = jest.requireActual('fs');
+  return {
+    ...actual,
+    existsSync: jest.fn(),
+    statSync: jest.fn(),
+    promises: {
+      ...actual.promises,
+      stat: jest.fn(),
+    },
+  };
+});
 jest.mock('@/core/providers/ProviderSettingsCoordinator', () => ({
   ProviderSettingsCoordinator: {
     reconcileTitleGenerationModelSelection: jest.fn((settings: Record<string, unknown>) => {
@@ -448,12 +459,18 @@ function findSetting(name: string) {
 describe('ClaudeSettingsTab', () => {
   const mockedExistsSync = fs.existsSync as jest.MockedFunction<typeof fs.existsSync>;
   const mockedStatSync = fs.statSync as jest.MockedFunction<typeof fs.statSync>;
+  const mockedPromiseStat = fs.promises.stat as jest.Mock;
 
   beforeEach(() => {
     createdSettings.length = 0;
     jest.clearAllMocks();
     mockedExistsSync.mockReturnValue(false);
     mockedStatSync.mockReturnValue({ isFile: () => true } as fs.Stats);
+    mockedPromiseStat.mockRejectedValue(new Error('ENOENT'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('uses the current npm package wrapper path as the CLI placeholder', () => {
@@ -536,5 +553,41 @@ describe('ClaudeSettingsTab', () => {
     expect(plugin.settings.titleGenerationModel).toBe('');
     expect(mockSaveSettings).toHaveBeenCalledTimes(1);
     expect(context.refreshModelSelectors).toHaveBeenCalledTimes(1);
+  });
+  it('debounces async CLI path validation and flushes on blur without sync fs calls', async () => {
+    jest.useFakeTimers();
+    mockedPromiseStat.mockImplementation(async (targetPath: fs.PathLike) => {
+      if (String(targetPath).includes('valid-claude.cjs')) {
+        return { isFile: () => true } as fs.Stats;
+      }
+      if (String(targetPath).includes('some-dir')) {
+        return { isFile: () => false } as fs.Stats;
+      }
+      throw new Error('ENOENT');
+    });
+
+    const plugin = createPlugin();
+    const context = createContext(plugin);
+    claudeSettingsTabRenderer.render(createContainer(), context);
+
+    const cliPathSetting = findSetting('settings.cliPath.name');
+    const cliPathInput = cliPathSetting.textComponents[0];
+
+    cliPathInput.onChangeCallback?.('/tmp/missing-claude.cjs');
+    cliPathInput.onChangeCallback?.('/tmp/valid-claude.cjs');
+    expect(mockSaveSettings).not.toHaveBeenCalled();
+    expect(mockedExistsSync).not.toHaveBeenCalled();
+    expect(mockedStatSync).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(250);
+    expect(plugin.settings.providerConfigs.claude.cliPathsByHost['host-a']).toBe('/tmp/valid-claude.cjs');
+    expect(mockSaveSettings).toHaveBeenCalledTimes(1);
+
+    cliPathInput.onChangeCallback?.('/tmp/some-dir');
+    const blurHandlers = (cliPathInput.inputEl as unknown as { _listeners: Map<string, Array<() => void>> })._listeners.get('blur') ?? [];
+    blurHandlers.forEach((handler) => handler());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockSaveSettings).toHaveBeenCalledTimes(1);
+    expect(cliPathInput.inputEl.toggleClass).toHaveBeenCalledWith('claudian-plus-input-error', true);
   });
 });

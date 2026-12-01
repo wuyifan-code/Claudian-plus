@@ -2,6 +2,11 @@ import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceReg
 import type { ProviderSettingsTabRendererContext } from '@/core/providers/types';
 import { getDshProviderSettings, updateDshProviderSettings } from '@/providers/dsh/settings';
 import { dshSettingsTabRenderer } from '@/providers/dsh/ui/DshSettingsTab';
+import { getHostnameKey } from '@/utils/env';
+
+jest.mock('@/providers/dsh/runtime/DshDesktopInstall', () => ({
+  detectDshDesktopInstall: jest.fn(),
+}));
 
 const mockSettings: Array<{ name: string; components: MockControl[] }> = [];
 const mockRenderEnvironment = jest.fn();
@@ -94,5 +99,18 @@ describe('DeepSeek Harness settings render', () => {
     const refresh = mockSettings.find(setting => setting.name === 'Native model catalog')!.components[0];
     await mockSettings.find(setting => setting.name === 'Enable DeepSeek Harness')!.components[0].change?.(true);
     expect(refresh.disabled).toBe(false);
+  });
+
+  it('stores the detected Desktop installation as this computer’s path', async () => {
+    const { detectDshDesktopInstall } = jest.requireMock('@/providers/dsh/runtime/DshDesktopInstall') as {
+      detectDshDesktopInstall: jest.Mock;
+    };
+    detectDshDesktopInstall.mockResolvedValue({ root: 'D:\\Qoder\\DSH', executable: 'x', runtimeDir: 'y', entry: 'z', version: '0.2.2-rc.1' });
+    const context = createContext(true);
+    dshSettingsTabRenderer.render({} as HTMLElement, context);
+    const pathSetting = mockSettings.find(setting => setting.name === 'Installation path')!;
+    await pathSetting.components[1].click?.();
+    expect(getDshProviderSettings(context.plugin.settings).cliPathsByHost[getHostnameKey()]).toBe('D:\\Qoder\\DSH');
+    expect(context.refreshModelSelectors).toHaveBeenCalled();
   });
 });

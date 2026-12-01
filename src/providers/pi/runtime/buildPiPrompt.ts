@@ -11,8 +11,9 @@ export interface PiPromptImage {
 export function buildPiPromptText(
   request: ChatTurnRequest,
   conversationHistory: ChatMessage[] = [],
+  appendices: string[] = [],
 ): string {
-  return buildAcpPromptText(request, conversationHistory, []);
+  return buildAcpPromptText(request, conversationHistory, appendices);
 }
 
 export function buildPiPromptImages(images: ImageAttachment[] | undefined): PiPromptImage[] {

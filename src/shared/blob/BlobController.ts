@@ -9,17 +9,20 @@ function getDoc(): Document {
 export class BlobController {
   private container: HTMLElement | null;
   private onTick: BlobTickCallback;
+  private onDetached: (() => void) | null;
   private rafId: number | null = null;
   private lastNow: number | null = null;
   private pausedByVisibility = false;
   private pausedByIntersection = false;
   private observer: IntersectionObserver | null = null;
   private visibilityHandler: (() => void) | null = null;
+  private observedDoc: Document | null = null;
   private running = false;
 
-  constructor(container: HTMLElement, onTick: BlobTickCallback) {
+  constructor(container: HTMLElement, onTick: BlobTickCallback, onDetached?: () => void) {
     this.container = container;
     this.onTick = onTick;
+    this.onDetached = onDetached ?? null;
   }
 
   get isPaused(): boolean {
@@ -32,68 +35,96 @@ export class BlobController {
     this.lastNow = null;
 
     // Visibility handling - use activeDocument for popout window compatibility
-    this.visibilityHandler = () => {
-      const doc = getActiveDocument() ?? document;
-      this.pausedByVisibility = doc.hidden;
-    };
-    (getActiveDocument() ?? document).addEventListener('visibilitychange', this.visibilityHandler);
-    this.pausedByVisibility = (getActiveDocument() ?? document).hidden;
+    if (!this.visibilityHandler) {
+      this.observedDoc = getDoc();
+      this.visibilityHandler = () => {
+        const doc = this.observedDoc ?? getDoc();
+        this.pausedByVisibility = doc.hidden;
+        this.syncLoop();
+      };
+      this.observedDoc.addEventListener('visibilitychange', this.visibilityHandler);
+    }
+    this.pausedByVisibility = (this.observedDoc ?? getDoc()).hidden;
 
     // Intersection handling
-    if (this.container && typeof IntersectionObserver !== 'undefined') {
+    if (!this.observer && this.container && typeof IntersectionObserver !== 'undefined') {
       this.observer = new IntersectionObserver((entries) => {
         const entry = entries[0];
-        if (entry) {
-          this.pausedByIntersection = !entry.isIntersecting;
-        }
+        if (!entry) return;
+        this.pausedByIntersection = !entry.isIntersecting;
+        this.syncLoop();
       });
       this.observer.observe(this.container);
-    } else {
+    } else if (!this.observer) {
       this.pausedByIntersection = false;
     }
 
-    this.schedule();
+    this.syncLoop();
   }
 
   stop(): void {
     if (!this.running) return;
     this.running = false;
-    if (this.rafId !== null) {
-      window.cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this.cancelScheduledFrame();
   }
 
   destroy(): void {
     this.stop();
     if (this.visibilityHandler) {
-      getDoc().removeEventListener('visibilitychange', this.visibilityHandler);
+      (this.observedDoc ?? getDoc()).removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
+      this.observedDoc = null;
     }
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
     }
     this.container = null;
+    this.onDetached = null;
+  }
+
+  private cancelScheduledFrame(): void {
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private syncLoop(): void {
+    if (!this.running || this.isPaused) {
+      this.cancelScheduledFrame();
+      this.lastNow = null;
+      return;
+    }
+    if (this.rafId === null) {
+      this.schedule();
+    }
   }
 
   private schedule(): void {
-    if (!this.running) return;
+    if (!this.running || this.isPaused) return;
     this.rafId = window.requestAnimationFrame((now) => this.tick(now));
   }
 
   private tick(now: number): void {
-    if (!this.running) return;
-    if (this.lastNow === null) this.lastNow = now;
-    const dt = Math.min(now - this.lastNow, 100);
+    this.rafId = null;
+    if (!this.running || this.isPaused) return;
+
+    // Auto-destroy orphaned controllers whose host element left the DOM.
+    if (this.container && this.container.isConnected === false) {
+      const detachCb = this.onDetached;
+      this.destroy();
+      detachCb?.();
+      return;
+    }
+
+    const dt = this.lastNow === null ? 16 : Math.min(now - this.lastNow, 100);
     this.lastNow = now;
 
-    if (!this.isPaused) {
-      try {
-        this.onTick(dt);
-      } catch {
-        // ignore tick errors to keep loop alive
-      }
+    try {
+      this.onTick(dt);
+    } catch {
+      // ignore tick errors to keep loop alive
     }
 
     this.schedule();
@@ -105,7 +136,6 @@ export class BlobController {
     const samples: number[] = [];
     for (let i = 0; i < 5; i++) {
       const t0 = performance.now();
-      // Simulate minimal work
       for (let j = 0; j < 1000; j++) Math.sqrt(j);
       const t1 = performance.now();
       samples.push(t1 - t0);

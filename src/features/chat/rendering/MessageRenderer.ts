@@ -1,9 +1,9 @@
 import type { App } from 'obsidian';
 import { Component, MarkdownRenderer, MarkdownView, Menu, Modal, setIcon,Setting } from 'obsidian';
 
-import { createBlobEngine } from '@/shared/blob/BlobEngine';
+import { renderStaticBlob } from '@/shared/blob/BlobRenderer';
 
-import type { MindRecallInfo } from '../../../core/memory/mind-types';
+import { stripMemoryFences } from '../../../core/memory';
 import { DEFAULT_CHAT_PROVIDER_ID, type ProviderCapabilities } from '../../../core/providers/types';
 import type { ChatRewindMode } from '../../../core/runtime/types';
 import {
@@ -36,7 +36,6 @@ import {
   insertAtCursor,
   insertCodeBlockAtCursor,
   openDiffReview,
-  openMindSettings,
   replaceSelection,
 } from '../actions/ActionableOutputController';
 import { FloatingSelectionToolbar } from '../actions/FloatingSelectionToolbar';
@@ -81,6 +80,8 @@ export interface RenderContentOptions {
    * user text and thinking blocks keep rendering the fence verbatim.
    */
   allowUi?: boolean;
+  /** Strips hidden `claudian-memory` directives from assistant text. */
+  stripMemoryDirective?: boolean;
   /** Stable message identity, used to key generated-UI widget state. */
   messageId?: string;
   /** True while the answer is still streaming; settled renders use a content key. */
@@ -232,6 +233,7 @@ export class MessageRenderer {
   private readonly textLayout = createTextLayoutEngine();
   /** Last content width read per streaming block, with the time it was read. */
   private readonly streamingWidths = new WeakMap<HTMLElement, { width: number; at: number }>();
+  private pendingScrollFrame: RendererAnimationFrame | null = null;
   private disposed = false;
   private floatingToolbar: FloatingSelectionToolbar | null = null;
   private turnErrorSlot: TurnErrorSlot | null = null;
@@ -308,36 +310,8 @@ export class MessageRenderer {
       this.floatingToolbar = new FloatingSelectionToolbar({
         app: this.app,
         containerEl: this.messagesEl,
-        onPinToMind: (text) => this.pinTextToMind(text),
       });
     }
-  }
-
-  pinTextToMind(text: string): void {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    void (async () => {
-      try {
-        const mindStore = this.plugin.getMindStore?.();
-        if (!mindStore) return;
-        const entry = await mindStore.addStaging({
-          category: 'user_preference',
-          scope: 'project',
-          content: trimmed,
-          rationale: 'Pinned from chat response/selection',
-          sourceSessionId: '',
-          confidence: 0.9,
-        });
-        if (entry) {
-          feedbackBus.success('mind.staging.added', localeText('已添加到心智草稿箱，可在设置中审阅', 'Added to Mind staging queue for review'));
-        } else {
-          feedbackBus.info('mind.staging.duplicate', localeText('心智库中已存在相同规则', 'Rule already exists in Mind store'));
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        feedbackBus.blocked('mind.pin.failed', `Failed to pin rule: ${msg}`);
-      }
-    })();
   }
 
   /** Sets the messages container element. */
@@ -414,6 +388,7 @@ export class MessageRenderer {
       scheduled.ownerWindow.cancelAnimationFrame(scheduled.id);
     }
     this.pendingAnimationFrames.clear();
+    this.pendingScrollFrame = null;
   }
 
   /** Cancels scheduled UI callbacks bound to (the subtrees of) the given nodes. */
@@ -437,11 +412,13 @@ export class MessageRenderer {
   /** Pauses the welcome visual while its tab is hidden or starts a turn. */
   pauseWelcomeAnimation(): void {
     this.activeCubeWelcome?.pause();
+    this.activeBlobWelcome?.pause();
   }
 
   /** Resumes the welcome visual when a failed first turn returns to the greeting. */
   resumeWelcomeAnimation(): void {
     this.activeCubeWelcome?.resume();
+    this.activeBlobWelcome?.resume();
   }
 
   private destroyWelcomeCube(): void {
@@ -533,9 +510,6 @@ export class MessageRenderer {
       }
     } else if (msg.role === 'assistant') {
       this.addAssistantContextMenu(msgEl);
-      if (msg.mindRecall && msg.mindRecall.length > 0) {
-        this.renderMindRecallPill(contentEl, msg.mindRecall);
-      }
     }
 
     this.scrollToBottom();
@@ -933,6 +907,7 @@ export class MessageRenderer {
       return this.renderContent(el, markdown, {
         component: markdownComponent,
         allowUi: true,
+        stripMemoryDirective: true,
         messageId: uiMessageId,
       });
     }
@@ -947,10 +922,6 @@ export class MessageRenderer {
     contentEl: HTMLElement,
     markdownComponent?: Component
   ): boolean {
-    if (msg.mindRecall && msg.mindRecall.length > 0) {
-      this.renderMindRecallPill(contentEl, msg.mindRecall);
-    }
-
     let hadLegacyInterruptIndicator = false;
 
     if (msg.contentBlocks && msg.contentBlocks.length > 0) {
@@ -987,14 +958,15 @@ export class MessageRenderer {
         } else if (block.type === 'text') {
           const normalized = stripLegacyInterruptIndicator(block.content);
           hadLegacyInterruptIndicator ||= normalized.interrupted;
+          const visibleText = stripMemoryFences(normalized.content);
           // Skip empty or whitespace-only text blocks to avoid extra gaps
-          if (!normalized.content.trim()) {
+          if (!visibleText.trim()) {
             continue;
           }
           const textEl = contentEl.createDiv({ cls: 'claudian-plus-text-block' });
-          void this.renderMessageMarkdown(textEl, normalized.content, markdownComponent, msg.id);
-          this.addTextCopyButton(textEl, normalized.content);
-          this.addActionableResponseBar(textEl, normalized.content);
+          void this.renderMessageMarkdown(textEl, visibleText, markdownComponent, msg.id);
+          this.addTextCopyButton(textEl, visibleText);
+          this.addActionableResponseBar(textEl, visibleText);
         } else if (block.type === 'tool_use') {
           const contiguousTools: ToolCallInfo[] = [];
           let j = i;
@@ -1060,11 +1032,12 @@ export class MessageRenderer {
       if (msg.content) {
         const normalized = stripLegacyInterruptIndicator(msg.content);
         hadLegacyInterruptIndicator ||= normalized.interrupted;
-        if (normalized.content.trim()) {
+        const visibleText = stripMemoryFences(normalized.content);
+        if (visibleText.trim()) {
           const textEl = contentEl.createDiv({ cls: 'claudian-plus-text-block' });
-          void this.renderMessageMarkdown(textEl, normalized.content, markdownComponent, msg.id);
-          this.addTextCopyButton(textEl, normalized.content);
-          this.addActionableResponseBar(textEl, normalized.content);
+          void this.renderMessageMarkdown(textEl, visibleText, markdownComponent, msg.id);
+          this.addTextCopyButton(textEl, visibleText);
+          this.addActionableResponseBar(textEl, visibleText);
         }
       }
       if (msg.toolCalls && msg.toolCalls.length > 0) {
@@ -1155,9 +1128,9 @@ export class MessageRenderer {
     headerEl.setAttribute('tabindex', '0');
     headerEl.setAttribute('role', 'button');
     const blobHost = headerEl.createDiv({ cls: 'claudian-plus-thinking-blob' });
-    // Decorative: skipped in DOM-less test environments.
+    // Decorative static SVG: skipped in DOM-less test environments.
     if (typeof document !== 'undefined') {
-      void createBlobEngine(blobHost, { size: 'small', initialState: 'idle' });
+      renderStaticBlob(blobHost, { size: 'small' });
     }
     const labelEl = headerEl.createSpan({ cls: 'claudian-plus-thinking-label' });
     labelEl.setText('Execution details');
@@ -1259,7 +1232,6 @@ export class MessageRenderer {
   private renderToolCall(contentEl: HTMLElement, toolCall: ToolCallInfo, msg?: ChatMessage): void {
     if (!this.shouldRenderToolCall(toolCall)) return;
     const subagentLifecycleAdapter = this.getSubagentLifecycleAdapter(toolCall.name);
-    const isReadingMode = this.isReadingModeActive();
 
     if (isWriteEditTool(toolCall.name)) {
       renderStoredWriteEdit(contentEl, toolCall, {
@@ -1272,7 +1244,6 @@ export class MessageRenderer {
     } else {
       renderStoredToolCall(contentEl, toolCall, {
         initiallyExpanded: toolCall.name === TOOL_APPLY_PATCH && this.shouldExpandFileEditsByDefault(),
-        collapsedByDefault: isReadingMode,
       });
     }
   }
@@ -1506,17 +1477,21 @@ export class MessageRenderer {
     markdown: string,
     options?: RenderContentOptions
   ): Promise<void> {
+    const sourceMarkdown = options?.stripMemoryDirective === true
+      ? stripMemoryFences(markdown, { streaming: options?.streaming === true })
+      : markdown;
+
     // Only assistant-authored text may render a program. User text and
     // thinking blocks show the fence verbatim as a code block.
     if (options?.allowUi !== true) {
-      await this.renderMarkdownContent(el, markdown, options);
+      await this.renderMarkdownContent(el, sourceMarkdown, options);
       return;
     }
 
-    const segments = splitUiFences(markdown);
+    const segments = splitUiFences(sourceMarkdown);
     const onlyMarkdown = segments.length === 1 && segments[0]?.kind === 'markdown';
     if (onlyMarkdown) {
-      await this.renderMarkdownContent(el, markdown, options);
+      await this.renderMarkdownContent(el, sourceMarkdown, options);
       return;
     }
 
@@ -1527,7 +1502,7 @@ export class MessageRenderer {
     el.empty();
     // Settled messages key widget state by content, so the same transcript
     // text finds its state after reload and on every provider's replay.
-    const contentHash = options.streaming === true ? null : hashUiBlockSource(markdown);
+    const contentHash = options.streaming === true ? null : hashUiBlockSource(sourceMarkdown);
     let fenceIndex = 0;
     for (const segment of segments) {
       if (segment.kind === 'ui') {
@@ -1908,6 +1883,25 @@ export class MessageRenderer {
     return changed;
   }
 
+  /**
+   * Unwraps an active streaming buffer's committed/tail containers into `el`
+   * without re-parsing Markdown, preserving exact final DOM parity.
+   */
+  finalizeStreamingMarkdown(el: HTMLElement): void {
+    const buffer = this.streamingBuffers.get(el);
+    if (!buffer) return;
+    this.streamingBuffers.delete(el);
+    this.streamingWidths.delete(el);
+
+    for (const section of [buffer.committedEl, buffer.tailEl]) {
+      if (section.parentElement !== el) continue;
+      while (section.firstChild) {
+        el.insertBefore(section.firstChild, section);
+      }
+      section.remove();
+    }
+  }
+
   // ============================================
   // Actionable Response Bar & Copy Button
   // ============================================
@@ -1917,6 +1911,7 @@ export class MessageRenderer {
    * to an assistant text block.
    */
   addActionableResponseBar(textEl: HTMLElement, markdown: string): void {
+    const cleanMarkdown = stripMemoryFences(markdown);
     const actionsBar = textEl.createDiv({ cls: 'claudian-plus-text-actions-bar' });
 
     // Prevent clicking on the action bar from collapsing active selection
@@ -1936,7 +1931,7 @@ export class MessageRenderer {
     insertBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const selectedText = getSelectedTextWithin(textEl);
-      const targetText = selectedText || markdown;
+      const targetText = selectedText || cleanMarkdown;
       insertAtCursor(this.plugin.app, targetText, { isSelection: !!selectedText });
     });
 
@@ -1952,7 +1947,7 @@ export class MessageRenderer {
     replaceBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const selectedText = getSelectedTextWithin(textEl);
-      const targetText = selectedText || markdown;
+      const targetText = selectedText || cleanMarkdown;
       replaceSelection(this.plugin.app, targetText, null, { isSelection: !!selectedText });
     });
 
@@ -1968,7 +1963,7 @@ export class MessageRenderer {
     noteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const selectedText = getSelectedTextWithin(textEl);
-      const targetText = selectedText || markdown;
+      const targetText = selectedText || cleanMarkdown;
       void createLinkedNote(this.plugin.app, targetText);
     });
 
@@ -1984,154 +1979,16 @@ export class MessageRenderer {
     diffBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const selectedText = getSelectedTextWithin(textEl);
-      const targetText = selectedText || markdown;
+      const targetText = selectedText || cleanMarkdown;
       openDiffReview(this.plugin.app, targetText);
     });
-
-    // Pin to Mind Habits (Staging Queue)
-    const pinBtn = actionsBar.createSpan({
-      cls: 'claudian-plus-action-btn claudian-plus-action-pin-btn',
-      attr: {
-        title: localeText('沉淀到心智草稿箱', 'Pin to Mind habits'),
-        'aria-label': localeText('沉淀到心智草稿箱', 'Pin to Mind habits'),
-      },
-    });
-    setIcon(pinBtn, 'pin');
-    pinBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const selectedText = getSelectedTextWithin(textEl);
-      const targetText = (selectedText || markdown).trim();
-      this.pinTextToMind(targetText);
-    });
-  }
-
-  private renderMindRecallPill(contentEl: HTMLElement, entries: MindRecallInfo[]): void {
-    if (!entries || entries.length === 0) return;
-
-    const count = entries.length;
-    const label = localeText(`${count} 条规则生效`, `${count} rule${count > 1 ? 's' : ''} active`);
-
-    const pillContainer = contentEl.createDiv({ cls: 'claudian-plus-mind-recall-container' });
-    const pill = pillContainer.createDiv({
-      cls: 'claudian-plus-mind-recall-pill',
-      text: label,
-      attr: {
-        title: localeText('点击查看本轮生效的心智规则', 'Click to view active mind rules for this turn'),
-        role: 'button',
-        tabindex: '0',
-      },
-    });
-
-    let popoverEl: HTMLElement | null = null;
-
-    const togglePopover = () => {
-      if (popoverEl) {
-        popoverEl.remove();
-        popoverEl = null;
-        pill.removeClass('is-active');
-        return;
-      }
-
-      pill.addClass('is-active');
-      popoverEl = pillContainer.createDiv({ cls: 'claudian-plus-mind-recall-popover' });
-
-      // Header
-      const header = popoverEl.createDiv({ cls: 'claudian-plus-mind-recall-header' });
-      header.createSpan({
-        cls: 'claudian-plus-mind-recall-title',
-        text: localeText('生效的心智规则', 'Active Mind Rules'),
-      });
-
-      const manageBtn = header.createEl('button', {
-        cls: 'claudian-plus-mind-manage-btn',
-        text: localeText('管理心智库', 'Manage Mind'),
-      });
-      manageBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openMindSettings(this.plugin.app);
-      });
-
-      // Rules list
-      const listEl = popoverEl.createDiv({ cls: 'claudian-plus-mind-recall-list' });
-      for (const entry of entries) {
-        const itemEl = listEl.createDiv({ cls: 'claudian-plus-mind-recall-item' });
-
-        itemEl.createSpan({
-          cls: `claudian-plus-mind-badge badge-${entry.category}`,
-          text: this.getCategoryBadgeText(entry.category),
-        });
-
-        itemEl.createSpan({
-          cls: 'claudian-plus-mind-rule-text',
-          text: entry.content,
-        });
-
-        if (entry.confidence !== undefined) {
-          itemEl.createSpan({
-            cls: 'claudian-plus-mind-confidence',
-            text: `${Math.round(entry.confidence * 100)}%`,
-          });
-        }
-
-        const disableBtn = itemEl.createSpan({
-          cls: 'claudian-plus-mind-rule-disable-btn',
-          attr: {
-            title: localeText('从心智库停用此规则', 'Deactivate this rule from Mind store'),
-            role: 'button',
-          },
-        });
-        setIcon(disableBtn, 'x');
-        disableBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          void (async () => {
-            try {
-              const mindStore = this.plugin.getMindStore?.();
-              if (mindStore) {
-                await mindStore.updateDurable(entry.id, { state: 'stale' });
-                itemEl.addClass('is-stale');
-                feedbackBus.success('mind.rule.deactivated', localeText(`已停用规则: "${entry.content}"`, `Deactivated rule: "${entry.content}"`));
-              }
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : String(err);
-              feedbackBus.blocked('mind.deactivate.failed', `Failed to deactivate rule: ${msg}`);
-            }
-          })();
-        });
-      }
-    };
-
-    pill.addEventListener('click', (e) => {
-      e.stopPropagation();
-      togglePopover();
-    });
-
-    pill.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        togglePopover();
-      }
-    });
-  }
-
-  private getCategoryBadgeText(cat: string): string {
-    switch (cat) {
-      case 'user_preference':
-        return localeText('偏好', 'Pref');
-      case 'coding_habit':
-        return localeText('习惯', 'Habit');
-      case 'project_rule':
-        return localeText('规则', 'Rule');
-      case 'correction_rule':
-        return localeText('纠偏', 'Fix');
-      default:
-        return cat;
-    }
   }
 
   addTextCopyButton(textEl: HTMLElement, markdown: string): void {
+    const cleanMarkdown = stripMemoryFences(markdown);
     const copyBtn = textEl.createSpan({ cls: 'claudian-plus-text-copy-btn' });
     setIcon(copyBtn, 'copy');
-    this.wireCopyFeedback(copyBtn, markdown);
+    this.wireCopyFeedback(copyBtn, cleanMarkdown);
   }
 
   /** Copies to the clipboard and shows temporary "copied!" feedback. */
@@ -2303,9 +2160,10 @@ export class MessageRenderer {
   scrollToBottomIfNeeded(threshold = 100): void {
     const { scrollTop, scrollHeight, clientHeight } = this.messagesEl;
     const isNearBottom = scrollHeight - scrollTop - clientHeight < threshold;
-    if (isNearBottom) {
+    if (isNearBottom && this.pendingScrollFrame === null) {
       const messagesEl = this.messagesEl;
-      this.scheduleAnimationFrame(messagesEl, () => {
+      this.pendingScrollFrame = this.scheduleAnimationFrame(messagesEl, () => {
+        this.pendingScrollFrame = null;
         if (this.messagesEl !== messagesEl) return;
         this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
       });

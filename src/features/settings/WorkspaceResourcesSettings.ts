@@ -1,15 +1,11 @@
-import path from 'node:path';
-
-import { type App, Notice, setIcon, Setting } from 'obsidian';
+import { type App, setIcon } from 'obsidian';
 
 import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspaceRegistry';
 import type { ProviderId } from '../../core/providers/types';
 import type { AgentSkillDiagnostic, AgentSkillDocument } from '../../core/skills/AgentSkill';
 import { t } from '../../i18n/i18n';
-import { localeText } from '../../i18n/i18n';
 import type { TranslationKey } from '../../i18n/types';
-import { FileViewerModal } from '../../shared/modals/FileViewerModal';
 import { AgentSkillDeleteModal, AgentSkillModal } from '../../shared/settings/AgentSkillSettings';
 import type { FeatureHost } from '../FeatureHost';
 import type { AgentSkillManagementCoordinator } from './AgentSkillManagementCoordinator';
@@ -22,9 +18,7 @@ import {
   type WorkspaceResourceStatus,
 } from './workspaceResources';
 
-const SECTIONS: readonly WorkspaceResourceSection[] = ['skills', 'agents', 'mcp', 'commands', 'memory', 'consciousness'];
-
-const RESOURCE_SECTIONS = new Set<WorkspaceResourceSection>(['skills', 'agents', 'mcp', 'commands']);
+const SECTIONS: readonly WorkspaceResourceSection[] = ['skills', 'agents', 'mcp', 'commands'];
 
 const STATUS_COPY_KEYS: Record<WorkspaceResourceStatus, TranslationKey> = {
   available: 'settings.workspaceResources.status.available',
@@ -150,18 +144,6 @@ export class WorkspaceResourcesSettings {
     const generation = ++this.renderGeneration;
     this.updateChrome();
 
-    // Memory and Consciousness are settings forms, not resource lists.
-    if (this.activeSection === 'memory') {
-      this.contentEl.empty();
-      this.renderMemoryTab();
-      return;
-    }
-    if (this.activeSection === 'consciousness') {
-      this.contentEl.empty();
-      this.renderConsciousnessTab();
-      return;
-    }
-
     let rows = this.rowCache.get(this.activeSection);
     if (!rows) {
       this.renderLoading();
@@ -207,8 +189,7 @@ export class WorkspaceResourcesSettings {
     for (const [section, button] of this.subTabButtons) {
       button.toggleClass('claudian-plus-wr-subtab--active', section === this.activeSection);
     }
-    const isResourceTab = RESOURCE_SECTIONS.has(this.activeSection);
-    this.searchInput.toggleClass('claudian-plus-wr-create--hidden', !isResourceTab);
+    this.searchInput.toggleClass('claudian-plus-wr-create--hidden', false);
     this.createButton.toggleClass('claudian-plus-wr-create--hidden', this.activeSection !== 'skills');
   }
 
@@ -335,264 +316,4 @@ export class WorkspaceResourcesSettings {
     modal.open();
   }
 
-  // ---------------------------------------------------------------------------
-  // Memory sub-tab
-  // ---------------------------------------------------------------------------
-
-  private renderMemoryTab(): void {
-    const { plugin, app } = this.options;
-    const card = this.contentEl.createDiv({ cls: 'claudian-plus-settings-card' });
-
-    new Setting(card)
-      .setName(t('settings.memory.enabled.name'))
-      .setDesc(t('settings.memory.enabled.desc'))
-      .addToggle((toggle) => {
-        toggle
-          .setValue(plugin.settings.memoryEnabled ?? true)
-          .onChange(async (value) => {
-            await plugin.mutateSettings((settings) => {
-              settings.memoryEnabled = value;
-            });
-            void this.options.onSettingsChange?.();
-            this.contentEl.empty();
-            this.renderMemoryTab();
-          });
-      });
-
-    if (plugin.settings.memoryEnabled ?? true) {
-      new Setting(card)
-        .setName(t('settings.memory.filePath.name'))
-        .setDesc(t('settings.memory.filePath.desc'))
-        .addText((text) => {
-          text
-            .setPlaceholder('.claudian-plus/memory.md')
-            .setValue(plugin.settings.memoryFilePath)
-            .onChange(async (value) => {
-              await plugin.mutateSettings((settings) => {
-                settings.memoryFilePath = value.trim() || '.claudian-plus/memory.md';
-              });
-            });
-          text.inputEl.addEventListener('blur', () => {
-            void this.options.onSettingsChange?.();
-          });
-        });
-
-      new Setting(card)
-        .setName(t('settings.memory.maxTokens.name'))
-        .setDesc(t('settings.memory.maxTokens.desc'))
-        .addSlider((slider) => {
-          slider
-            .setLimits(400, 4000, 100)
-            .setValue(plugin.settings.memoryMaxInjectionTokens ?? 1200)
-            .setDynamicTooltip()
-            .onChange(async (value) => {
-              await plugin.mutateSettings((settings) => {
-                settings.memoryMaxInjectionTokens = value;
-              });
-            });
-        });
-
-      new Setting(card)
-        .setName(t('settings.memory.maxChars.name'))
-        .setDesc(t('settings.memory.maxChars.desc'))
-        .addSlider((slider) => {
-          slider
-            .setLimits(500, 5000, 100)
-            .setValue(plugin.settings.memoryMaxInjectionChars ?? 1500)
-            .setDynamicTooltip()
-            .onChange(async (value) => {
-              await plugin.mutateSettings((settings) => {
-                settings.memoryMaxInjectionChars = value;
-              });
-            });
-        });
-
-      const memoryButtonSetting = new Setting(card)
-        .setName(t('settings.memory.manage.name'))
-        .setDesc(t('settings.memory.manage.desc'));
-
-      memoryButtonSetting.addButton((button) => {
-        button
-          .setButtonText(t('settings.memory.viewBtn'))
-          .setCta()
-          .onClick(async () => {
-            const vaultPath = (app.vault.adapter as { basePath?: string }).basePath || '';
-            const memoryPath = plugin.settings.memoryFilePath || '.claudian-plus/memory.md';
-            const absolutePath = path.isAbsolute(memoryPath)
-              ? memoryPath
-              : path.join(vaultPath, memoryPath);
-
-            new FileViewerModal(app, localeText('记忆与沉淀文件', 'Memory files'), [
-              { label: localeText('长期记忆 (memory.md)', 'Long-term memory (memory.md)'), path: absolutePath },
-            ]).open();
-          });
-      });
-
-      memoryButtonSetting.addButton((button) => {
-        button
-          .setButtonText(t('settings.memory.clearBtn'))
-          .setWarning()
-          .onClick(async () => {
-            const memoryStore = plugin.getMemoryStore();
-            const entries = await memoryStore.load();
-            if (entries.length === 0) {
-              new Notice(t('settings.memory.alreadyEmpty'));
-              return;
-            }
-            await memoryStore.save([]);
-            new Notice(t('settings.memory.cleared'));
-            void this.options.onSettingsChange?.();
-          });
-      });
-
-      const memoryStatusSetting = new Setting(card)
-        .setName(localeText('记忆文件状态', 'Memory file status'))
-        .setDesc(localeText('读取中…', 'Loading…'));
-      void (async () => {
-        try {
-          const store = plugin.getMemoryStore();
-          const entries = await store.load();
-          memoryStatusSetting.setDesc(localeText(
-            `路径：${store.filePath}，共 ${entries.length} 条。每次写入前自动备份到 .claudian-plus/backups/（保留 20 份）。`,
-            `Path: ${store.filePath}, ${entries.length} entrie(s). A backup is kept in .claudian-plus/backups/ before every write (20 retained).`,
-          ));
-        } catch {
-          memoryStatusSetting.setDesc(localeText('读取失败', 'Failed to load memory status'));
-        }
-      })();
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Consciousness sub-tab
-  // ---------------------------------------------------------------------------
-
-  private renderConsciousnessTab(): void {
-    const { plugin, app } = this.options;
-    const card = this.contentEl.createDiv({ cls: 'claudian-plus-settings-card' });
-
-    new Setting(card)
-      .setName(t('settings.consciousness.enabled.name'))
-      .setDesc(t('settings.consciousness.enabled.desc'))
-      .addToggle((toggle) => {
-        toggle
-          .setValue(plugin.settings.consciousnessEnabled ?? false)
-          .onChange(async (value) => {
-            await plugin.mutateSettings((settings) => {
-              settings.consciousnessEnabled = value;
-            });
-            const engine = plugin.getConsciousnessEngine();
-            engine.updateConfig({
-              enabled: value,
-              autoMemoryEnabled: plugin.settings.consciousnessAutoMemory,
-            });
-            if (value) {
-              await engine.initialize();
-            }
-            void this.options.onSettingsChange?.();
-            this.contentEl.empty();
-            this.renderConsciousnessTab();
-          });
-      });
-
-    if (plugin.settings.consciousnessEnabled ?? false) {
-      new Setting(card)
-        .setName(t('settings.consciousness.autoMemory.name'))
-        .setDesc(t('settings.consciousness.autoMemory.desc'))
-        .addToggle((toggle) => {
-          toggle
-            .setValue(plugin.settings.consciousnessAutoMemory ?? false)
-            .onChange(async (value) => {
-              await plugin.mutateSettings((settings) => {
-                settings.consciousnessAutoMemory = value;
-              });
-              plugin.getConsciousnessEngine().updateConfig({ autoMemoryEnabled: value });
-            });
-        });
-
-      if (plugin.settings.consciousnessAutoMemory ?? false) {
-        const dreamHeading = card.createDiv({
-          cls: 'claudian-plus-settings-subheading',
-          text: t('settings.dream.heading'),
-        });
-        dreamHeading.createDiv({
-          cls: 'claudian-plus-settings-feature-guide-copy',
-          text: t('settings.dream.desc'),
-        });
-
-        const hours = Math.max(1, Math.round((plugin.settings.dreamIntervalMs ?? 24 * 60 * 60 * 1000) / (60 * 60 * 1000)));
-        new Setting(card)
-          .setName(t('settings.dream.interval.name'))
-          .setDesc(t('settings.dream.interval.desc'))
-          .addText((text) => text
-            .setValue(String(hours))
-            .onChange(async (value) => {
-              const parsed = Math.max(1, Number.parseInt(value, 10) || 24);
-              await plugin.mutateSettings((settings) => {
-                settings.dreamIntervalMs = parsed * 60 * 60 * 1000;
-              });
-            }));
-
-        new Setting(card)
-          .setName(t('settings.dream.runNow'))
-          .setDesc(t('settings.dream.runNowDesc'))
-          .addButton((button) => {
-            button
-              .setButtonText(t('settings.dream.runNow'))
-              .setCta()
-              .onClick(async () => {
-                const coordinator = plugin.getMemoryCoordinator?.();
-                if (!coordinator) {
-                  new Notice('Memory system is unavailable.');
-                  return;
-                }
-                await plugin.getMemoryRepository().initialize().catch(() => undefined);
-                await coordinator.enqueueScheduledJob('manual');
-                const result = await coordinator.processPendingJobs();
-                new Notice(`Memory consolidation: ${result.processed} processed, ${result.deferred} deferred, ${result.failed} failed.`);
-              });
-          });
-      }
-
-      const consciousnessButtonSetting = new Setting(card)
-        .setName(t('settings.consciousness.viewBtn'))
-        .setDesc('.claudian-plus/awareness/');
-
-      consciousnessButtonSetting.addButton((button) => {
-        button
-          .setButtonText(t('settings.consciousness.viewBtn'))
-          .setCta()
-          .onClick(async () => {
-            const engine = plugin.getConsciousnessEngine();
-            await engine.initialize();
-
-            const vaultPath = (app.vault.adapter as { basePath?: string }).basePath || '';
-            const soulPath = path.join(vaultPath, '.claudian-plus', 'awareness', 'SOUL.md');
-            const userPath = path.join(vaultPath, '.claudian-plus', 'awareness', 'USER.md');
-            const activityPath = path.join(vaultPath, '.claudian-plus', 'awareness', 'activity.json');
-
-            new FileViewerModal(app, localeText('意识网络文件 (Awareness Network)', 'Awareness Network files'), [
-              { label: localeText('用户画像 (USER.md)', 'User profile (USER.md)'), path: userPath },
-              { label: localeText('协作风格 (SOUL.md)', 'Collaboration style (SOUL.md)'), path: soulPath },
-              { label: localeText('活动记录 (activity.json)', 'Activity log (activity.json)'), path: activityPath },
-            ]).open();
-          });
-      });
-
-      consciousnessButtonSetting.addButton((button) => {
-        button
-          .setButtonText(t('settings.consciousness.clearBtn'))
-          .setWarning()
-          .onClick(async () => {
-            const engine = plugin.getConsciousnessEngine();
-            await plugin.getMemoryStore().save([]);
-            await engine.clearAll(plugin.settings.memoryFilePath, {
-              clearMemoryFile: false,
-            });
-            await plugin.getVaultKnowledgeEngine().clearIndex();
-            new Notice('Consciousness data reset');
-          });
-      });
-    }
-  }
 }

@@ -5,12 +5,12 @@
   bottom: 100%;
   left: 0;
   right: 0;
-  margin-bottom: 4px;
+  margin-bottom: var(--claudian-plus-space-xs);
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-sm);
-  box-shadow: var(--shadow-s);
-  z-index: 1000;
+  box-shadow: var(--claudian-plus-shadow-sm);
+  z-index: var(--claudian-plus-z-floating);
   max-height: 250px;
   overflow-y: auto;
 }
@@ -26,16 +26,16 @@
   left: var(--claudian-plus-fixed-dropdown-left);
   right: auto;
   width: var(--claudian-plus-fixed-dropdown-width);
-  z-index: 10001;
+  z-index: var(--claudian-plus-z-modal-top);
 }
 
 .claudian-plus-mention-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   cursor: pointer;
-  transition: background 0.1s ease;
+  transition: background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-mention-item:hover,
@@ -56,7 +56,7 @@
 }
 
 .claudian-plus-mention-path {
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   color: var(--text-normal);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -64,10 +64,10 @@
 }
 
 .claudian-plus-mention-empty {
-  padding: 12px;
+  padding: var(--claudian-plus-space-md);
   text-align: center;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
 }
 
 /* Scrollbar for mention dropdown */
@@ -81,7 +81,7 @@
 
 .claudian-plus-mention-dropdown::-webkit-scrollbar-thumb {
   background: var(--background-modifier-border);
-  border-radius: 3px;
+  border-radius: var(--claudian-plus-radius-2xs);
 }
 
 /* MCP items in @-mention dropdown */
@@ -96,23 +96,15 @@
 .claudian-plus-mention-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--claudian-plus-space-2xs);
   min-width: 0;
   flex: 1;
 }
 
 .claudian-plus-mention-name {
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   font-weight: 500;
   color: var(--interactive-accent);
-}
-
-.claudian-plus-mention-desc {
-  font-size: 11px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Context file items in @-mention dropdown */
@@ -165,19 +157,19 @@
 .claudian-plus-mention-item.agent .claudian-plus-mention-text {
   flex-direction: row;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   overflow: hidden;
   white-space: nowrap;
 }
 
 .claudian-plus-mention-item.agent .claudian-plus-mention-name-agent {
   color: var(--text-normal);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   flex-shrink: 0;
 }
 
 .claudian-plus-mention-item.agent .claudian-plus-mention-agent-desc {
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;

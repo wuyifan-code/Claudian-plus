@@ -1,7 +1,12 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 const mockCliResolverReset = jest.fn();
 const mockResolveFromSettings = jest.fn();
+const mockRefreshModelCatalog = jest.fn();
+const mockModelCatalogCoordinatorRefresh = jest.fn();
+const mockModelCatalogCoordinatorEnsureFresh = jest.fn();
+const mockRenderEnvironmentSettingsSection = jest.fn();
 
 jest.mock('node:child_process', () => ({
   spawn: jest.fn(),
@@ -14,11 +19,18 @@ jest.mock('node:child_process', () => ({
 
 // CLI-path validation and diagnostics resolution are filesystem lookups; they
 // must be observable so the tab can be checked for spawning the CLI instead.
-jest.mock('node:fs', () => ({
-  ...jest.requireActual('node:fs'),
-  existsSync: jest.fn(() => true),
-  statSync: jest.fn(() => ({ isFile: () => true })),
-}));
+jest.mock('node:fs', () => {
+  const actual = jest.requireActual('node:fs');
+  return {
+    ...actual,
+    existsSync: jest.fn(() => true),
+    statSync: jest.fn(() => ({ isFile: () => true })),
+    promises: {
+      ...actual.promises,
+      stat: jest.fn(async () => ({ isFile: () => true })),
+    },
+  };
+});
 
 jest.mock('@/core/providers/ProviderSettingsCoordinator', () => ({
   ProviderSettingsCoordinator: {
@@ -120,12 +132,20 @@ jest.mock('@/utils/env', () => ({
   ...jest.requireActual('@/utils/env'),
   getHostnameKey: () => 'current-host',
 }));
+jest.mock('@/shared/settings/EnvironmentSettingsSection', () => ({
+  renderEnvironmentSettingsSection: (...args: unknown[]) => mockRenderEnvironmentSettingsSection(...args),
+}));
 jest.mock('@/providers/antigravity/app/AntigravityWorkspaceServices', () => ({
   maybeGetAntigravityWorkspaceServices: jest.fn(() => ({
     cliResolver: {
       reset: mockCliResolverReset,
       resolveFromSettings: mockResolveFromSettings,
     },
+    modelCatalogCoordinator: {
+      ensureFresh: mockModelCatalogCoordinatorEnsureFresh,
+      refresh: mockModelCatalogCoordinatorRefresh,
+    },
+    refreshModelCatalog: mockRefreshModelCatalog,
   })),
 }));
 
@@ -207,10 +227,27 @@ function createButtonComponent(): MockButtonComponent {
   return component;
 }
 
+function applyElementAttrs(element: any, attrs?: Record<string, unknown>): void {
+  if (!attrs) return;
+  if (typeof attrs.text === 'string') element.text = attrs.text;
+  if (typeof attrs.cls === 'string') element.cls = attrs.cls;
+  if (typeof attrs.type === 'string') element.type = attrs.type;
+  if (typeof attrs.title === 'string') element.title = attrs.title;
+  if (typeof attrs.placeholder === 'string') element.placeholder = attrs.placeholder;
+  if (typeof attrs.value === 'string') element.value = attrs.value;
+}
+
 function createElement(): any {
   const classes = new Set<string>();
+  const eventListeners = new Map<string, Array<(...args: unknown[]) => void>>();
   const element: any = {
+    checked: false,
+    disabled: false,
+    open: false,
+    placeholder: '',
     style: {},
+    title: '',
+    value: '',
     classList: {
       add: jest.fn((cls: string) => classes.add(cls)),
       remove: jest.fn((cls: string) => classes.delete(cls)),
@@ -220,7 +257,9 @@ function createElement(): any {
     addClass: jest.fn((cls: string) => {
       cls.split(/\s+/).filter(Boolean).forEach((item) => classes.add(item));
     }),
-    removeClass: jest.fn(),
+    removeClass: jest.fn((cls: string) => {
+      cls.split(/\s+/).filter(Boolean).forEach((item) => classes.delete(item));
+    }),
     toggleClass: jest.fn((cls: string, force: boolean) => {
       if (force) {
         classes.add(cls);
@@ -233,24 +272,36 @@ function createElement(): any {
       element.text = value;
     }),
     empty: jest.fn(),
+    setAttribute: jest.fn(),
+    addEventListener: jest.fn((type: string, callback: (...args: unknown[]) => void) => {
+      const listeners = eventListeners.get(type) ?? [];
+      listeners.push(callback);
+      eventListeners.set(type, listeners);
+    }),
+    dispatchMockEvent: async (type: string, event?: unknown) => {
+      for (const listener of eventListeners.get(type) ?? []) {
+        await listener(event);
+      }
+    },
+    blur: jest.fn(),
     createEl: jest.fn((tag?: string, attrs?: Record<string, unknown>) => {
       const child = createElement();
       child.tag = tag;
-      if (attrs && typeof attrs.text === 'string') {
-        child.text = attrs.text;
-      }
-      if (attrs && typeof attrs.cls === 'string') {
-        child.cls = attrs.cls;
-      }
+      applyElementAttrs(child, attrs);
       createdDomElements.push(child);
       return child;
     }),
     createDiv: jest.fn((attrs?: Record<string, unknown>) => {
       const child = createElement();
       child.tag = 'div';
-      if (attrs && typeof attrs.cls === 'string') {
-        child.cls = attrs.cls;
-      }
+      applyElementAttrs(child, attrs);
+      createdDomElements.push(child);
+      return child;
+    }),
+    createSpan: jest.fn((attrs?: Record<string, unknown>) => {
+      const child = createElement();
+      child.tag = 'span';
+      applyElementAttrs(child, attrs);
       createdDomElements.push(child);
       return child;
     }),
@@ -265,6 +316,12 @@ function createContext(settings: Record<string, unknown>) {
     plugin: {
       manifest: { version: '1.2.3-test' },
       recycleProviderRuntimes: jest.fn().mockResolvedValue(undefined),
+      getEnvironmentVariablesForScope: jest.fn((scope: string) => (
+        scope === 'provider:antigravity'
+          ? String(((settings.providerConfigs as Record<string, Record<string, unknown>>)?.antigravity?.environmentVariables) ?? '')
+          : ''
+      )),
+      setEnvironmentVariablesForScope: jest.fn().mockResolvedValue(undefined),
       saveSettings,
       settings,
       mutateSettings: jest.fn(async (mutation: (current: any) => void | Promise<void>) => {
@@ -272,6 +329,7 @@ function createContext(settings: Record<string, unknown>) {
         await saveSettings();
       }),
     },
+    renderCustomContextLimits: jest.fn(),
     refreshModelSelectors: jest.fn(),
     refreshTitleGenerationModelOptions: jest.fn(),
     renderHiddenProviderCommandSetting: jest.fn(),
@@ -375,20 +433,23 @@ describe('AntigravitySettingsTab', () => {
     expect(createdSettings.some(setting => /skills|mcp|image|command/i.test(setting.name))).toBe(false);
   });
 
-  it('renders only the enable switch and the local diagnostics controls', () => {
+  it('renders only the enable switch, model picker, env section, and local diagnostics without unverified toggles', () => {
     render(createDefaultSettingsBag());
 
-    // Every control is a clickable entry point, so the surface is pinned: any
-    // unverified feature must be described in text instead of gaining one.
     expect(createdSettings.flatMap(setting => setting.toggleComponents)).toHaveLength(1);
     expect(findSetting('Enable Antigravity').toggleComponents).toHaveLength(1);
+    expect(findSetting('Visible models')).toBeDefined();
+    expect(mockRenderEnvironmentSettingsSection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        heading: 'Environment',
+        name: 'Environment Variables',
+        scope: 'provider:antigravity',
+      }),
+    );
 
-    expect(createdSettings.flatMap(setting => setting.buttonComponents)).toHaveLength(3);
     expect(findSetting('CLI path').buttonComponents).toHaveLength(1);
     expect(findSetting('Refresh diagnostics').buttonComponents).toHaveLength(1);
     expect(findSetting('Copy diagnostics snapshot').buttonComponents).toHaveLength(1);
-
-    expect(createdDomElements.filter(element => element.tag === 'button')).toHaveLength(0);
   });
 
   it('states that consumption follows the account agy configuration without quota claims', () => {
@@ -405,24 +466,32 @@ describe('AntigravitySettingsTab', () => {
   });
 
   it('persists a validated per-host CLI path and resets the resolver', async () => {
-    const settings = createDefaultSettingsBag();
-    const context = render(settings);
-    const cliInput = findSetting('CLI path').textComponents[0];
+    jest.useFakeTimers();
+    try {
+      const mockedPromiseStat = fs.promises.stat as jest.Mock;
+      const settings = createDefaultSettingsBag();
+      const context = render(settings);
+      const cliInput = findSetting('CLI path').textComponents[0];
 
-    mockedExists.mockReturnValue(false);
-    await cliInput.onChangeCallback?.('/missing/agy');
-    await flushPromises();
-    expect(context.plugin.saveSettings).not.toHaveBeenCalled();
-    expect(mockCliResolverReset).not.toHaveBeenCalled();
+      mockedPromiseStat.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+      void cliInput.onChangeCallback?.('/missing/agy');
+      await jest.advanceTimersByTimeAsync(250);
+      expect(context.plugin.saveSettings).not.toHaveBeenCalled();
+      expect(mockCliResolverReset).not.toHaveBeenCalled();
 
-    mockedExists.mockReturnValue(true);
-    await cliInput.onChangeCallback?.('C:\\agy\\agy.EXE');
-    await flushPromises();
-    expect(getAntigravityProviderSettings(settings).cliPathsByHost).toEqual({
-      'current-host': 'C:\\agy\\agy.EXE',
-    });
-    expect(mockCliResolverReset).toHaveBeenCalled();
-    expect(context.plugin.recycleProviderRuntimes).toHaveBeenCalledWith('antigravity');
+      mockedPromiseStat.mockResolvedValue({ isFile: () => true });
+      void cliInput.onChangeCallback?.('C:\\agy\\agy.EXE');
+      expect(context.plugin.saveSettings).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(250);
+      expect(getAntigravityProviderSettings(settings).cliPathsByHost).toEqual({
+        'current-host': 'C:\\agy\\agy.EXE',
+      });
+      expect(mockCliResolverReset).toHaveBeenCalled();
+      expect(context.plugin.recycleProviderRuntimes).toHaveBeenCalledWith('antigravity');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('persists the manual model id and refreshes model selectors', async () => {
@@ -541,7 +610,7 @@ describe('AntigravitySettingsTab', () => {
       providerId: 'antigravity',
       pluginVersion: '1.2.3-test',
       cli: { resolved: true, executable: 'agy.EXE' },
-      capabilities: { supportsPersistentRuntime: false, reasoningControl: 'none' },
+      capabilities: { supportsPersistentRuntime: false, reasoningControl: 'effort' },
       lastFailure: { category: 'spawn-failed', recordedAt: 42, detail: 'ENOENT [redacted-path]' },
     });
     expect(report).not.toContain('ada');
@@ -563,5 +632,83 @@ describe('AntigravitySettingsTab', () => {
 
     expect(mockNotices).toHaveLength(1);
     expect(mockNotices[0]).not.toContain(PRIVATE_WINDOWS_PATH);
+  });
+
+  it('uses custom provider PATH when auto-detecting the agy CLI path', async () => {
+    const customDir = path.join(path.sep, 'custom-agy-env-bin');
+    const customBinary = path.join(customDir, 'agy');
+    const mockedPromiseStat = fs.promises.stat as jest.Mock;
+    mockedPromiseStat.mockImplementation(async (filePath: fs.PathLike) => {
+      if (String(filePath) === customBinary) {
+        return { isFile: () => true };
+      }
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    });
+
+    const settings: Record<string, unknown> = {
+      providerConfigs: {
+        antigravity: {
+          ...DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS,
+          environmentVariables: `PATH=${customDir}`,
+        },
+      },
+    };
+    render(settings);
+
+    await findSetting('CLI path').buttonComponents[0].onClickCallback?.();
+    await flushPromises();
+
+    expect(getAntigravityProviderSettings(settings).cliPathsByHost).toEqual({
+      'current-host': customBinary,
+    });
+  });
+
+  it('discovers models, toggles visibility by folded base id, and persists aliases through ProviderModelPicker', async () => {
+    mockRefreshModelCatalog.mockImplementation(async () => ({ changed: true }));
+    const settings: Record<string, unknown> = {
+      providerConfigs: {
+        antigravity: {
+          ...DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS,
+          enabled: true,
+          discoveredModels: [
+            { rawId: 'gemini-4-argon-low', label: 'Gemini 4 Argon (Low)' },
+            { rawId: 'gemini-4-argon-high', label: 'Gemini 4 Argon (High)' },
+            { rawId: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (XHigh)' },
+            { rawId: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
+          ],
+        },
+      },
+    };
+    const context = render(settings);
+
+    const refreshBtn = createdDomElements.find(
+      el => el.tag === 'button' && el.cls === 'claudian-plus-provider-model-picker-action',
+    );
+    expect(refreshBtn).toBeDefined();
+    await refreshBtn.dispatchMockEvent('click');
+    await flushPromises();
+    expect(mockRefreshModelCatalog).toHaveBeenCalled();
+
+    const firstCheckbox = createdDomElements.find(el => el.tag === 'input' && el.type === 'checkbox');
+    expect(firstCheckbox).toBeDefined();
+    firstCheckbox.checked = false;
+    await firstCheckbox.dispatchMockEvent('change');
+    await flushPromises();
+
+    expect(getAntigravityProviderSettings(settings).visibleModels).toEqual(['gemini-4-hydrogen']);
+
+    const aliasInputs = createdDomElements.filter(
+      el => el.tag === 'input' && el.cls === 'claudian-plus-provider-model-picker-selected-alias',
+    );
+    const aliasInput = aliasInputs[aliasInputs.length - 1];
+    expect(aliasInput).toBeDefined();
+    aliasInput.value = 'H2 Flagship';
+    await aliasInput.dispatchMockEvent('blur');
+    await flushPromises();
+
+    expect(getAntigravityProviderSettings(settings).modelAliases).toEqual({
+      'gemini-4-hydrogen': 'H2 Flagship',
+    });
+    expect(context.refreshModelSelectors).toHaveBeenCalled();
   });
 });

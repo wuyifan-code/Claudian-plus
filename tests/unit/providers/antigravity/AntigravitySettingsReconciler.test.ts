@@ -122,7 +122,7 @@ describe('antigravitySettingsReconciler.reconcileModelWithEnvironment', () => {
 });
 
 describe('antigravitySettingsReconciler.normalizeModelVariantSettings', () => {
-  it('canonicalizes antigravity-namespaced selections in place', () => {
+  it('canonicalizes antigravity-namespaced selections and folds known effort variants to base ids', () => {
     const settings: Record<string, unknown> = {
       model: 'antigravity/ gemini-3.8-flash-low ',
       titleGenerationModel: 'antigravity/gemini-3.8-flash-low',
@@ -130,14 +130,20 @@ describe('antigravitySettingsReconciler.normalizeModelVariantSettings', () => {
         antigravity: { ...DEFAULT_ANTIGRAVITY_PROVIDER_SETTINGS },
       },
       savedProviderModel: {
-        antigravity: 'antigravity/gemini-3.8-flash-low',
+        antigravity: 'antigravity/gemini-3.8-flash-high',
       },
     };
 
     expect(antigravitySettingsReconciler.normalizeModelVariantSettings(settings)).toBe(true);
-    expect(settings.model).toBe('antigravity/gemini-3.8-flash-low');
+    expect(settings.model).toBe('antigravity/gemini-3.8-flash');
+    expect(settings.titleGenerationModel).toBe('antigravity/gemini-3.8-flash');
+    expect((settings.savedProviderModel as Record<string, unknown>).antigravity)
+      .toBe('antigravity/gemini-3.8-flash');
+    expect(settings.effortLevel).toBe('low');
+    expect(getAntigravityProviderSettings(settings).preferredThinkingByModel['gemini-3.8-flash'])
+      .toBe('low');
     expect(decodeAntigravityModelSelectionId(settings.model as string))
-      .toBe('gemini-3.8-flash-low');
+      .toBe('gemini-3.8-flash');
   });
 
   it('reports no change when selections are already canonical', () => {

@@ -7,9 +7,9 @@ capture record and the sanitization rules). No live model calls are made by any 
 
 | File | Origin | Contents |
 | --- | --- | --- |
-| `turn1-ready.ndjson` | Verbatim copy of `.context/antigravity/fixtures/turn1-ready-stdout.txt` | Full successful turn: `init` → 3×`step_update` → `result` (`status:"SUCCESS"`, `response:"READY\n"`). |
+| `turn1-ready.ndjson` (in `../events/`) | Verbatim copy of `.context/antigravity/fixtures/turn1-ready-stdout.txt` | Full successful turn: `init` → 3×`step_update` → `result` (`status:"SUCCESS"`, `response:"READY\n"`). |
 | `stdin-startup.ndjson` | Verbatim copy of `.context/antigravity/fixtures/stdin-startup-stdout.txt` | Persistent-mode startup: single `init` event, no result. |
-| `error-envelope.ndjson` | Verbatim copy of `.context/antigravity/fixtures/mock-unknown-model-stdout.txt` | json-format ERROR envelope with **no `event` field** — must pass through as a parsed record; event semantics are not the parser's concern. |
+| `error-envelope.ndjson` (in `../events/`) | Verbatim copy of `.context/antigravity/fixtures/mock-unknown-model-stdout.txt` | json-format ERROR envelope with **no `event` field** — must pass through as a parsed record; event semantics are not the parser's concern. |
 | `malformed.ndjson` | Rebuilt without trailing newline (same content as the capture) | Truncated JSON line — must yield a parse-error record, never a fabricated record. |
 | `synthetic-unicode.ndjson` | Synthetic (clearly marked zero conversation id / `future_event`) | Multibyte UTF-8 payload and an unknown event type for pass-through coverage. |
 

@@ -1,37 +1,37 @@
 /* Quick Agent Input Modal */
 .claudian-plus-quick-input-hint {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
-  margin-bottom: 8px;
+  margin-bottom: var(--claudian-plus-space-sm);
   line-height: 1.4;
 }
 
 .claudian-plus-quick-input-textarea {
   width: 100%;
   min-height: 80px;
-  padding: 10px 12px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-sm);
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   resize: vertical;
   font-family: var(--font-text);
-  font-size: 14px;
+  font-size: var(--claudian-plus-font-body-md);
   line-height: 1.5;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-quick-input-textarea:focus {
   outline: none;
   border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 1px var(--interactive-accent);
+  box-shadow: var(--claudian-plus-shadow-focus);
 }
 
 .claudian-plus-quick-input-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 10px;
+  gap: var(--claudian-plus-space-sm);
+  margin-top: var(--claudian-plus-space-lg);
+  padding-top: var(--claudian-plus-space-sm);
   border-top: 1px solid var(--background-modifier-border);
 }

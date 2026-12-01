@@ -29,7 +29,6 @@
 @import "./components/actionable-response.css";
 @import "./components/generative-ui.css";
 @import "./components/markdown-reading.css";
-@import "./components/staging-drawer.css";
 @import "./components/feedback.css";
 
 /* Toolbar */
@@ -71,12 +70,10 @@
 @import "./settings/slash-settings.css";
 @import "./settings/mcp-settings.css";
 @import "./settings/plugin-settings.css";
-@import "./settings/agent-settings.css";
 @import "./settings/agent-skills.css";
 @import "./settings/workspace-resources.css";
 @import "./settings/claude-services.css";
 @import "./settings/provider-model-picker.css";
-@import "./settings/mind-settings.css";
 @import "./settings/security.css";
 
 

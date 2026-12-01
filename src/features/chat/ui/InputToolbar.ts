@@ -215,11 +215,11 @@ export class ModelSelector {
     chevronEl.setText('▾');
   }
 
-  private renderDropdownContent() {
+  private renderDropdownContent(preFetchedModels?: ProviderUIOption[]) {
     if (!this.dropdownEl) return;
     this.dropdownEl.empty();
 
-    const models = this.getAvailableModels();
+    const models = preFetchedModels ?? this.getAvailableModels();
     const showSearch = models.length >= 4;
 
     if (showSearch) {
@@ -256,11 +256,10 @@ export class ModelSelector {
     }
 
     this.listContainerEl = this.dropdownEl.createDiv({ cls: 'claudian-plus-model-list' });
-    this.renderList();
+    this.renderList(models);
   }
 
-  private getFilteredModels(): ProviderUIOption[] {
-    const models = this.getAvailableModels();
+  private filterModels(models: ProviderUIOption[]): ProviderUIOption[] {
     if (!this.searchQuery) {
       return models;
     }
@@ -275,12 +274,12 @@ export class ModelSelector {
     });
   }
 
-  private renderList() {
+  private renderList(preFetchedModels?: ProviderUIOption[]) {
     if (!this.listContainerEl) return;
     this.listContainerEl.empty();
 
     const currentModel = this.callbacks.getSettings().model;
-    const filtered = this.getFilteredModels();
+    const filtered = this.filterModels(preFetchedModels ?? this.getAvailableModels());
     this.filteredOptions = filtered;
 
     if (filtered.length === 0) {
@@ -290,6 +289,18 @@ export class ModelSelector {
       });
       return;
     }
+
+    // Resolve active provider metadata and default icon once instead of per model row.
+    const activeProviderId = this.callbacks.getCapabilities?.()?.providerId;
+    let activeProviderName = '';
+    if (activeProviderId) {
+      try {
+        activeProviderName = ProviderRegistry.getProviderDisplayName(activeProviderId);
+      } catch {
+        activeProviderName = '';
+      }
+    }
+    const defaultProviderIcon = this.callbacks.getUIConfig().getProviderIcon?.() ?? null;
 
     let lastGroup: string | undefined;
     filtered.forEach((model, index) => {
@@ -307,21 +318,12 @@ export class ModelSelector {
         attr: { role: 'option', 'aria-selected': isSelected ? 'true' : 'false' },
       });
 
-      const activeProviderId = this.callbacks.getCapabilities?.()?.providerId;
-      let activeProviderName = '';
-      if (activeProviderId) {
-        try {
-          activeProviderName = ProviderRegistry.getProviderDisplayName(activeProviderId);
-        } catch {
-          activeProviderName = '';
-        }
-      }
       const isCrossProviderGroup = Boolean(
         model.group
           && activeProviderName
           && model.group !== activeProviderName,
       );
-      const icon = model.providerIcon ?? (isCrossProviderGroup ? null : this.callbacks.getUIConfig().getProviderIcon?.());
+      const icon = model.providerIcon ?? (isCrossProviderGroup ? null : defaultProviderIcon);
       if (icon) {
         createProviderIconSvg(icon, {
           className: 'claudian-plus-model-provider-icon',
@@ -1012,6 +1014,10 @@ export class PermissionToggle {
     const doc = this.container.ownerDocument ?? activeDocument;
     doc.removeEventListener?.('click', this.documentClickListener);
     this.documentClickListener = null;
+  }
+
+  destroy(): void {
+    this.closeMenu();
   }
 }
 
@@ -1898,6 +1904,10 @@ export class ContextUsageMeter {
     const doc = this.container.ownerDocument ?? activeDocument;
     doc.removeEventListener?.('click', this.documentClickListener);
     this.documentClickListener = null;
+  }
+
+  destroy(): void {
+    this.closeMenu();
   }
 
   private renderMenu(): void {

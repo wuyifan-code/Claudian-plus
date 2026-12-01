@@ -30,7 +30,7 @@ export class PiRuntimeCommandLoader implements ProviderRuntimeCommandLoader {
     }
 
     const canReuseRuntime = context.runtime?.providerId === 'pi'
-      && context.runtime.isReady();
+      && (hasPersistedSession || context.runtime.isReady());
     const runtime = canReuseRuntime
       ? context.runtime!
       : new PiChatRuntime(context.plugin);

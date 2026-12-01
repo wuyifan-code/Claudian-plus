@@ -4368,4 +4368,88 @@ describe('ClaudeChatRuntime', () => {
       expect((service as any).pendingResumeAt).toBeUndefined();
     });
   });
+
+  describe('global memory <system_context> injection', () => {
+    beforeEach(() => {
+      sdkMock.resetMockMessages();
+    });
+
+    afterEach(() => {
+      sdkMock.resetMockMessages();
+      jest.restoreAllMocks();
+    });
+
+    it('injects global memory via <system_context> on cold-start without changing persisted content', async () => {
+      const capturedPrompts: unknown[] = [];
+      const originalQuery = sdkMock.query;
+      jest.spyOn(sdkModule, 'query' as any).mockImplementation((...args: unknown[]) => {
+        const [params] = args as [Parameters<typeof sdkModule.query>[0]];
+        capturedPrompts.push(params.prompt);
+        return originalQuery.call(null, params);
+      });
+      (mockPlugin.getMemoryInjectionText as jest.Mock).mockResolvedValue(
+        '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Prefer concise answers.\n</global_memory>',
+      );
+      sdkMock.setMockMessages([
+        { type: 'system', subtype: 'init', session_id: 'mem-cold-session' },
+        { type: 'assistant', message: { content: [{ type: 'text', text: 'Done' }] } },
+      ]);
+
+      const turn = service.prepareTurn({ text: 'Fix bug' });
+      const chunks = await collectChunks(service.query(turn, undefined, { forceColdStart: true }));
+
+      expect(turn.persistedContent).toBe('Fix bug');
+      expect(chunks).toContainEqual({ type: 'text', content: 'Done' });
+      expect(capturedPrompts).toHaveLength(1);
+      expect(String(capturedPrompts[0])).toContain('<system_context>');
+      expect(String(capturedPrompts[0])).toContain('<global_memory path="~/.claudian-plus/MEMORY.md">');
+      expect(String(capturedPrompts[0]).endsWith('\n\nFix bug')).toBe(true);
+    });
+
+    it('updates <system_context> per turn without restarting an active persistent query and skips /compact', async () => {
+      sdkMock.setMockMessages([
+        { type: 'system', subtype: 'init', session_id: 'mem-persistent-session' },
+        { type: 'assistant', message: { content: [{ type: 'text', text: 'Reply' }] } },
+      ]);
+
+      let messageChannel!: MessageChannel;
+      const startSpy = jest.spyOn(service as any, 'startPersistentQuery');
+      startSpy.mockImplementation(async (...args: unknown[]) => {
+        const [vaultPath, cliPath] = args as [string, string];
+        messageChannel = new MessageChannel();
+        (service as any).messageChannel = messageChannel;
+        (service as any).persistentQuery = sdkMock.query({
+          prompt: messageChannel,
+          options: { cwd: vaultPath, pathToClaudeCodeExecutable: cliPath } as any,
+        });
+        (service as any).currentConfig = await (service as any).buildPersistentQueryConfig(vaultPath, cliPath, []);
+        (service as any).startResponseConsumer();
+      });
+
+      await service.ensureReady();
+      const enqueueSpy = jest.spyOn(messageChannel, 'enqueue');
+
+      (mockPlugin.getMemoryInjectionText as jest.Mock)
+        .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Rule v1\n</global_memory>')
+        .mockResolvedValueOnce('<global_memory path="~/.claudian-plus/MEMORY.md">\n- Rule v2\n</global_memory>');
+
+      await collectChunks(service.query(service.prepareTurn({ text: 'Turn 1' })));
+      await collectChunks(service.query(service.prepareTurn({ text: 'Turn 2' })));
+
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(service.isPersistentQueryActive()).toBe(true);
+      expect(enqueueSpy).toHaveBeenCalledTimes(2);
+      const firstContent = String((enqueueSpy.mock.calls[0][0] as any).message.content);
+      const secondContent = String((enqueueSpy.mock.calls[1][0] as any).message.content);
+      expect(firstContent).toContain('<system_context>');
+      expect(firstContent).toContain('Rule v1');
+      expect(firstContent.endsWith('\n\nTurn 1')).toBe(true);
+      expect(secondContent).toContain('Rule v2');
+      expect(secondContent.endsWith('\n\nTurn 2')).toBe(true);
+
+      const callsBeforeCompact = (mockPlugin.getMemoryInjectionText as jest.Mock).mock.calls.length;
+      await collectChunks(service.query(service.prepareTurn({ text: '/compact' })));
+      expect((mockPlugin.getMemoryInjectionText as jest.Mock).mock.calls.length).toBe(callsBeforeCompact);
+    });
+  });
 });

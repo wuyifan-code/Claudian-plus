@@ -5,12 +5,12 @@
   bottom: 100%;
   left: 0;
   right: 0;
-  margin-bottom: 4px;
+  margin-bottom: var(--claudian-plus-space-xs);
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-sm);
-  box-shadow: var(--shadow-s);
-  z-index: 1000;
+  box-shadow: var(--claudian-plus-shadow-sm);
+  z-index: var(--claudian-plus-z-floating);
   max-height: 400px;
   overflow: hidden;
 }
@@ -20,8 +20,8 @@
 }
 
 .claudian-plus-resume-header {
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -35,20 +35,20 @@
 }
 
 .claudian-plus-resume-empty {
-  padding: 16px;
+  padding: var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
 }
 
 .claudian-plus-resume-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   cursor: pointer;
   border: 0;
-  transition: background 0.1s ease;
+  transition: background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-resume-item:hover,
@@ -82,7 +82,7 @@
 }
 
 .claudian-plus-resume-item-title {
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   font-weight: 500;
   color: var(--text-normal);
   white-space: nowrap;
@@ -91,9 +91,9 @@
 }
 
 .claudian-plus-resume-item-date {
-  font-size: 11px;
+  font-size: var(--claudian-plus-font-2xs);
   color: var(--text-faint);
-  margin-top: 2px;
+  margin-top: var(--claudian-plus-space-2xs);
 }
 
 /* Scrollbar */
@@ -107,5 +107,5 @@
 
 .claudian-plus-resume-list::-webkit-scrollbar-thumb {
   background: var(--background-modifier-border);
-  border-radius: 3px;
+  border-radius: var(--claudian-plus-radius-2xs);
 }

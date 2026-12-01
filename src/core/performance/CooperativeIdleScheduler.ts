@@ -93,21 +93,6 @@ export class CooperativeIdleScheduler {
     return id;
   }
 
-  async promote(taskId: string): Promise<void> {
-    if (this._isDisposed) return;
-
-    const index = this.queue.findIndex((r) => r.id === taskId && !r.cancelled);
-    if (index === -1) return;
-
-    const [record] = this.queue.splice(index, 1);
-    if (!record || record.cancelled) return;
-
-    const res = this.executeTaskRecord(record, () => false, 1000);
-    if (res && typeof (res as Promise<boolean>).then === 'function') {
-      await res;
-    }
-  }
-
   cancel(taskId: string): boolean {
     const record = this.queue.find((r) => r.id === taskId && !r.cancelled);
     if (record) {

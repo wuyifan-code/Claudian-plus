@@ -28,7 +28,7 @@ function findMatches(roots, pattern) {
 const sourceRoot = path.join(process.cwd(), 'src');
 
 test('core is independent from main, features, and concrete providers', () => {
-  const pattern = /from\s+['"][^'"]*(?:main['"]|features\/|providers\/(?:claude|codex|opencode|pi))/;
+  const pattern = /from\s+['"][^'"]*(?:main['"]|features\/|providers\/(?:acp|antigravity|claude|codex|dsh|kimi|opencode|pi))/;
   assert.deepEqual(findMatches([path.join(sourceRoot, 'core')], pattern), []);
 });
 
@@ -43,7 +43,7 @@ test('features are independent from the composition root and app adapters', () =
 });
 
 test('features and shared UI are independent from concrete providers', () => {
-  const pattern = /from\s+['"][^'"]*providers\/(?:claude|codex|opencode|pi)/;
+  const pattern = /from\s+['"][^'"]*providers\/(?:acp|antigravity|claude|codex|dsh|kimi|opencode|pi)/;
   assert.deepEqual(findMatches([
     path.join(sourceRoot, 'features'),
     path.join(sourceRoot, 'shared'),

@@ -1,6 +1,6 @@
 import * as fsp from 'node:fs/promises';
 
-import * as fs from 'fs';
+import type * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -1417,49 +1417,6 @@ export function deriveCodexMemoriesDirFromSessionsRoot(
   return pathModule.join(pathModule.dirname(sessionsDir), 'memories');
 }
 
-export function findCodexSessionFile(
-  threadId: string,
-  root: string = path.join(os.homedir(), '.codex', 'sessions'),
-): string | null {
-  if (!threadId || !SAFE_SESSION_ID_PATTERN.test(threadId) || !fs.existsSync(root)) {
-    return null;
-  }
-
-  const directPath = path.join(root, `${threadId}.jsonl`);
-  if (fs.existsSync(directPath)) {
-    return directPath;
-  }
-
-  const stack = [root];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (!current) {
-      continue;
-    }
-
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(current, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-
-    for (const entry of entries) {
-      const fullPath = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        stack.push(fullPath);
-        continue;
-      }
-
-      if (entry.isFile() && entry.name.endsWith(`-${threadId}.jsonl`)) {
-        return fullPath;
-      }
-    }
-  }
-
-  return null;
-}
-
 export async function findCodexSessionFileAsync(
   threadId: string,
   root: string = path.join(os.homedir(), '.codex', 'sessions'),
@@ -1552,17 +1509,6 @@ async function defaultPathExists(value: string): Promise<boolean> {
   }
 }
 
-export function parseCodexSessionFile(filePath: string): ChatMessage[] {
-  let content: string;
-  try {
-    content = fs.readFileSync(filePath, 'utf-8');
-  } catch {
-    return [];
-  }
-
-  return parseCodexSessionContent(content);
-}
-
 export async function parseCodexSessionFileAsync(
   filePath: string,
   timeoutMs = 10_000,
@@ -1589,15 +1535,6 @@ function yieldToMainThread(): Promise<void> {
   return new Promise<void>(resolve => window.setTimeout(resolve, 0));
 }
 
-// Shared record-extraction core: split JSONL into typed records.
-function parseSessionRecords(content: string): ParsedSessionRecord[] {
-  return content
-    .split('\n')
-    .filter(line => line.trim())
-    .map(parseSessionRecord)
-    .filter((record): record is ParsedSessionRecord => record !== null);
-}
-
 // Shared turn-building core: format detection plus legacy/modern dispatch.
 function buildTurnsFromRecords(records: ParsedSessionRecord[]): CodexParsedTurn[] {
   // Detect format: legacy uses type=event, modern uses event_msg/response_item
@@ -1619,18 +1556,9 @@ function buildTurnsFromRecords(records: ParsedSessionRecord[]): CodexParsedTurn[
   return parseModernSessionTurns(records);
 }
 
-export function parseCodexSessionContent(content: string): ChatMessage[] {
-  const turns = parseCodexSessionTurns(content);
-  return turns.flatMap(t => t.messages);
-}
-
 export async function parseCodexSessionContentAsync(content: string): Promise<ChatMessage[]> {
   const turns = await parseCodexSessionTurnsAsync(content);
   return turns.flatMap(t => t.messages);
-}
-
-export function parseCodexSessionTurns(content: string): CodexParsedTurn[] {
-  return buildTurnsFromRecords(parseSessionRecords(content));
 }
 
 // Chunked record extraction that yields to the main thread every ~100 lines.

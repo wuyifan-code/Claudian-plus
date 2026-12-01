@@ -23,19 +23,22 @@ and is disabled by default; it is never the default chat provider.
 | `settings.ts` | Persisted provider settings: `enabled` (false by default), per-host CLI path, timeout, manual model id, diagnostics refresh token, last failure record (task A5a). |
 | `lastFailure.ts` | The bounded failure vocabulary (`cli-missing`, `spawn-failed`, `init-failed`, `timeout`, `malformed-stream`), the create/normalize pair, and the redaction of a failure detail. At most one record exists; it is overwritten in place. |
 | `diagnostics/` | Pure redaction and the diagnostics snapshot: `antigravityRedaction.ts` (secret/email/path/free-form stripping) and `redactAntigravityDiagnostics.ts` (whitelist projection + copyable JSON report). Neither resolves, spawns, or issues a model request. |
-| `models.ts` | Model-selection encoding and capability statements that stay conservative until verified (task A5a). |
-| `env/AntigravitySettingsReconciler.ts` | Provider-owned settings reconciliation; merges, never clobbers, and holds no credential keys (task A5a). |
-| `ui/AntigravityChatUIConfig.ts` | Chat UI projection: model options from the manual model id only, no permission/plan/skills/MCP/image entry points. |
-| `ui/AntigravitySettingsTab.ts` | Provider settings tab: enable toggle, per-host CLI path, manual model id, timeout, last failure reason (read-only), local-only diagnostics refresh, and a redacted snapshot copy. Must never spawn the CLI or issue a model request. |
-| `app/AntigravityWorkspaceServices.ts` | Workspace services: CLI resolver plus settings-tab renderer only; unsupported services stay omitted rather than stubbed. |
+| `runtime/AntigravityModelDiscoveryService.ts` | Live model discovery via `agy models` tab-separated output (`<rawId>\t<label>`), falling back to `agy acp --stdio` (`initialize` -> `session/new` -> per-model `thought_level` lookup -> `session/close`). |
+| `runtime/AntigravityModelCatalogCoordinator.ts` | Stale-while-revalidate (5m TTL) catalog coordinator keyed on CLI path + environment fingerprint. Never spawns synchronously on plugin load. |
+| `runtime/antigravityEnv.ts` | Shared subprocess environment assembly merging active/shared env vars, provider env vars, and resolved system proxy vars for both turns and discovery. |
+| `models.ts` | Model-selection encoding (`antigravity/<id>`), default catalog (`agy 1.5.10`), effort-variant base folding (`buildAntigravityBaseModels`), and launch resolution (`resolveAntigravityRuntimeLaunchSelection`). |
+| `env/AntigravitySettingsReconciler.ts` | Provider-owned settings reconciliation; canonicalizes selections (folding legacy effort variants into base ids + preserving effort) and holds no credential keys. |
+| `ui/AntigravityChatUIConfig.ts` | Chat UI projection: base-model dropdown options, per-model `EffortSlider` ladders (`low`..`xhigh`), per-model effort persistence, and context window overrides. |
+| `ui/AntigravitySettingsTab.ts` | Provider settings tab: enable toggle, per-host CLI path + auto-detect using provider `PATH`, `ProviderModelPicker` discovery/aliases/visibility, manual override id, timeout, environment variables section, last failure reason (read-only), local-only diagnostics refresh, and redacted snapshot copy. |
+| `app/AntigravityWorkspaceServices.ts` | Workspace services: CLI resolver, settings-tab renderer, and model catalog coordinator (`refreshModelCatalog`, layout-ready refresh when enabled, `dispose`); unsupported services stay omitted rather than stubbed. |
 | `.context/antigravity/` (gitignored) | A0 evidence: probe harness, raw captures, sanitized fixtures, `compatibility.md` protocol report. |
 
 Shared code must consume Antigravity behavior through `ChatRuntime`, provider capabilities, and
 workspace-service contracts; nothing outside this directory may build `agy` argument arrays.
 
-## Protocol Facts (A0 probe, 2026-09-18, agy 1.1.27, Windows)
+## Protocol Facts (updated for agy 1.5.10)
 
-**Verified live** (sanitized samples: `tests/fixtures/antigravity/jsonl/`):
+**Verified live** (sanitized turn samples: `tests/fixtures/antigravity/jsonl/`):
 
 - `agy -p "<prompt>" --output-format stream-json --print-timeout 30s` emits NDJSON on stdout:
   `init` → `step_update*` → exactly one `result`; exit 0 on success.
@@ -44,17 +47,25 @@ workspace-service contracts; nothing outside this directory may build `agy` argu
   cumulative.
 - Text accumulation rule: concatenate every `agent_response` `text_delta` in stream order.
 - Killing the process (win32 `SIGTERM` = TerminateProcess) terminates cleanly for tool-less turns.
+- Model discovery & reasoning effort (verified live on `agy 1.5.10`):
+  - `agy models` prints `Fetching available models...` followed by `<rawId>\t<label>` TSV lines.
+    Multi-variant families (`>=2` effort suffixes like `gemini-4-hydrogen-{low,medium,high,xhigh}`)
+    fold into base models for the chat selector; singleton slugs (`gpt-oss-120b-medium`) and
+    un-suffixed models (`gemini-pro-orchestrator-g1-pro`) stay unsplit with an empty ladder.
+  - `agy acp --stdio` responds to `initialize` and `session/new` (`models.availableModels` +
+    `configOptions` including per-model `thought_level` switched via `session/set_config_option`),
+    used as structured discovery fallback if `agy models` emits no parseable rows.
+  - `agy --help` exposes `--effort (low|medium|high|xhigh|max)`; runtime emits `--model <variant>`
+    for catalogued variant slugs and `--model <base> --effort <level>` when an effort-capable base
+    model lacks variant slugs.
 
-**Docs-only / unverified — do not enable without fresh protocol evidence:**
+**Docs-only / still unverified — do not enable without fresh protocol evidence:**
 
 - `--input-format stream-json` multi-turn stdin emission. Exposed as
   `buildAntigravityLaunchSpec({ mode: 'persistent-stdin' })` but **off by default**; A0 observed
   only init-before-input plus a clean stdin close, not a second turn.
 - Headless permission policy details, the stderr format of soft-denied tools, in-protocol
-  cancellation, `--mode plan` / `--effort` / structured output semantics, and the unknown-model /
-  auth-error shapes.
-- No public ACP entry point was found in `agy --help`; this is recorded as **unverified, not
-  absent**. Do not add `--acp` or reuse `src/providers/acp/` on that basis.
+  cancellation, `--mode plan` / structured output semantics, and full ACP chat streaming (`src/providers/acp/`).
 
 ## Safety Rules
 
@@ -89,7 +100,6 @@ workspace-service contracts; nothing outside this directory may build `agy` argu
   secrets, emails, absolute paths (including home directories) are replaced, and free-form prose is
   dropped whole, so prompt content can never enter a recorded failure or an exported snapshot. The
   snapshot is a whitelist projection, so an unknown field is dropped rather than redacted.
-- `extractAntigravityCliSettings` reads the raw `providerConfigs.antigravity` projection; when the
-  provider settings module (A5a) lands, delegate it to the normalized settings getter.
+- `AntigravityCliResolver` delegates settings extraction to `getAntigravityProviderSettings` from `settings.ts`.
 - Offline tests must make zero live model calls. Launch-shape evidence lives in
   `tests/fixtures/antigravity/README.md`; protocol samples live in `tests/fixtures/antigravity/jsonl/`.

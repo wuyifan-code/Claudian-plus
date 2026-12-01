@@ -4,29 +4,29 @@
 
 .claudian-plus-canvas-neighbors-description {
   color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  margin-bottom: 12px;
+  font-size: var(--claudian-plus-font-body);
+  margin-bottom: var(--claudian-plus-space-md);
 }
 
 .claudian-plus-canvas-neighbors-hint {
   color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  margin-top: 4px;
+  font-size: var(--claudian-plus-font-caption);
+  margin-top: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-canvas-neighbors-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
   max-height: min(58vh, 560px);
   overflow: auto;
-  padding-right: 4px;
+  padding-right: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-canvas-neighbors-item {
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-md);
-  padding: 9px 10px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   background: var(--background-secondary);
 }
 
@@ -39,7 +39,7 @@
 .claudian-plus-canvas-neighbors-source {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--claudian-plus-space-xs);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -61,37 +61,37 @@
 
 .claudian-plus-canvas-neighbors-meta,
 .claudian-plus-canvas-neighbors-via {
-  margin-top: 5px;
+  margin-top: var(--claudian-plus-space-xs);
   color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
 }
 
 .claudian-plus-canvas-neighbors-actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-canvas-neighbors-batch-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
   justify-content: flex-end;
-  margin: 12px 0;
+  margin: var(--claudian-plus-space-md) 0;
 }
 
 .claudian-plus-canvas-neighbors-batch-actions button {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
 }
 
 .claudian-plus-canvas-neighbors-add,
 .claudian-plus-canvas-neighbors-add-all,
 .claudian-plus-canvas-neighbors-undo-canvas {
-  font-size: var(--font-ui-smaller);
+  font-size: var(--claudian-plus-font-caption);
 }
 
 .claudian-plus-canvas-neighbors-empty,
 .claudian-plus-canvas-neighbors-loading {
   color: var(--text-muted);
-  padding: 14px 0;
+  padding: var(--claudian-plus-space-md) 0;
 }

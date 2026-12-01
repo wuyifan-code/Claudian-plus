@@ -433,4 +433,18 @@ describe('ConversationRepository provider defaults', () => {
     await expect(repository.create({ providerId: 'nonexistent' }))
       .rejects.toThrow('Provider "nonexistent" is not registered.');
   });
+
+  it('skips redundant metadata writes during hydrate when nothing changed', async () => {
+    const existing = {
+      ...createConversation(),
+      selectedModel: 'claude-sonnet-4-6',
+      searchText: 'Conversation',
+      messages: [],
+    };
+    const { repository, sessions } = createRepository(existing);
+
+    await repository.getById(existing.id);
+
+    expect(sessions.saveMetadata).not.toHaveBeenCalled();
+  });
 });

@@ -184,4 +184,56 @@ describe('InlineEditModal', () => {
     expect(mockEditor.replaceRange).not.toHaveBeenCalled();
     expect((modal as any).close).toHaveBeenCalled();
   });
+
+  it('coalesces streaming interim diff renders behind requestAnimationFrame', async () => {
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const modal = createModal();
+    InlineEditModal.prototype.onOpen.call(modal);
+    const ownerWin = (modal as any).diffContainerEl.ownerDocument.defaultView;
+    const origRaf = ownerWin.requestAnimationFrame;
+    ownerWin.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+
+    try {
+      let resolveGenerate!: (value: any) => void;
+      mockService.generateEdit.mockImplementationOnce(async (_req, opts) => {
+        opts?.onChunk?.({
+          originalText: 'a',
+          replacementText: 'b',
+          diffLines: [{ type: 'insert', text: 'b' }],
+        });
+        opts?.onChunk?.({
+          originalText: 'a',
+          replacementText: 'c',
+          diffLines: [{ type: 'insert', text: 'c' }],
+        });
+        return new Promise((resolve) => {
+          resolveGenerate = resolve;
+        });
+      });
+
+      const input = (modal as any).contentEl.querySelector('.claudian-plus-inline-edit-input');
+      input.value = 'edit';
+      const pendingPromise = (modal as any).startGeneration();
+
+      expect(ownerWin.requestAnimationFrame).toHaveBeenCalledTimes(1);
+      expect((modal as any).contentEl.querySelectorAll('.claudian-plus-diff-line')).toHaveLength(0);
+
+      rafCallbacks[0](0);
+      expect((modal as any).contentEl.querySelectorAll('.claudian-plus-diff-line')).toHaveLength(1);
+      expect((modal as any).contentEl.querySelector('.claudian-plus-diff-text')?.textContent).toBe('c');
+
+      resolveGenerate({
+        originalText: 'a',
+        replacementText: 'final',
+        diffLines: [{ type: 'insert', text: 'final' }],
+      });
+      await pendingPromise;
+      expect((modal as any).contentEl.querySelector('.claudian-plus-diff-text')?.textContent).toBe('final');
+    } finally {
+      ownerWin.requestAnimationFrame = origRaf;
+    }
+  });
 });

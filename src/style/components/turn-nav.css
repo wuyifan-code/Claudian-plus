@@ -4,10 +4,10 @@
   position: absolute;
   inset-block: 0;
   left: 0;
-  z-index: 10;
+  z-index: var(--claudian-plus-z-sticky);
   width: 48px;
   pointer-events: none;
-  transition: opacity 150ms ease-out, transform 150ms ease-out;
+  transition: opacity var(--claudian-plus-transition-fast), transform var(--claudian-plus-transition-fast);
   /* Obsidian raises a native aria-label tooltip on any labelled element. The
      ticks keep aria-label for screen readers and render their own preview
      card, so the native one is pure, differently themed duplication. */
@@ -30,7 +30,7 @@
   left: 12px;
   width: 36px;
   max-height: calc(100% - 6rem);
-  padding: 4px 0;
+  padding: var(--claudian-plus-space-xs) 0;
   transform: translateY(-50%);
   overflow-x: hidden;
   overflow-y: auto;
@@ -75,22 +75,21 @@
 }
 
 .claudian-plus-turn-nav-hit:focus-visible {
-  box-shadow: 0 0 0 2px var(--interactive-accent);
-  border-radius: 2px;
+  box-shadow: var(--claudian-plus-shadow-focus-strong);
+  border-radius: var(--claudian-plus-radius-2xs);
 }
 
 .claudian-plus-turn-nav-bar {
   display: block;
   width: 12px;
   height: 2px;
-  border-radius: 999px;
+  border-radius: var(--claudian-plus-radius-full);
   background: var(--text-faint);
   transform-origin: left center;
   transition:
-    height 150ms ease-out,
-    opacity 150ms ease-out,
-    transform 150ms ease-out,
-    background-color 150ms ease-out;
+    opacity var(--claudian-plus-transition-fast),
+    transform var(--claudian-plus-transition-fast),
+    background-color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-turn-nav-bar.is-focus,
@@ -100,19 +99,19 @@
 
 .claudian-plus-turn-nav-preview {
   position: fixed;
-  z-index: 2000;
+  z-index: var(--claudian-plus-z-overlay);
   box-sizing: border-box;
   width: 320px;
   max-width: calc(100vw - 2rem);
-  padding: 12px;
+  padding: var(--claudian-plus-space-md);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--claudian-plus-radius-md);
   background: var(--background-primary);
   box-shadow: var(--claudian-plus-shadow-lg);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 150ms ease-out, visibility 150ms ease-out;
+  transition: opacity var(--claudian-plus-transition-fast), visibility var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-turn-nav-preview.is-visible {
@@ -125,8 +124,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: var(--claudian-plus-space-sm);
+  font-size: var(--claudian-plus-font-body);
   font-weight: 500;
   line-height: 1.45;
   color: var(--text-normal);
@@ -138,7 +137,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   line-height: 1.45;
   color: var(--text-muted);
   white-space: pre-line;

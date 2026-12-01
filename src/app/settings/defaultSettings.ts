@@ -1,10 +1,4 @@
-import {
-  DEFAULT_MEMORY_FILE_PATH,
-  DEFAULT_MEMORY_MAX_GLOBAL_INJECTION_CHARS,
-  DEFAULT_MEMORY_MAX_INJECTION_CHARS,
-  DEFAULT_MEMORY_MAX_INJECTION_TOKENS,
-  DEFAULT_MEMORY_MAX_PROJECT_INJECTION_CHARS,
-} from '../../core/memory/types';
+import { DEFAULT_GLOBAL_MEMORY_MAX_LINES } from '../../core/memory';
 import { getDefaultHiddenProviderCommands } from '../../core/providers/commands/hiddenCommands';
 import { DEFAULT_REASONING_VALUE } from '../../core/providers/reasoning';
 import { type ClaudianPlusSettings } from '../../core/types/settings';
@@ -96,25 +90,9 @@ export const DEFAULT_CLAUDIAN_PLUS_SETTINGS: ClaudianPlusSettings = {
   // Writing model-authored markdown into a note always requires confirmation.
   uiInsertToNoteEnabled: false,
 
-  // Memory system
+  // Global memory (~/.claudian-plus/MEMORY.md)
   memoryEnabled: true,
-  memoryFilePath: DEFAULT_MEMORY_FILE_PATH,
-  memoryMaxInjectionChars: DEFAULT_MEMORY_MAX_INJECTION_CHARS,
-  memoryMaxInjectionTokens: DEFAULT_MEMORY_MAX_INJECTION_TOKENS,
-  memoryMaxGlobalInjectionChars: DEFAULT_MEMORY_MAX_GLOBAL_INJECTION_CHARS,
-  memoryMaxProjectInjectionChars: DEFAULT_MEMORY_MAX_PROJECT_INJECTION_CHARS,
-
-  // Consciousness data can contain personal context and is injected into provider prompts.
-  // Require an explicit opt-in on new installations.
-  consciousnessEnabled: false,
-  consciousnessAutoMemory: false,
-
-  // Dream memory scheduling follows the consciousness opt-in. The hourly sweep
-  // runs retention/GC plus any due V2 dream jobs under the auxiliary gate.
-  dreamIntervalMs: 24 * 60 * 60 * 1000,
-
-  // V2 memory maintenance: episodes older than 90 days are pruned by default.
-  memoryEpisodeRetentionDays: 90,
+  memoryMaxLines: DEFAULT_GLOBAL_MEMORY_MAX_LINES,
 
   // Saving mode stays `standard` on fresh installs so automatic background
   // behavior is unchanged; the daily cap is unlimited until the user opts in.

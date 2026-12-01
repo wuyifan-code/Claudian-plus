@@ -1,22 +1,22 @@
 /* MCP Server Settings */
 .claudian-plus-mcp-settings-desc {
-  margin-bottom: 12px;
+  margin-bottom: var(--claudian-plus-space-md);
 }
 
 .claudian-plus-mcp-container {
-  margin-top: 8px;
+  margin-top: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-mcp-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
-  padding: 0 12px;
+  margin-bottom: var(--claudian-plus-space-md);
+  padding: 0 var(--claudian-plus-space-md);
 }
 
 .claudian-plus-mcp-label {
-  font-size: var(--font-ui-small);
+  font-size: var(--claudian-plus-font-body);
   color: var(--text-muted);
   font-weight: var(--font-medium);
 }
@@ -25,32 +25,18 @@
   position: relative;
 }
 
-.claudian-plus-add-mcp-btn {
-  padding: 4px 12px;
-  border-radius: var(--claudian-plus-radius-xs);
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-  font-size: 12px;
-  cursor: pointer;
-  border: none;
-}
-
-.claudian-plus-add-mcp-btn:hover {
-  background: var(--interactive-accent-hover);
-}
-
 .claudian-plus-mcp-add-dropdown {
   display: none;
   position: absolute;
   top: 100%;
   right: 0;
-  margin-top: 4px;
+  margin-top: var(--claudian-plus-space-xs);
   min-width: 180px;
   background-color: var(--modal-background, var(--background-primary));
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-sm);
   box-shadow: var(--claudian-plus-shadow-md);
-  z-index: 100;
+  z-index: var(--claudian-plus-z-popover);
   overflow: hidden;
 }
 
@@ -61,10 +47,10 @@
 .claudian-plus-mcp-add-option {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   color: var(--text-normal);
 }
 
@@ -84,10 +70,10 @@
 }
 
 .claudian-plus-mcp-empty {
-  padding: 16px;
+  padding: var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--claudian-plus-font-body);
   background: var(--background-secondary);
   border-radius: var(--claudian-plus-radius-sm);
 }
@@ -95,17 +81,17 @@
 .claudian-plus-mcp-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
 }
 
 .claudian-plus-mcp-item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   background: var(--background-secondary);
   border-radius: var(--claudian-plus-radius-sm);
-  transition: background 0.15s ease;
+  transition: background var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-mcp-item:hover {
@@ -120,7 +106,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  margin-top: 6px;
+  margin-top: var(--claudian-plus-space-xs);
   flex-shrink: 0;
 }
 
@@ -140,7 +126,7 @@
 .claudian-plus-mcp-name-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--claudian-plus-space-sm);
   flex-wrap: wrap;
 }
 
@@ -149,8 +135,8 @@
 }
 
 .claudian-plus-mcp-type-badge {
-  font-size: 10px;
-  padding: 2px 6px;
+  font-size: var(--claudian-plus-font-micro);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   background: var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-xs);
   color: var(--text-muted);
@@ -158,8 +144,8 @@
 }
 
 .claudian-plus-mcp-context-saving-badge {
-  font-size: 11px;
-  padding: 2px 6px;
+  font-size: var(--claudian-plus-font-2xs);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
   background: var(--interactive-accent);
   color: var(--text-on-accent);
   border-radius: var(--claudian-plus-radius-xs);
@@ -167,9 +153,9 @@
 }
 
 .claudian-plus-mcp-preview {
-  font-size: 12px;
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: var(--claudian-plus-space-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -177,7 +163,7 @@
 
 .claudian-plus-mcp-actions {
   display: flex;
-  gap: 4px;
+  gap: var(--claudian-plus-space-xs);
   flex-shrink: 0;
 }
 
@@ -193,7 +179,7 @@
   border-radius: var(--claudian-plus-radius-xs);
   cursor: pointer;
   color: var(--text-muted);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-mcp-action-btn:hover {

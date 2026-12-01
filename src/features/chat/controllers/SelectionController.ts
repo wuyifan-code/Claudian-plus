@@ -1,4 +1,4 @@
-import type { App } from 'obsidian';
+import type { App, EventRef } from 'obsidian';
 import { MarkdownView } from 'obsidian';
 
 import { hideSelectionHighlight, showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
@@ -7,7 +7,7 @@ import type { StoredSelection } from '../state/types';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import { setSelectionIndicator } from './selectionIndicator';
 
-const SELECTION_POLL_INTERVAL = 250;
+const SELECTION_EVENT_DEBOUNCE_MS = 80;
 const INPUT_HANDOFF_GRACE_MS = 1500;
 const HIGHLIGHT_KEY = 'claudian-plus-selection';
 
@@ -26,13 +26,28 @@ export class SelectionController {
   private onVisibilityChange: (() => void) | null;
   private storedSelection: StoredSelection | null = null;
   private inputHandoffGraceUntil: number | null = null;
-  private pollInterval: number | null = null;
-  private pollWindow: Window | null = null;
+  private started = false;
+  private debounceTimer: number | null = null;
+  private handoffGraceTimer: number | null = null;
+  private timerWindow: Window | null = null;
+  private selectionDoc: Document | null = null;
+  private workspaceEventRefs: EventRef[] = [];
+  private readonly selectionChangeHandler = () => {
+    this.schedulePoll(SELECTION_EVENT_DEBOUNCE_MS);
+  };
+  private readonly workspaceLeafChangeHandler = () => {
+    this.poll();
+  };
+  private readonly focusScopeFocusOutHandler = () => {
+    this.schedulePoll(0);
+  };
   private readonly focusScopePointerDownHandler = () => {
     if (!this.storedSelection) return;
     this.inputHandoffGraceUntil = Date.now() + INPUT_HANDOFF_GRACE_MS;
+    this.armHandoffGraceTimer();
   };
   private readonly focusScopeFocusInHandler = (event: FocusEvent) => {
+    this.clearHandoffGraceTimer();
     const relatedTarget = event.relatedTarget as Node | null;
     if (relatedTarget && this.isNodeWithinFocusScopes(relatedTarget)) return;
     this.showHighlight();
@@ -53,33 +68,101 @@ export class SelectionController {
   }
 
   start(): void {
-    if (this.pollInterval !== null) return;
+    if (this.started) return;
+    this.started = true;
+    const ownerWindow = this.inputEl.ownerDocument?.defaultView ?? window;
+    this.timerWindow = ownerWindow;
+
     this.inputEl.addEventListener('pointerdown', this.focusScopePointerDownHandler);
     for (const focusScopeEl of this.focusScopeEls) {
       if (focusScopeEl !== this.inputEl) {
         focusScopeEl.addEventListener('pointerdown', this.focusScopePointerDownHandler);
       }
       focusScopeEl.addEventListener('focusin', this.focusScopeFocusInHandler);
+      focusScopeEl.addEventListener('focusout', this.focusScopeFocusOutHandler);
     }
-    const ownerWindow = this.inputEl.ownerDocument.defaultView ?? window;
-    this.pollWindow = ownerWindow;
-    this.pollInterval = ownerWindow.setInterval(() => this.poll(), SELECTION_POLL_INTERVAL);
+
+    const doc = this.getFocusScopeOwnerDocument() ?? (typeof document !== 'undefined' ? document : null);
+    this.selectionDoc = doc;
+    doc?.addEventListener?.('selectionchange', this.selectionChangeHandler);
+
+    const workspace = this.app?.workspace as {
+      on?: (name: string, cb: (...args: unknown[]) => unknown) => EventRef;
+    } | undefined;
+    if (workspace?.on) {
+      const leafRef = workspace.on('active-leaf-change', this.workspaceLeafChangeHandler);
+      const layoutRef = workspace.on('layout-change', this.workspaceLeafChangeHandler);
+      const editorRef = workspace.on('editor-change', this.selectionChangeHandler);
+      if (leafRef) this.workspaceEventRefs.push(leafRef);
+      if (layoutRef) this.workspaceEventRefs.push(layoutRef);
+      if (editorRef) this.workspaceEventRefs.push(editorRef);
+    }
+
+    this.poll();
   }
 
   stop(): void {
-    if (this.pollInterval !== null) {
-      (this.pollWindow ?? window).clearInterval(this.pollInterval);
-      this.pollInterval = null;
+    this.started = false;
+    this.clearDebounceTimer();
+    this.clearHandoffGraceTimer();
+    this.timerWindow = null;
+
+    this.selectionDoc?.removeEventListener?.('selectionchange', this.selectionChangeHandler);
+    this.selectionDoc = null;
+
+    const workspace = this.app?.workspace as { offref?: (ref: EventRef) => void } | undefined;
+    if (workspace?.offref) {
+      for (const ref of this.workspaceEventRefs) {
+        workspace.offref(ref);
+      }
     }
-    this.pollWindow = null;
+    this.workspaceEventRefs = [];
+
     this.inputEl.removeEventListener('pointerdown', this.focusScopePointerDownHandler);
     for (const focusScopeEl of this.focusScopeEls) {
       if (focusScopeEl !== this.inputEl) {
         focusScopeEl.removeEventListener('pointerdown', this.focusScopePointerDownHandler);
       }
       focusScopeEl.removeEventListener('focusin', this.focusScopeFocusInHandler);
+      focusScopeEl.removeEventListener('focusout', this.focusScopeFocusOutHandler);
     }
     this.clear();
+  }
+
+  private schedulePoll(delayMs: number): void {
+    if (!this.started) return;
+    this.clearDebounceTimer();
+    const win = this.timerWindow ?? window;
+    this.debounceTimer = win.setTimeout(() => {
+      this.debounceTimer = null;
+      if (this.started) {
+        this.poll();
+      }
+    }, delayMs);
+  }
+
+  private clearDebounceTimer(): void {
+    if (this.debounceTimer === null) return;
+    (this.timerWindow ?? window).clearTimeout(this.debounceTimer);
+    this.debounceTimer = null;
+  }
+
+  private armHandoffGraceTimer(): void {
+    if (!this.started) return;
+    this.clearHandoffGraceTimer();
+    const win = this.timerWindow ?? window;
+    this.handoffGraceTimer = win.setTimeout(() => {
+      this.handoffGraceTimer = null;
+      if (this.started) {
+        this.poll();
+      }
+    }, INPUT_HANDOFF_GRACE_MS + 1);
+  }
+
+  private clearHandoffGraceTimer(): void {
+    if (this.handoffGraceTimer === null) return;
+    (this.timerWindow ?? window).clearTimeout(this.handoffGraceTimer);
+    this.handoffGraceTimer = null;
   }
 
   dispose(): void {
@@ -302,19 +385,7 @@ export class SelectionController {
   }
 
   private clearWhenMarkdownContextIsUnavailable(): void {
-    if (!this.storedSelection) return;
-    if (this.isFocusWithinChatSidebar()) {
-      this.inputHandoffGraceUntil = null;
-      return;
-    }
-    if (this.inputHandoffGraceUntil !== null && Date.now() <= this.inputHandoffGraceUntil) {
-      return;
-    }
-
-    this.inputHandoffGraceUntil = null;
-    this.clearHighlight();
-    this.storedSelection = null;
-    this.updateIndicator();
+    this.handleDeselection();
   }
 
   private handleDeselection(): void {

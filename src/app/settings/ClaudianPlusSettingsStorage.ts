@@ -272,15 +272,24 @@ function mergeLegacyClaudeHiddenCommands(
 }
 
 export class ClaudianPlusSettingsStorage {
+  private didVerifyNoLegacyFiles = false;
+
   constructor(private adapter: VaultFileAdapter) {}
 
   async load(): Promise<StoredClaudianPlusSettings> {
+    return (await this.loadWithStatus()).settings;
+  }
+
+  async loadWithStatus(): Promise<{ settings: StoredClaudianPlusSettings; exists: boolean }> {
     const settingsPath = await this.getLoadPath();
     if (!settingsPath) {
-      return this.getDefaults();
+      return { settings: this.getDefaults(), exists: false };
     }
 
     const content = await this.adapter.read(settingsPath);
+    if (!content.trim()) {
+      return { settings: this.getDefaults(), exists: false };
+    }
     const stored = JSON.parse(content) as Record<string, unknown>;
     const hiddenProviderCommands = mergeLegacyClaudeHiddenCommands(
       normalizeHiddenProviderCommands(stored.hiddenProviderCommands),
@@ -320,36 +329,18 @@ export class ClaudianPlusSettingsStorage {
       ...legacyNormalized,
     };
 
-    // Normalize memory settings: fallback to defaults for invalid values
-    if (typeof merged.memoryFilePath !== 'string' || !merged.memoryFilePath.trim()) {
-      merged.memoryFilePath = DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryFilePath;
-    }
-    if (
-      typeof merged.memoryMaxInjectionChars !== 'number'
-      || !Number.isFinite(merged.memoryMaxInjectionChars)
-      || merged.memoryMaxInjectionChars < 100
-    ) {
-      merged.memoryMaxInjectionChars = DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryMaxInjectionChars;
-    }
     if (typeof merged.memoryEnabled !== 'boolean') {
       merged.memoryEnabled = DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryEnabled;
     }
-    for (const key of [
-      'memoryMaxGlobalInjectionChars',
-      'memoryMaxProjectInjectionChars',
-    ] as const) {
-      const value = merged[key];
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 100) {
-        merged[key] = DEFAULT_CLAUDIAN_PLUS_SETTINGS[key];
-      }
-    }
-
-    // Normalize dream memory settings: fallback to defaults for invalid values.
-    for (const key of ['dreamIntervalMs', 'dreamMaxLogDays', 'dreamInputCharCap', 'dreamMaxNewFacts'] as const) {
-      const value = (merged as Record<string, unknown>)[key];
-      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-        (merged as Record<string, unknown>)[key] = DEFAULT_CLAUDIAN_PLUS_SETTINGS[key];
-      }
+    if (
+      typeof merged.memoryMaxLines !== 'number'
+      || !Number.isFinite(merged.memoryMaxLines)
+      || merged.memoryMaxLines < 20
+      || merged.memoryMaxLines > 1000
+    ) {
+      merged.memoryMaxLines = DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryMaxLines;
+    } else {
+      merged.memoryMaxLines = Math.floor(merged.memoryMaxLines);
     }
 
     let didNormalizeProviderSettings = false;
@@ -390,7 +381,7 @@ export class ClaudianPlusSettingsStorage {
       await this.save(merged);
     }
 
-    return merged;
+    return { settings: merged, exists: true };
   }
 
   async save(settings: StoredClaudianPlusSettings): Promise<void> {
@@ -435,6 +426,10 @@ export class ClaudianPlusSettingsStorage {
   }
 
   private async deleteLegacyFileIfPresent(): Promise<void> {
+    if (this.didVerifyNoLegacyFiles) {
+      return;
+    }
+    let allClean = true;
     for (const legacyPath of LEGACY_SETTINGS_PATHS) {
       if (await this.adapter.exists(legacyPath)) {
         try {
@@ -446,10 +441,14 @@ export class ClaudianPlusSettingsStorage {
           }
         } catch {
           // Keep the original file when the archive copy fails.
+          allClean = false;
           continue;
         }
         await this.adapter.delete(legacyPath);
       }
+    }
+    if (allClean) {
+      this.didVerifyNoLegacyFiles = true;
     }
   }
 }

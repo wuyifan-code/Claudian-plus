@@ -1,3 +1,4 @@
+import { stripInjectedPromptContext } from '../../../core/prompt/injectedContext';
 import { extractResolvedAnswers, extractResolvedAnswersFromResultText } from '../../../core/tools/toolInput';
 import { TOOL_ASK_USER_QUESTION } from '../../../core/tools/toolNames';
 import type {
@@ -186,7 +187,10 @@ export function parseSDKMessageToChat(
   }
 
   const content = sdkMsg.message?.content;
-  const textContent = extractTextContent(content);
+  const rawTextContent = extractTextContent(content);
+  const textContent = sdkMsg.type === 'user'
+    ? stripInjectedPromptContext(rawTextContent)
+    : rawTextContent;
   const timestamp = sdkMsg.timestamp ? new Date(sdkMsg.timestamp).getTime() : Date.now();
   const messageId = sdkMsg.uuid || `sdk-${timestamp}`;
   const images = sdkMsg.type === 'user' ? extractImages(content, messageId) : undefined;

@@ -98,6 +98,15 @@ export class ConversationController {
   private historySearchIndexedIds = new Set<string>();
   private historySearchIndexingPromise: Promise<void> | null = null;
   private historySearchRefresh: { onRerender: () => void; signal?: AbortSignal } | null = null;
+  private historyDropdownViews = new WeakMap<
+    HTMLElement,
+    {
+      header: HTMLElement;
+      input: HTMLInputElement;
+      list: HTMLElement;
+      options: HistoryRenderOptions;
+    }
+  >();
   private saveTail: Promise<void> | null = null;
 
   constructor(deps: ConversationControllerDeps, callbacks: ConversationCallbacks = {}) {
@@ -147,10 +156,6 @@ export class ConversationController {
       // Persist terminalized background tasks before clearing their runtime state.
       if (state.currentConversationId && state.messages.length > 0) {
         await this.save();
-        void plugin.getMicroDreamCoordinator?.()?.evaluateSession({
-          id: state.currentConversationId,
-          messages: state.messages,
-        });
       }
 
       subagentManager.clear();
@@ -645,8 +650,23 @@ export class ConversationController {
     container: HTMLElement,
     options: HistoryRenderOptions
   ): void {
-    const { plugin, state } = this.deps;
     if (options.signal?.aborted) return;
+
+    const existing = this.historyDropdownViews.get(container);
+    const nextQuery = options.searchQuery ?? this.historySearchQuery;
+
+    if (
+      existing
+      && container.children[0] === existing.header
+      && container.children[1] === existing.list
+    ) {
+      existing.options = options;
+      if (existing.input.value !== nextQuery) {
+        existing.input.value = nextQuery;
+      }
+      this.renderHistoryListContent(container, existing.list, options);
+      return;
+    }
 
     container.empty();
 
@@ -656,26 +676,43 @@ export class ConversationController {
       cls: 'claudian-plus-history-search',
       type: 'search',
       placeholder: 'Search title or conversation text',
-      value: options.searchQuery ?? this.historySearchQuery,
+      value: nextQuery,
       attr: { 'aria-label': 'Search conversations' },
     });
+    const list = container.createDiv({ cls: 'claudian-plus-history-list' });
+
+    const viewEntry = {
+      header: dropdownHeader,
+      input: searchInput,
+      list,
+      options,
+    };
+    this.historyDropdownViews.set(container, viewEntry);
+
     searchInput.addEventListener('input', () => {
       const query = searchInput.value;
-      const cursor = searchInput.selectionStart ?? query.length;
       this.historySearchQuery = query;
-      this.renderHistoryItems(container, {
-        ...options,
+      const latestOptions = viewEntry.options;
+      viewEntry.options = {
+        ...latestOptions,
         searchQuery: query,
-        visibleCount: options.pageSize,
-      });
-      const nextInput = container.querySelector<HTMLInputElement>('.claudian-plus-history-search');
-      if (nextInput) {
-        nextInput.focus();
-        nextInput.setSelectionRange(cursor, cursor);
-      }
+        visibleCount: latestOptions.pageSize,
+      };
+      this.renderHistoryListContent(container, list, viewEntry.options);
     });
 
-    const list = container.createDiv({ cls: 'claudian-plus-history-list' });
+    this.renderHistoryListContent(container, list, options);
+  }
+
+  private renderHistoryListContent(
+    container: HTMLElement,
+    list: HTMLElement,
+    options: HistoryRenderOptions
+  ): void {
+    const { plugin, state } = this.deps;
+    if (options.signal?.aborted) return;
+
+    list.empty();
     const allConversations = plugin.getConversationList();
 
     if (allConversations.length === 0) {

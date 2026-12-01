@@ -129,6 +129,9 @@ function assertValidSessionMetadataId(id: string): void {
 }
 
 export class SessionStorage {
+  private uiStateCache = new Map<string, Record<string, Record<string, unknown>> | undefined>();
+  private cleanLegacyIds = new Set<string>();
+
   constructor(private adapter: VaultFileAdapter) {}
 
   getMetadataPath(id: string): string {
@@ -151,9 +154,16 @@ export class SessionStorage {
     // Writers that rebuild metadata from a Conversation (toSessionMetadata)
     // do not carry uiState; keep the persisted widget state instead of
     // dropping it. Passing an explicit value (including {}) still wins.
-    const uiState = metadata.uiState === undefined
-      ? await this.readPersistedUiState(metadata.id)
-      : metadata.uiState;
+    let uiState: Record<string, Record<string, unknown>> | undefined;
+    if (metadata.uiState !== undefined) {
+      uiState = metadata.uiState;
+      this.uiStateCache.set(metadata.id, uiState);
+    } else if (this.uiStateCache.has(metadata.id)) {
+      uiState = this.uiStateCache.get(metadata.id);
+    } else {
+      uiState = await this.readPersistedUiState(metadata.id);
+      this.uiStateCache.set(metadata.id, uiState);
+    }
     const content = JSON.stringify(
       uiState === undefined ? metadata : { ...metadata, uiState },
       null,
@@ -197,6 +207,7 @@ export class SessionStorage {
         return null;
       }
       metadata = parsed;
+      this.uiStateCache.set(id, metadata.uiState);
     } catch {
       return null;
     }
@@ -213,6 +224,8 @@ export class SessionStorage {
   }
 
   async deleteMetadata(id: string): Promise<void> {
+    this.uiStateCache.delete(id);
+    this.cleanLegacyIds.delete(id);
     await this.adapter.delete(this.getMetadataPath(id));
     await this.deleteLegacyMetadataIfPresent(id);
   }
@@ -262,6 +275,7 @@ export class SessionStorage {
         invalidMetadataCount += 1;
         return null;
       }
+      this.uiStateCache.set(raw.id, raw.uiState);
 
       if (LEGACY_SESSION_PATHS.some(path => filePath.startsWith(`${path}/`))) {
         try {
@@ -334,15 +348,25 @@ export class SessionStorage {
    * old-plugin data recoverable even after migration.
    */
   private async deleteLegacyMetadataIfPresent(id: string): Promise<void> {
+    if (this.cleanLegacyIds.has(id)) {
+      return;
+    }
+    let allClean = true;
     for (const legacyPath of LEGACY_SESSION_PATHS) {
       const legacyFilePath = `${legacyPath}/${id}.meta.json`;
-      await this.archiveFileIfPresent(legacyFilePath, `${ARCHIVED_LEGACY_DIR}/sessions`);
+      const cleaned = await this.archiveFileIfPresent(legacyFilePath, `${ARCHIVED_LEGACY_DIR}/sessions`);
+      if (!cleaned) {
+        allClean = false;
+      }
+    }
+    if (allClean) {
+      this.cleanLegacyIds.add(id);
     }
   }
 
-  private async archiveFileIfPresent(sourcePath: string, archiveDir: string): Promise<void> {
+  private async archiveFileIfPresent(sourcePath: string, archiveDir: string): Promise<boolean> {
     if (!(await this.adapter.exists(sourcePath))) {
-      return;
+      return true;
     }
     try {
       const content = await this.adapter.read(sourcePath);
@@ -352,8 +376,10 @@ export class SessionStorage {
         await this.adapter.write(target, content);
       }
       await this.adapter.delete(sourcePath);
+      return true;
     } catch {
       // Keep the original file when the archive copy fails.
+      return false;
     }
   }
 

@@ -426,7 +426,9 @@ describe('AntigravityConversationHistoryService replay', () => {
     });
 
     await service.hydrateConversationHistory(conversation, vaultPath);
+    const readSpy = jest.spyOn(AntigravityHistoryStore.prototype, 'readRecords');
     await service.hydrateConversationHistory(conversation, vaultPath);
+    expect(readSpy).not.toHaveBeenCalled();
     expect(conversation.messages).toHaveLength(2);
 
     await service.recordTurnStart(conversation, vaultPath, { turnIndex: 1, userText: 'q2', timestamp: 3 });
@@ -436,6 +438,8 @@ describe('AntigravityConversationHistoryService replay', () => {
       chunks: [textChunk('a2')],
     });
     await service.hydrateConversationHistory(conversation, vaultPath);
+    expect(readSpy).toHaveBeenCalledTimes(1);
+    readSpy.mockRestore();
 
     expect(conversation.messages.map(message => message.content)).toEqual(['q', 'a', 'q2', 'a2']);
   });

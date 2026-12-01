@@ -2476,6 +2476,100 @@ describe('MessageRenderer', () => {
     });
   });
 
+  describe('global memory fence hiding', () => {
+    it('strips partial and complete claudian-memory fences when stripMemoryDirective is enabled', async () => {
+      const { MarkdownRenderer } = await import('obsidian');
+      const { renderer } = createRenderer();
+
+      const streamingEl = createMockEl();
+      await renderer.renderContent(
+        streamingEl,
+        'Hello world\n\n```claudian-memory\n{"ops":[{"action":"add"',
+        { streaming: true, stripMemoryDirective: true },
+      );
+      expect(MarkdownRenderer.renderMarkdown).toHaveBeenLastCalledWith(
+        'Hello world',
+        expect.anything(),
+        '',
+        expect.anything(),
+      );
+
+      const userOrThinkingEl = createMockEl();
+      const rawFence = 'Example:\n\n```claudian-memory\n{"ops":[]}\n```';
+      await renderer.renderContent(userOrThinkingEl, rawFence);
+      expect(MarkdownRenderer.renderMarkdown).toHaveBeenLastCalledWith(
+        rawFence,
+        userOrThinkingEl,
+        '',
+        expect.anything(),
+      );
+    });
+
+    it('strips claudian-memory fences on stored assistant messages and copied text', async () => {
+      const { renderer, messagesEl } = createRenderer();
+      const renderSpy = jest.spyOn(renderer, 'renderContent').mockResolvedValue(undefined);
+      const writeTextMock = jest.fn().mockResolvedValue(undefined);
+      const originalNavigator = globalThis.navigator;
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { clipboard: { writeText: writeTextMock } },
+        writable: true,
+        configurable: true,
+      });
+
+      try {
+        const msg: ChatMessage = {
+          id: 'assistant-mem-1',
+          role: 'assistant',
+          content: '',
+          timestamp: Date.now(),
+          contentBlocks: [
+            {
+              type: 'text',
+              content: 'Saved it.\n\n```claudian-memory\n{"ops":[{"action":"add","content":"Prefers concise answers"}]}\n```',
+            },
+            {
+              type: 'text',
+              content: '```claudian-memory\n{"ops":[{"action":"remove","match":"Old"}]}\n```',
+            },
+          ],
+        };
+
+        renderer.renderStoredMessage(msg);
+        await Promise.resolve();
+
+        expect(renderSpy).toHaveBeenCalledTimes(1);
+        expect(renderSpy.mock.calls[0][1]).toBe('Saved it.');
+        expect(renderSpy.mock.calls[0][2]).toEqual(expect.objectContaining({ stripMemoryDirective: true }));
+
+        const copyBtn = messagesEl.querySelector('.claudian-plus-text-copy-btn') as any;
+        expect(copyBtn).not.toBeNull();
+        const clickHandlers = copyBtn._eventListeners.get('click');
+        await clickHandlers![0]({ stopPropagation: jest.fn() });
+        expect(writeTextMock).toHaveBeenCalledWith('Saved it.');
+
+        const actionableController = await import('@/features/chat/actions/ActionableOutputController');
+        const insertSpy = jest.spyOn(actionableController, 'insertAtCursor').mockReturnValue(true as any);
+        const actionEl = createMockEl();
+        renderer.addActionableResponseBar(
+          actionEl,
+          'Reply\n\n```claudian-memory\n{"ops":[]}\n```',
+        );
+        const insertBtn = actionEl.querySelector('.claudian-plus-action-insert-btn') as any;
+        expect(insertBtn).not.toBeNull();
+        const insertHandlers = insertBtn._eventListeners.get('click');
+        insertHandlers![0]({ stopPropagation: jest.fn() });
+        expect(insertSpy).toHaveBeenCalledWith(expect.anything(), 'Reply', { isSelection: false });
+        insertSpy.mockRestore();
+      } finally {
+        Object.defineProperty(globalThis, 'navigator', {
+          value: originalNavigator,
+          writable: true,
+          configurable: true,
+        });
+      }
+    });
+  });
+
   // ============================================
   // Actionable Response Bar & Selective Insertion
   // ============================================
@@ -2495,78 +2589,11 @@ describe('MessageRenderer', () => {
       const replaceBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-replace-btn'));
       const noteBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-note-btn'));
       const diffBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-diff-btn'));
-      const pinBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-pin-btn'));
 
       expect(insertBtn).toBeTruthy();
       expect(replaceBtn).toBeTruthy();
       expect(noteBtn).toBeTruthy();
       expect(diffBtn).toBeTruthy();
-      expect(pinBtn).toBeTruthy();
-    });
-  });
-
-  // ============================================
-  // In-Chat Mind Recall Transparency Badge
-  // ============================================
-
-  describe('In-Chat Mind Recall Transparency Badge', () => {
-    it('renders mind recall pill when assistant message has mindRecall entries', () => {
-      const messagesEl = createMockEl();
-      const { renderer } = createRenderer(messagesEl);
-      jest.spyOn(renderer, 'renderContent').mockResolvedValue(undefined);
-
-      const msg: ChatMessage = {
-        id: 'm-mind',
-        role: 'assistant',
-        content: 'Hello, I remember your preferences',
-        timestamp: Date.now(),
-        contentBlocks: [
-          { type: 'text', content: 'Hello, I remember your preferences' },
-        ],
-        mindRecall: [
-          {
-            id: 'rule-1',
-            category: 'user_preference',
-            scope: 'project',
-            content: 'Always respond in Chinese',
-            confidence: 0.95,
-          },
-          {
-            id: 'rule-2',
-            category: 'coding_habit',
-            scope: 'global',
-            content: 'Prefer arrow functions',
-            confidence: 0.88,
-          },
-        ],
-      };
-
-      renderer.renderStoredMessage(msg);
-
-      const pill = messagesEl.querySelector('.claudian-plus-mind-recall-pill');
-      expect(pill).toBeTruthy();
-      expect(pill?.textContent).toContain('2');
-    });
-
-    it('does not render mind recall pill when mindRecall is empty or absent', () => {
-      const messagesEl = createMockEl();
-      const { renderer } = createRenderer(messagesEl);
-      jest.spyOn(renderer, 'renderContent').mockResolvedValue(undefined);
-
-      const msg: ChatMessage = {
-        id: 'm-no-mind',
-        role: 'assistant',
-        content: 'Plain response without recall',
-        timestamp: Date.now(),
-        contentBlocks: [
-          { type: 'text', content: 'Plain response without recall' },
-        ],
-      };
-
-      renderer.renderStoredMessage(msg);
-
-      const pill = messagesEl.querySelector('.claudian-plus-mind-recall-pill');
-      expect(pill).toBeNull();
     });
   });
 
@@ -2932,6 +2959,98 @@ describe('MessageRenderer', () => {
       (renderer as any).embedUiProgram('root = Text("hi")');
 
       expect(Notice).toHaveBeenCalled();
+    });
+  });
+
+  describe('streaming finalization and coalesced scrolling', () => {
+    it('finalizeStreamingMarkdown unwraps committed and tail containers without re-rendering', async () => {
+      const { MarkdownRenderer } = await import('obsidian');
+      const render = MarkdownRenderer.render as jest.Mock;
+      const originalImpl = render.getMockImplementation();
+      const makeDomMockEl = (): any => {
+        const node = createMockEl() as any;
+        const origAppend = node.appendChild.bind(node);
+        const origInsertBefore = node.insertBefore.bind(node);
+        const origCreateDiv = node.createDiv.bind(node);
+        const wrap = (el: any) => {
+          const append = el.appendChild.bind(el);
+          const insert = el.insertBefore.bind(el);
+          const cDiv = el.createDiv.bind(el);
+          el.appendChild = (child: any) => {
+            child.remove?.();
+            return append(child);
+          };
+          el.insertBefore = (child: any, ref: any) => {
+            child.remove?.();
+            return insert(child, ref);
+          };
+          el.createDiv = (...args: any[]) => wrap(cDiv(...args));
+          return el;
+        };
+        node.appendChild = (child: any) => {
+          child.remove?.();
+          return origAppend(child);
+        };
+        node.insertBefore = (child: any, ref: any) => {
+          child.remove?.();
+          return origInsertBefore(child, ref);
+        };
+        node.createDiv = (...args: any[]) => wrap(origCreateDiv(...args));
+        return node;
+      };
+      const origDocument = globalThis.document;
+      (globalThis as any).document = { createElement: () => makeDomMockEl() };
+      render.mockImplementation(async (_app: unknown, markdown: string, target: any) => {
+        for (const block of String(markdown).trim().split(/\n\n+/)) {
+          if (block) {
+            target.createDiv({ cls: 'md-block', text: block });
+          }
+        }
+      });
+
+      try {
+        const { renderer } = createRenderer();
+        const el = makeDomMockEl();
+
+        await renderer.renderContent(el, 'First paragraph.\n\nSecond paragraph.', { streaming: true });
+        const callCountAfterStream = render.mock.calls.length;
+
+        renderer.finalizeStreamingMarkdown(el);
+
+        expect(render.mock.calls.length).toBe(callCountAfterStream);
+        expect(el.children.every((child: any) => !String(child.className).includes('claudian-plus-stream-'))).toBe(true);
+        expect(el.children.map((child: any) => child.textContent)).toEqual([
+          'First paragraph.',
+          'Second paragraph.',
+        ]);
+      } finally {
+        render.mockImplementation(originalImpl);
+        (globalThis as any).document = origDocument;
+      }
+    });
+
+    it('scrollToBottomIfNeeded coalesces multiple calls in the same animation frame', () => {
+      const messagesEl = createMockEl();
+      messagesEl.scrollHeight = 1000;
+      messagesEl.scrollTop = 950;
+      Object.defineProperty(messagesEl, 'clientHeight', { value: 0, configurable: true });
+      const callbacks: FrameRequestCallback[] = [];
+      messagesEl.ownerDocument.defaultView = {
+        requestAnimationFrame: jest.fn((cb: FrameRequestCallback) => {
+          callbacks.push(cb);
+          return callbacks.length;
+        }),
+        cancelAnimationFrame: jest.fn(),
+      } as unknown as Window;
+      const { renderer } = createRenderer(messagesEl);
+
+      renderer.scrollToBottomIfNeeded();
+      renderer.scrollToBottomIfNeeded();
+      renderer.scrollToBottomIfNeeded();
+
+      expect((messagesEl.ownerDocument.defaultView as any).requestAnimationFrame).toHaveBeenCalledTimes(1);
+      callbacks[0](0);
+      expect(messagesEl.scrollTop).toBe(1000);
     });
   });
 });

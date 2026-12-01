@@ -10,10 +10,9 @@ function createPlugin(): ProviderHost {
 }
 
 describe('Antigravity provider capabilities', () => {
-  it('reports every unverified capability as absent rather than assumed', () => {
-    // A0 (2026-09-18) verified per-turn print mode only. Nothing else may be
-    // turned on without fresh protocol evidence; a CLI flag in `agy --help`
-    // is not an implemented plugin contract.
+  it('exposes verified print-mode capabilities including effort control', () => {
+    // Verified against agy 1.5.10 (`--effort` + ACP `thought_level` + `agy models`).
+    // Unverified multi-turn / MCP / native-history flags remain false.
     expect(antigravityProviderCapabilities).toEqual({
       providerId: 'antigravity',
       supportsPersistentRuntime: false,
@@ -27,7 +26,7 @@ describe('Antigravity provider capabilities', () => {
       supportsMcpTools: false,
       supportsSharedAgentSkills: false,
       supportsTurnSteer: false,
-      reasoningControl: 'none',
+      reasoningControl: 'effort',
     });
   });
 

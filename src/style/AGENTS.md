@@ -30,7 +30,7 @@ src/style/
 - Avoid `!important` unless overriding Obsidian defaults.
 - Use Obsidian CSS variables such as `--background-*`, `--text-*`, and `--interactive-*`.
 - Use `var(--font-monospace)` for code blocks.
-- Reference semantic tokens from `base/tokens.css` and `base/variables.css` instead of hard-coded colors/radii; `tests/unit/style/style-tokens.test.ts` enforces this.
+- Reference shared tokens from `base/variables.css` and `base/tokens.css` (`--claudian-plus-space-*`, `--claudian-plus-font-*`, `--claudian-plus-radius-*`, `--claudian-plus-shadow-*`, `--claudian-plus-duration-*`/`--claudian-plus-ease-*`/`--claudian-plus-transition-*`, `--claudian-plus-z-*`) instead of hard-coded literals or direct Obsidian `--radius-*`/`--shadow-*`/`--font-ui-*` tokens; `base/variables.css` scopes shared tokens on `body` so views, modals, `.claudian-plus-ui-embed`, and `body`-mounted overlays inherit them, and `tests/unit/style/style-tokens.test.ts` enforces token usage.
 
 ## Gotchas
 

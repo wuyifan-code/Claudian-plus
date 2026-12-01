@@ -1,4 +1,5 @@
 import { formatAmbientContextXml } from '../../../core/context/ambientFormatter';
+import { prependSystemContext } from '../../../core/prompt/injectedContext';
 import type { ChatTurnRequest } from '../../../core/runtime/types';
 import type { ChatMessage } from '../../../core/types';
 import { appendBrowserContext } from '../../../utils/browser';
@@ -33,8 +34,9 @@ You are running non-interactively via \`agy --print\` inside Obsidian Claudian P
 export function buildAntigravityPrompt(
   request: ChatTurnRequest,
   _conversationHistory: ChatMessage[] = [],
+  appendices: readonly (string | null | undefined)[] = [],
 ): string {
-  let prompt = request.text;
+  let prompt = prependSystemContext(request.text, appendices);
 
   if (request.currentNotePath) {
     prompt = appendCurrentNote(prompt, request.currentNotePath);

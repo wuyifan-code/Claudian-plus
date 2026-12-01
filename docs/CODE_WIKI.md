@@ -1,7 +1,7 @@
 # Claudian Plus Code Wiki
 
 > 本文档对 Claudian Plus 仓库进行结构化梳理，覆盖整体架构、模块职责、关键类型/类/函数、依赖关系以及构建运行方式。
-> 仓库版本：`3.2.4`（见 [package.json](../package.json) / [manifest.json](../manifest.json)）。
+> 仓库版本：`3.2.7`（见 [package.json](../package.json) / [manifest.json](../manifest.json)）。
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## 1. 项目概览
 
-**Claudian Plus** 是一个仅桌面端的 Obsidian 插件（`isDesktopOnly: true`），把编码 Agent（Codex、Claude、OpenCode、Kimi、Pi）嵌入 Obsidian 侧边栏。设计目标：
+**Claudian Plus** 是一个仅桌面端的 Obsidian 插件（`isDesktopOnly: true`），把编码 Agent（Codex、Claude、OpenCode、Kimi、Pi、Antigravity、DSH）嵌入 Obsidian 侧边栏。设计目标：
 
 - **本地优先**：会话、记忆、Provider 会话都保存在 Vault 内（`.claudian-plus/`），无遥测。
 - **Provider 可插拔**：七个 Provider 通过 `ProviderRegistry` 与 `ProviderWorkspaceRegistry` 接入，共享 `Conversation` 模型与 `ChatRuntime` 契约，但保留各自的运行时协议、历史格式、权限流。
@@ -63,7 +63,8 @@
                │ ProviderRegistration / ProviderWorkspaceRegistration
 ┌──────────────▼─────────────────────────────────────────────────────┐
 │ Provider Layer (src/providers/*)                                   │
-│  claude/ │ codex/ │ opencode/ │ pi/ │ acp/ (shared ACP transport)  │
+│  claude/ │ codex/ │ opencode/ │ kimi/ │ pi/ │ antigravity/ │ dsh/  │
+│  acp/ (shared ACP transport)                                       │
 │  实现 core 契约；通过 ProviderRegistry / ProviderWorkspaceRegistry 注册│
 └────────────────────────────────────────────────────────────────────┘
 ```
@@ -80,7 +81,7 @@
 
 1. `patchSetMaxListenersForElectron()` 在任何 SDK import 之前修补 Electron 兼容性。
 2. `StartupProfiler.finishModuleEvaluation()` 标记模块求值完成。
-3. 动态 `import('./providers')` → `registerBuiltInProviders()` 注册七个 Provider 到两个 registry。
+3. 静态 `import { registerBuiltInProviders } from './providers'` → `registerBuiltInProviders()` 注册七个 Provider 到两个 registry。
 4. `loadSettings({ deferNonRestoredSessionMetadata: true })`：并行加载 settings 与 tabManagerState，迁移 Claude service 设置，归一化 plan mode 与 provider selection，仅同步加载已恢复 tab 的会话元数据，剩余延后到 `onLayoutReady` 之后。
 5. 绑定 `ClaudePlusPlugin` 到 vault 事件。
 6. 启动定时器：Dream（每小时检查 + 启动后 30s 一次启动梦境）。
@@ -165,6 +166,8 @@
 | OpenCode | [src/providers/opencode/](../src/providers/opencode/) | Agent Client Protocol over `opencode acp` 子进程 | 否 |
 | Kimi | [src/providers/kimi/](../src/providers/kimi/) | Agent Client Protocol over `kimi acp` 子进程 | 否 |
 | Pi | [src/providers/pi/](../src/providers/pi/) | `pi --mode rpc` 子进程 | 否 |
+| Antigravity | [src/providers/antigravity/](../src/providers/antigravity/) | `agy -p ... --output-format stream-json` 无头子进程 | 否 |
+| DSH | [src/providers/dsh/](../src/providers/dsh/) | DeepSeek Harness 原生 HTTP / mux 协议 | 否 |
 | ACP（共享） | [src/providers/acp/](../src/providers/acp/) | 共享 ACP 客户端连接、JSON-RPC transport、session normalizer、tool stream adapter | — |
 
 注册入口 [src/providers/index.ts](../src/providers/index.ts)：
@@ -176,6 +179,8 @@ export const BUILT_IN_PROVIDER_MODULES = [
   opencodeProviderRegistration,
   kimiProviderRegistration,
   piProviderRegistration,
+  antigravityProviderRegistration,
+  dshProviderRegistration,
 ] as const;
 
 export function registerBuiltInProviders(): void {
@@ -442,6 +447,19 @@ src/providers/<id>/
 
 `AcpClientConnection`、`AcpJsonRpcTransport`、`AcpSessionConfig`、`AcpSessionUpdateNormalizer`、`AcpSubprocess`、`AcpToolStreamAdapter`、`buildAcpUsageInfo`、`permissionMapping`、`methodNames`、`types`。OpenCode 与 Kimi 复用此模块（`permissionMapping` 原在 `opencode/internal/`，纯 ACP 逻辑，已上移共享）。
 
+### 6.7 Antigravity（[src/providers/antigravity/](../src/providers/antigravity/)）
+
+- 传输：`agy -p "<prompt>" --output-format stream-json` 每 turn print 模式子进程（`AntigravityLaunchSpec` / `AntigravitySubprocess`）。
+- 实时输出：`AntigravityJsonl` + `antigravityEventNormalization` / `antigravityToolNormalization` 归并 `StreamChunk`；`AntigravityTurnState` 管理单 turn 生命周期与去重。
+- 历史与诊断：`AntigravityHistoryStore` / `AntigravityConversationHistoryService` 维护本地 replay 缓存（不读写原生 `~/.gemini/antigravity-cli/`）；`diagnostics/` 提供脱敏快照与 `lastFailure` 有界错误词表。
+- 默认 `enabled: false`，非默认聊天 provider。
+
+### 6.8 DSH（[src/providers/dsh/](../src/providers/dsh/)）
+
+- 传输：适配官方 DeepSeek Harness 原生 HTTP / mux 协议（`esbuild.config.mjs` 为其固定 Node `ws` 入口以保证已鉴权 WebSocket 连接）。
+- 会话与权限：Workspace Host 持有进程、传输与 session lease；冷历史与 live following 分离；支持三档权限，在 `read` 档拒绝所有 `approval/request`。
+- 默认 `enabled: false`，初始版本不包含图片、fork、steering 与子代理 UI。
+
 ---
 
 ## 7. Feature 层详解
@@ -596,7 +614,7 @@ devDependencies 含 esbuild、eslint（含 `eslint-plugin-obsidianmd`、`eslint-
 - Claude 依赖 `@anthropic-ai/claude-agent-sdk`，独立于其他 provider。
 - OpenCode 依赖共享 `src/providers/acp/`。
 - Codex、Pi 各自独立子进程协议。
-- 五个 provider 之间无直接代码依赖，仅通过 core 契约协作。
+- 七个 provider 之间无直接代码依赖，仅通过 core 契约协作。
 
 ---
 
@@ -634,7 +652,7 @@ Settings writer 必须 merge 现有 provider-owned 数据，不可 clobber。
 ### 11.1 环境要求
 
 - Node.js `>=24 <25`（见 [package.json](../package.json) `engines`，[.node-version](../.node-version)）。
-- 至少一个支持的 provider CLI（Codex / Claude / OpenCode / Kimi / Pi）。
+- 至少一个支持的 provider CLI（Codex / Claude / OpenCode / Kimi / Pi / Antigravity / DSH）。
 - Obsidian 桌面端（`minAppVersion: 1.11.4`，`isDesktopOnly: true`）。
 
 ### 11.2 安装依赖
