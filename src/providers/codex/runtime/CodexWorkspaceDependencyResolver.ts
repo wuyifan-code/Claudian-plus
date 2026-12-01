@@ -1,7 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { CodexRuntimeContext } from './CodexRuntimeContext';
+import {
+  type CodexRuntimeContext,
+  joinCodexTargetPath,
+  normalizeCodexTargetPath,
+} from './CodexRuntimeContext';
 
 const RUNTIME_DEPENDENCY_ENV_KEYS = [
   'CODEX_RUNTIME_DEPENDENCIES',
@@ -37,20 +41,6 @@ function targetPathApi(context: CodexRuntimeContext): typeof path {
   return context.launchSpec.target.platformFamily === 'windows' ? path.win32 : path.posix;
 }
 
-function normalizeTargetPath(context: CodexRuntimeContext, value: string): string {
-  const targetPath = targetPathApi(context);
-  return targetPath === path.posix
-    ? targetPath.normalize(value.replace(/\\/g, '/'))
-    : targetPath.normalize(value);
-}
-
-function joinTargetPath(context: CodexRuntimeContext, ...parts: string[]): string {
-  const targetPath = targetPathApi(context);
-  return targetPath === path.posix
-    ? targetPath.join(...parts.map(part => part.replace(/\\/g, '/')))
-    : targetPath.join(...parts);
-}
-
 function readEnvironmentValue(
   environment: Record<string, string>,
   key: string,
@@ -70,15 +60,15 @@ function environmentPathToTarget(
   value: string,
 ): string | null {
   if (context.launchSpec.target.method !== 'wsl') {
-    return normalizeTargetPath(context, value);
+    return normalizeCodexTargetPath(context, value);
   }
 
   if (value.startsWith('/')) {
-    return normalizeTargetPath(context, value);
+    return normalizeCodexTargetPath(context, value);
   }
 
   const targetPath = context.launchSpec.pathMapper.toTargetPath(value);
-  return targetPath ? normalizeTargetPath(context, targetPath) : null;
+  return targetPath ? normalizeCodexTargetPath(context, targetPath) : null;
 }
 
 function resolveTargetHome(context: CodexRuntimeContext): string | null {
@@ -87,7 +77,7 @@ function resolveTargetHome(context: CodexRuntimeContext): string | null {
       ? 'USERPROFILE'
       : 'HOME';
     const home = readEnvironmentValue(context.launchSpec.env, homeKey);
-    if (home) return normalizeTargetPath(context, home);
+    if (home) return normalizeCodexTargetPath(context, home);
   }
 
   const codexHome = context.codexHomeTarget;
@@ -106,7 +96,7 @@ function resolveDependencyCandidates(context: CodexRuntimeContext): Array<{
   const candidates: Array<{ runtimeRoot: string; dependenciesRoot: string }> = [];
   const seen = new Set<string>();
   const addCandidate = (dependenciesRoot: string): void => {
-    const normalizedDependencies = normalizeTargetPath(context, dependenciesRoot);
+    const normalizedDependencies = normalizeCodexTargetPath(context, dependenciesRoot);
     if (seen.has(normalizedDependencies)) return;
     seen.add(normalizedDependencies);
     candidates.push({
@@ -125,7 +115,7 @@ function resolveDependencyCandidates(context: CodexRuntimeContext): Array<{
 
   const targetHome = resolveTargetHome(context);
   if (targetHome) {
-    addCandidate(joinTargetPath(
+    addCandidate(joinCodexTargetPath(
       context,
       targetHome,
       '.cache',
@@ -201,7 +191,7 @@ async function findFile(
   names: string[],
 ): Promise<string | null> {
   for (const name of names) {
-    const candidate = joinTargetPath(context, directory, name);
+    const candidate = joinCodexTargetPath(context, directory, name);
     if (await isFile(context, candidate)) return candidate;
   }
   return null;
@@ -213,9 +203,9 @@ async function findBundledCommand(
   name: string,
 ): Promise<string | null> {
   const directories = [
-    joinTargetPath(context, dependenciesRoot, 'bin', 'override'),
-    joinTargetPath(context, dependenciesRoot, 'bin', 'fallback'),
-    joinTargetPath(context, dependenciesRoot, 'bin'),
+    joinCodexTargetPath(context, dependenciesRoot, 'bin', 'override'),
+    joinCodexTargetPath(context, dependenciesRoot, 'bin', 'fallback'),
+    joinCodexTargetPath(context, dependenciesRoot, 'bin'),
   ];
   const names = executableNames(context, name);
 
@@ -232,7 +222,7 @@ async function resolveCandidate(
 ): Promise<CodexWorkspaceDependencies | null> {
   const manifest = await readJson<RuntimeManifest>(
     context,
-    joinTargetPath(context, candidate.runtimeRoot, 'runtime.json'),
+    joinCodexTargetPath(context, candidate.runtimeRoot, 'runtime.json'),
   );
   if (
     !manifest
@@ -246,12 +236,12 @@ async function resolveCandidate(
     return null;
   }
 
-  const nodeRoot = joinTargetPath(context, candidate.dependenciesRoot, 'node');
-  const nodePackages = joinTargetPath(context, nodeRoot, 'node_modules');
-  const pythonPackages = joinTargetPath(context, candidate.dependenciesRoot, 'python');
-  const overrideBinaries = joinTargetPath(context, candidate.dependenciesRoot, 'bin', 'override');
-  const fallbackBinaries = joinTargetPath(context, candidate.dependenciesRoot, 'bin', 'fallback');
-  const artifactManifestPath = joinTargetPath(
+  const nodeRoot = joinCodexTargetPath(context, candidate.dependenciesRoot, 'node');
+  const nodePackages = joinCodexTargetPath(context, nodeRoot, 'node_modules');
+  const pythonPackages = joinCodexTargetPath(context, candidate.dependenciesRoot, 'python');
+  const overrideBinaries = joinCodexTargetPath(context, candidate.dependenciesRoot, 'bin', 'override');
+  const fallbackBinaries = joinCodexTargetPath(context, candidate.dependenciesRoot, 'bin', 'fallback');
+  const artifactManifestPath = joinCodexTargetPath(
     context,
     nodePackages,
     '@oai',
@@ -261,12 +251,12 @@ async function resolveCandidate(
 
   const nodeExecutable = await findFile(
     context,
-    joinTargetPath(context, nodeRoot, 'bin'),
+    joinCodexTargetPath(context, nodeRoot, 'bin'),
     executableNames(context, 'node'),
   );
   const pythonExecutable = await findFile(
     context,
-    joinTargetPath(context, pythonPackages, 'bin'),
+    joinCodexTargetPath(context, pythonPackages, 'bin'),
     context.launchSpec.target.platformFamily === 'windows'
       ? ['python.exe', 'python3.exe', 'python']
       : ['python3', 'python'],

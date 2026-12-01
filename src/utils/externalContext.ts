@@ -6,22 +6,13 @@
 
 import * as fs from 'fs';
 
-import { normalizePathForComparison as normalizePathForComparisonImpl } from './path';
+import { normalizePathForComparison } from './path';
+
+export { normalizePathForComparison } from './path';
 
 export interface PathConflict {
   path: string;
   type: 'parent' | 'child';
-}
-
-/**
- * Normalizes a path for comparison.
- * Re-exports the unified implementation from path.ts for consistency.
- * - Handles MSYS paths, home/env expansions
- * - Case-insensitive on Windows
- * - Trailing slash removed
- */
-export function normalizePathForComparison(p: string): string {
-  return normalizePathForComparisonImpl(p);
 }
 
 function normalizePathForDisplay(p: string): string {

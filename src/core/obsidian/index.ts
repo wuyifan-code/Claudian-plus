@@ -39,9 +39,11 @@ export type {
 } from './ObsidianContextService';
 export {
   applyCanvasWritePlan,
+  cloneCanvasData,
   commitCanvasWritePlan,
   diffCanvasWritePlan,
   diffPropertiesWrite,
+  normalizeCanvasRelativePath,
   readCanvas,
   readProperties,
   serializeCanvasData,

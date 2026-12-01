@@ -18,6 +18,11 @@
 import { setIcon } from 'obsidian';
 
 import { t } from '../../../i18n/i18n';
+import {
+  cancelScheduledAnimationFrame,
+  scheduleAnimationFrame,
+  type ScheduledAnimationFrame,
+} from '../../../utils/animationFrame';
 import { getActiveDocument } from '../../../utils/obsidianCompat';
 import { type BuildContext, buildElement, renderValue } from './ui/components';
 import { createScope, evaluate, type ResolvedAction, type ResolvedElement } from './ui/evaluate';
@@ -91,7 +96,7 @@ interface BlockEntry {
   options: UiBlockOptions;
   store: UiStateStore;
   /** Pending coalesced render; `null` when none is scheduled. */
-  frame: number | null;
+  frame: ScheduledAnimationFrame | null;
   unsubscribe: () => void;
 }
 
@@ -119,25 +124,6 @@ function markAnimated(blockKey: string): void {
     if (oldest.done === true) return;
     animatedBlocks.delete(oldest.value);
   }
-}
-
-/**
- * Per-block frame coalescing: a store write schedules at most one render, and
- * the render runs at the frame boundary.
- */
-function requestFrame(callback: () => void): number {
-  if (typeof window.requestAnimationFrame === 'function') {
-    return window.requestAnimationFrame(() => callback());
-  }
-  return window.setTimeout(callback, 0);
-}
-
-function cancelFrame(handle: number): void {
-  if (typeof window.cancelAnimationFrame === 'function') {
-    window.cancelAnimationFrame(handle);
-    return;
-  }
-  window.clearTimeout(handle);
 }
 
 /**
@@ -467,7 +453,7 @@ function renderOnce(
 
 function releaseEntry(entry: BlockEntry, key: string): void {
   if (entry.frame !== null) {
-    cancelFrame(entry.frame);
+    cancelScheduledAnimationFrame(entry.frame);
     entry.frame = null;
   }
   entry.unsubscribe();
@@ -477,7 +463,7 @@ function releaseEntry(entry: BlockEntry, key: string): void {
 /** The single place that decides when a written block rebuilds. */
 function scheduleRerender(entry: BlockEntry): void {
   if (entry.frame !== null) return;
-  entry.frame = requestFrame(() => {
+  entry.frame = scheduleAnimationFrame(() => {
     entry.frame = null;
     if (blocks.get(entry.blockKey) !== entry) return;
     // The message window may have evicted this node; do not write to it.
@@ -486,7 +472,7 @@ function scheduleRerender(entry: BlockEntry): void {
       return;
     }
     renderOnce(entry.element, slotOf(entry.element), entry.source, entry.options, entry.store);
-  });
+  }, entry.element.ownerDocument?.defaultView ?? null);
 }
 
 /**
@@ -540,7 +526,7 @@ export function renderUiBlock(container: HTMLElement, source: string, options: U
 export function flushUiRender(element: HTMLElement): void {
   for (const entry of [...blocks.values()]) {
     if (entry.element !== element || entry.frame === null) continue;
-    cancelFrame(entry.frame);
+    cancelScheduledAnimationFrame(entry.frame);
     entry.frame = null;
     if (!entry.element.isConnected) {
       releaseEntry(entry, entry.blockKey);

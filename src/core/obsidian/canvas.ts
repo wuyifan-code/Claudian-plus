@@ -51,6 +51,17 @@ export interface CanvasWritePlan {
   edgeOps: CanvasEdgeOperation[];
 }
 
+export function cloneCanvasData(data: CanvasData): CanvasData {
+  return {
+    nodes: data.nodes.map(node => ({ ...node })),
+    edges: data.edges.map(edge => ({ ...edge })),
+  };
+}
+
+export function normalizeCanvasRelativePath(value: string): string {
+  return value.replace(/\\/g, '/').replace(/^\/+/u, '').toLowerCase();
+}
+
 /**
  * Reads an Obsidian Canvas file and returns its structured data.
  */

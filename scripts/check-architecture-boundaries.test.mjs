@@ -326,7 +326,7 @@ test('features and shared UI do not hardcode concrete provider IDs', () => {
 });
 
 test('canonical runtime record guards live only in src/utils/guards.ts', () => {
-  const banned = new Set(['isRecord', 'isPlainObject', 'isJsonObject']);
+  const banned = new Set(['isRecord', 'isPlainObject', 'isJsonObject', 'isDshObject', 'asRecord', 'asRecordOrEmpty']);
   const violations = [];
   for (const [file, content] of graph.rawContents.entries()) {
     if (file === 'src/utils/guards.ts') continue;
@@ -363,8 +363,23 @@ test('canonical core and utility primitives are not duplicated across modules', 
     ['pushUniqueProviderOption', 'src/core/providers/modelOptions.ts'],
     ['sameDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
     ['sameAcpDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
+    ['cloneDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
+    ['cloneAcpDiscoveredModels', 'src/providers/acp/discoveryComparison.ts'],
     ['AgentSkillDocument', 'src/core/skills/AgentSkill.ts'],
     ['AgentSkillDiagnostic', 'src/core/skills/AgentSkill.ts'],
+    ['cloneCanvasData', 'src/core/obsidian/canvas.ts'],
+    ['normalizeCanvasRelativePath', 'src/core/obsidian/canvas.ts'],
+    ['isClosingCodeFence', 'src/utils/markdownSegments.ts'],
+    ['scheduleAnimationFrame', 'src/utils/animationFrame.ts'],
+    ['cancelScheduledAnimationFrame', 'src/utils/animationFrame.ts'],
+    ['requestFrame', 'src/utils/animationFrame.ts'],
+    ['cancelFrame', 'src/utils/animationFrame.ts'],
+    ['parseDshNativeBinding', 'src/providers/dsh/runtime/dshNativeBinding.ts'],
+    ['DshNativeBinding', 'src/providers/dsh/runtime/dshNativeBinding.ts'],
+    ['isSilentWriteStdinInput', 'src/providers/codex/normalization/codexToolNormalization.ts'],
+    ['normalizeCodexTargetPath', 'src/providers/codex/runtime/CodexRuntimeContext.ts'],
+    ['joinCodexTargetPath', 'src/providers/codex/runtime/CodexRuntimeContext.ts'],
+    ['ToolUseFields', 'src/providers/claude/stream/toolInputStreamState.ts'],
   ]);
   const violations = [];
   for (const [file, content] of graph.rawContents.entries()) {

@@ -7,6 +7,8 @@
  * writes when a saved transcript is loaded.
  */
 
+import { isClosingCodeFence } from '../../utils/markdownSegments';
+
 export type MemoryDirectiveOp =
   | { action: 'add'; section: string; content: string }
   | { action: 'replace'; match: string; section?: string; content: string }
@@ -25,20 +27,12 @@ const DEFAULT_SECTION = 'User Preferences';
 
 const ANY_OPEN_FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})[ \t]*([\w.+-]*)/;
 const MEMORY_OPEN_FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})[ \t]*claudian-memory[ \t]*$/i;
-const CLOSE_FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 const STREAMING_PARTIAL_OPEN_PATTERN = /^ {0,3}(?:`{3,}|~{3,})[ \t]*claudian-(?:m(?:e(?:m(?:o(?:r(?:y)?)?)?)?)?)?[ \t]*$/i;
 
 interface MemoryFenceSplitResult {
   visibleMarkdown: string;
   memoryBlocks: string[];
   hadMemoryFence: boolean;
-}
-
-function isClosingFence(line: string, fenceChar: string, fenceLength: number): boolean {
-  const match = CLOSE_FENCE_PATTERN.exec(line);
-  if (!match) return false;
-  const marker = match[1] ?? '';
-  return marker[0] === fenceChar && marker.length >= fenceLength;
 }
 
 function normalizeSingleLine(text: unknown, maxLen: number): string {
@@ -78,14 +72,14 @@ function splitAndCollectMemoryFences(
 
     if (mode === 'fence') {
       visibleLines.push(line);
-      if (isClosingFence(line, fenceChar, fenceLength)) {
+      if (isClosingCodeFence(line, fenceChar, fenceLength)) {
         mode = 'text';
       }
       continue;
     }
 
     if (mode === 'memory') {
-      if (isClosingFence(line, fenceChar, fenceLength)) {
+      if (isClosingCodeFence(line, fenceChar, fenceLength)) {
         memoryBlocks.push(memoryLines.join('\n'));
         memoryLines = [];
         mode = 'text';

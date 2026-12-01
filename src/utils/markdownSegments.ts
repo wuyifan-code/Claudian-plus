@@ -161,6 +161,15 @@ function startsInterruptingHtmlBlock(content: string): boolean {
     || /^ {0,3}(?:<!--|<\?|<![A-Za-z]|<!\[CDATA\[)/.test(content);
 }
 
+const CLOSE_CODE_FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+/** Matches a CommonMark closing fence of the same marker character and at least the opening length. */
+export function isClosingCodeFence(line: string, fenceChar: string, fenceLength: number): boolean {
+  const match = CLOSE_CODE_FENCE_PATTERN.exec(line);
+  const run = match?.[1];
+  return !!run && run[0] === fenceChar && run.length >= fenceLength;
+}
+
 function isClosingFence(line: string, fence: FenceState): boolean {
   let content = line;
   for (const container of fence.containers) {
@@ -179,9 +188,7 @@ function isClosingFence(line: string, fence: FenceState): boolean {
     }
   }
 
-  const match = content.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
-  const run = match?.[1];
-  return !!run && run[0] === fence.marker && run.length >= fence.length;
+  return isClosingCodeFence(content, fence.marker, fence.length);
 }
 
 function readBacktickRun(text: string, index: number): number {

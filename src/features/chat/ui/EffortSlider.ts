@@ -5,6 +5,7 @@ import {
 } from '../../../core/providers/reasoning';
 import type { ProviderReasoningOption } from '../../../core/providers/types';
 import { t } from '../../../i18n/i18n';
+import { scheduleAnimationFrame } from '../../../utils/animationFrame';
 import { createEffortMatrix, type EffortMatrixHandle } from './effortMatrix';
 
 const DRAG_THRESHOLD_PX = 3;
@@ -38,14 +39,6 @@ export interface EffortSlider {
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
-}
-
-function requestFrame(callback: () => void): number {
-  const raf = (window as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
-  if (typeof raf === 'function') {
-    return raf.call(window, callback);
-  }
-  return window.setTimeout(callback, 0);
 }
 
 /** Detent curve: the knob eases into each rung instead of sliding linearly. */
@@ -98,7 +91,7 @@ export function createEffortSlider(
     }
     const built = matrix.ensure();
     if (!built && matrixEl.childElementCount === 0) {
-      requestFrame(() => {
+      scheduleAnimationFrame(() => {
         if (root.getAttribute('data-apex') === 'true') {
           matrix.ensure();
         }
@@ -204,7 +197,7 @@ export function createEffortSlider(
     void previewEl.offsetWidth;
     root.removeAttribute('data-swap-reset');
 
-    requestFrame(() => {
+    scheduleAnimationFrame(() => {
       if (shownLabel !== label) {
         return;
       }

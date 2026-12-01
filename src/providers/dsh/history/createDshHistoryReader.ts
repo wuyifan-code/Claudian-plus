@@ -1,4 +1,4 @@
-import { isDshObject } from '../normalization/dshRecords';
+import { isRecord } from '../../../utils/guards';
 import type { DshHost, DshHostLease } from '../runtime/DshHost';
 import { type DshHistoryReader, type DshHistorySnapshot, normalizeDshHistoryHome } from './DshHistoryService';
 
@@ -66,7 +66,7 @@ function openingSnapshot(lease: DshHostLease, sessionId: string, signal: AbortSi
       unsubscribe = lease.client.subscribe('session/follow', { args: { request: {
         address: { kind: 'session', sessionId }, maxMessages: 100,
       } } }, value => {
-        if (!isDshObject(value) || value.type !== 'snapshot' || !Number.isSafeInteger(value.cursor)
+        if (!isRecord(value) || value.type !== 'snapshot' || !Number.isSafeInteger(value.cursor)
           || (value.cursor as number) < -1 || !Array.isArray(value.records) || typeof value.hasMore !== 'boolean') {
           finish(new Error('Malformed DeepSeek history opening snapshot.'));
         } else finish(undefined, value as unknown as DshHistorySnapshot);
@@ -92,7 +92,7 @@ export async function createDshHistoryReader(host: DshHost, options: HistoryRead
     home,
     preset: options.preset ?? 'claudian-plus',
     call<T>(method: string, args?: unknown, lookup?: unknown, signal?: AbortSignal): Promise<T> {
-      if ((args !== undefined && !isDshObject(args)) || (lookup !== undefined && !isDshObject(lookup))) {
+      if ((args !== undefined && !isRecord(args)) || (lookup !== undefined && !isRecord(lookup))) {
         return Promise.reject(new Error('Malformed DeepSeek history request.'));
       }
       return useLease(host, timeoutMs, signal, async (lease, activeSignal) => {

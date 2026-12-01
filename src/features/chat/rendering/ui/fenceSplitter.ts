@@ -8,6 +8,8 @@
  * protocol change.
  */
 
+import { isClosingCodeFence } from '../../../../utils/markdownSegments';
+
 export interface MarkdownFenceSegment {
   kind: 'markdown';
   content: string;
@@ -28,8 +30,6 @@ const UI_FENCE_LANGUAGES = new Set(['claudian-ui', 'openui']);
 
 /** Opening fence: up to 3 spaces, ``` or ~~~, then an info string. */
 const OPEN_FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})[ \t]*([\w.+-]*)/;
-/** Closing fence: same character, at least as long, nothing else on the line. */
-const CLOSE_FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 /**
  * Untagged fences are only treated as UI programs when the very first content
  * line declares the root statement — the one construct ordinary code blocks
@@ -40,13 +40,6 @@ const CLOSE_FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 const ROOT_FIRST_LINE_PATTERN = /^\s*root\s*=/;
 
 type FenceMode = 'text' | 'fence' | 'ui';
-
-function isClosingFence(line: string, fenceChar: string, fenceLength: number): boolean {
-  const match = CLOSE_FENCE_PATTERN.exec(line);
-  if (!match) return false;
-  const marker = match[1] ?? '';
-  return marker[0] === fenceChar && marker.length >= fenceLength;
-}
 
 /**
  * Splits `markdown` on UI fences. Non-UI fences are left untouched inside the
@@ -93,12 +86,12 @@ export function splitUiFences(markdown: string): UiFencePart[] {
     const line = lines[index] ?? '';
     if (mode === 'fence') {
       buffer.push(line);
-      if (isClosingFence(line, fenceChar, fenceLength)) mode = 'text';
+      if (isClosingCodeFence(line, fenceChar, fenceLength)) mode = 'text';
       continue;
     }
 
     if (mode === 'ui') {
-      if (isClosingFence(line, fenceChar, fenceLength)) {
+      if (isClosingCodeFence(line, fenceChar, fenceLength)) {
         closeUi(true);
         continue;
       }

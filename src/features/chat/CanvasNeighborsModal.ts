@@ -1,6 +1,6 @@
 import { type App, type Editor, Modal, setIcon, TFile } from 'obsidian';
 
-import { applyCanvasWritePlan, type CanvasData, type CanvasNode, type CanvasWritePlan, diffCanvasWritePlan, readCanvas } from '../../core/obsidian/canvas';
+import { applyCanvasWritePlan, type CanvasData, type CanvasNode, type CanvasWritePlan, cloneCanvasData, diffCanvasWritePlan, readCanvas } from '../../core/obsidian/canvas';
 import { buildCanvasNeighborWritePlan } from '../../core/obsidian/canvasNeighborPlan';
 import { buildCanvasNeighborSuggestions, type CanvasNeighborSuggestion } from '../../core/obsidian/canvasNeighbors';
 import { commitCanvasWrite, undoLastCanvasWrite } from '../../core/obsidian/CanvasWriteHistory';
@@ -396,11 +396,4 @@ export class CanvasNeighborsModal extends Modal {
     const resolved = this.app.metadataCache.getFirstLinkpathDest(normalized, this.context.canvasPath);
     return resolved?.extension === 'md' ? resolved.path : null;
   }
-}
-
-function cloneCanvasData(data: CanvasData): CanvasData {
-  return {
-    nodes: data.nodes.map(node => ({ ...node })),
-    edges: data.edges.map(edge => ({ ...edge })),
-  };
 }

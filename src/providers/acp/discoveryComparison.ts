@@ -4,6 +4,13 @@ export interface AcpDiscoveredModelDescriptor {
   description?: string;
 }
 
+/** Shallow-clones a discovered ACP model list so callers cannot mutate cached state. */
+export function cloneAcpDiscoveredModels<T extends AcpDiscoveredModelDescriptor>(
+  models: readonly T[],
+): T[] {
+  return models.map((model) => ({ ...model }));
+}
+
 /** Structural equality for discovered ACP model lists (order-sensitive). */
 export function sameAcpDiscoveredModels(
   left: readonly AcpDiscoveredModelDescriptor[],

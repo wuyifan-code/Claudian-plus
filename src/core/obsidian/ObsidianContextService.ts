@@ -1,7 +1,14 @@
 import type { App } from 'obsidian';
 
 import type { CanvasData, CanvasWritePlan } from './canvas';
-import { applyCanvasWritePlan, diffCanvasWritePlan, readCanvas, serializeCanvasData } from './canvas';
+import {
+  applyCanvasWritePlan,
+  cloneCanvasData,
+  diffCanvasWritePlan,
+  normalizeCanvasRelativePath,
+  readCanvas,
+  serializeCanvasData,
+} from './canvas';
 import { commitCanvasWrite } from './CanvasWriteHistory';
 import { diffPropertiesWrite, readProperties, writeProperties } from './properties';
 
@@ -26,8 +33,10 @@ export type {
 
 export {
   applyCanvasWritePlan,
+  cloneCanvasData,
   diffCanvasWritePlan,
   diffPropertiesWrite,
+  normalizeCanvasRelativePath,
   readCanvas,
   readProperties,
   serializeCanvasData,

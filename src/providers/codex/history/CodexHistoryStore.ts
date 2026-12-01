@@ -20,6 +20,7 @@ import {
   decodeCodexExecEnvelope,
   extractCodexExecCellId,
   isCodexToolOutputError,
+  isSilentWriteStdinInput,
   normalizeCodexMcpToolInput,
   normalizeCodexMcpToolName,
   normalizeCodexMcpToolState,
@@ -940,10 +941,6 @@ function readTerminalSessionIdArgument(input: Record<string, unknown>): string |
   if (typeof value === 'string' && value) return value;
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   return undefined;
-}
-
-function isSilentWriteStdinInput(input: Record<string, unknown>): boolean {
-  return typeof input.chars !== 'string' || input.chars.length === 0;
 }
 
 function readPersistedCommandToolResult(rawOutputText: string): {

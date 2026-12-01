@@ -13,14 +13,20 @@ export interface CodexRuntimeContext {
   memoriesDirTarget: string | null;
 }
 
-function normalizeTargetPath(launchSpec: CodexLaunchSpec, value: string): string {
-  return launchSpec.target.platformFamily === 'windows'
+type CodexTargetSpec = CodexLaunchSpec | CodexRuntimeContext;
+
+function unwrapLaunchSpec(target: CodexTargetSpec): CodexLaunchSpec {
+  return 'launchSpec' in target ? target.launchSpec : target;
+}
+
+export function normalizeCodexTargetPath(target: CodexTargetSpec, value: string): string {
+  return unwrapLaunchSpec(target).target.platformFamily === 'windows'
     ? path.win32.normalize(value)
     : path.posix.normalize(value.replace(/\\/g, '/'));
 }
 
-function joinTargetPath(launchSpec: CodexLaunchSpec, ...parts: string[]): string {
-  return launchSpec.target.platformFamily === 'windows'
+export function joinCodexTargetPath(target: CodexTargetSpec, ...parts: string[]): string {
+  return unwrapLaunchSpec(target).target.platformFamily === 'windows'
     ? path.win32.join(...parts)
     : path.posix.join(...parts.map(part => part.replace(/\\/g, '/')));
 }
@@ -30,7 +36,7 @@ function normalizeOptionalTargetPath(
   value: string | null | undefined,
 ): string | null {
   const trimmed = typeof value === 'string' ? value.trim() : '';
-  return trimmed ? normalizeTargetPath(launchSpec, trimmed) : null;
+  return trimmed ? normalizeCodexTargetPath(launchSpec, trimmed) : null;
 }
 
 function resolveFallbackCodexHomeTarget(launchSpec: CodexLaunchSpec): string | null {
@@ -55,7 +61,7 @@ function resolveFallbackCodexHomeTarget(launchSpec: CodexLaunchSpec): string | n
     ? launchSpec.env.USERPROFILE
     : launchSpec.env.HOME;
   const homeDir = normalizeOptionalTargetPath(launchSpec, homeVar);
-  return homeDir ? joinTargetPath(launchSpec, homeDir, '.codex') : null;
+  return homeDir ? joinCodexTargetPath(launchSpec, homeDir, '.codex') : null;
 }
 
 function resolveCodexHomeTarget(
@@ -91,10 +97,10 @@ export function createCodexRuntimeContext(
 
   const codexHomeTarget = resolveCodexHomeTarget(launchSpec, initializeResult);
   const sessionsDirTarget = codexHomeTarget
-    ? joinTargetPath(launchSpec, codexHomeTarget, 'sessions')
+    ? joinCodexTargetPath(launchSpec, codexHomeTarget, 'sessions')
     : null;
   const memoriesDirTarget = codexHomeTarget
-    ? joinTargetPath(launchSpec, codexHomeTarget, 'memories')
+    ? joinCodexTargetPath(launchSpec, codexHomeTarget, 'memories')
     : null;
 
   return {

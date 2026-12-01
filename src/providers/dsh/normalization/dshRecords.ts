@@ -1,6 +1,7 @@
 import { stripInjectedPromptContext } from '../../../core/prompt/injectedContext';
 import type { ChatMessage, ContentBlock, StreamChunk } from '../../../core/types/chat';
 import type { ToolCallInfo } from '../../../core/types/tools';
+import { isRecord } from '../../../utils/guards';
 
 export interface DshEvent {
   type: string;
@@ -24,14 +25,10 @@ const knownEvents = new Set([
   'turn/start', 'user/message', 'web/deepseek-search-llm-request', 'workspace/changes',
 ]);
 
-export function isDshObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export function readDshEvent(record: unknown): DshEvent | null {
-  if (!isDshObject(record) || record.type !== 'event') return null;
+  if (!isRecord(record) || record.type !== 'event') return null;
   const event = record.event;
-  if (!isDshObject(event) || typeof event.type !== 'string' || !Number.isSafeInteger(event.seq)
+  if (!isRecord(event) || typeof event.type !== 'string' || !Number.isSafeInteger(event.seq)
     || (event.seq as number) < 0 || typeof event.time !== 'number' || !Number.isFinite(event.time)
     || event.time < 0 || !Object.hasOwn(event, 'data')) {
     throw new Error('Malformed DeepSeek session event.');
@@ -40,7 +37,7 @@ export function readDshEvent(record: unknown): DshEvent | null {
     if (event.ignorable !== true) throw new Error(`Unsupported required DeepSeek session event: ${event.type}`);
     return { ...event, data: {} } as unknown as DshEvent;
   }
-  if (!isDshObject(event.data)) throw new Error('Malformed DeepSeek session event data.');
+  if (!isRecord(event.data)) throw new Error('Malformed DeepSeek session event data.');
   return event as unknown as DshEvent;
 }
 
@@ -48,14 +45,14 @@ function parseInput(raw: unknown): Record<string, unknown> {
   if (typeof raw !== 'string') return {};
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (isDshObject(parsed)) return parsed;
+    if (isRecord(parsed)) return parsed;
   } catch { /* Native arguments are retained even when the model produced invalid JSON. */ }
   return { rawArguments: raw };
 }
 
 function textContent(content: unknown): string {
   if (!Array.isArray(content)) return '';
-  return content.filter(isDshObject).filter(block => block.type === 'text' && typeof block.text === 'string')
+  return content.filter(isRecord).filter(block => block.type === 'text' && typeof block.text === 'string')
     .map(block => block.text as string).join('');
 }
 
@@ -97,7 +94,7 @@ export function mapDshRecordsToMessages(records: unknown[]): ChatMessage[] {
     seen.add(event.seq);
     const data = event.data;
     if (event.type === 'user/message') {
-      if (event.surfaceOp !== 'append' || !isDshObject(data.source) || data.source.kind !== 'user'
+      if (event.surfaceOp !== 'append' || !isRecord(data.source) || data.source.kind !== 'user'
         || typeof data.id !== 'string' || data.role !== 'user' || !Array.isArray(data.content)) continue;
       assistant = undefined;
       messages.push({
@@ -109,11 +106,11 @@ export function mapDshRecordsToMessages(records: unknown[]): ChatMessage[] {
       });
     } else if (event.type === 'assistant/message') {
       const native = data.message;
-      if (event.surfaceOp !== 'append' || !isDshObject(native) || native.role !== 'assistant'
+      if (event.surfaceOp !== 'append' || !isRecord(native) || native.role !== 'assistant'
         || typeof native.id !== 'string' || !Array.isArray(native.content)) continue;
       assistant = { id: native.id, assistantMessageId: native.id, role: 'assistant', content: '', timestamp: event.time };
       for (const block of native.content) {
-        if (!isDshObject(block)) continue;
+        if (!isRecord(block)) continue;
         if (block.type === 'text' && typeof block.text === 'string') addBlock(assistant, { type: 'text', content: block.text });
         else if (block.type === 'reasoning' && typeof block.text === 'string') addBlock(assistant, { type: 'thinking', content: block.text });
         else if (block.type === 'tool-call') addTool(assistant, block);
@@ -123,7 +120,7 @@ export function mapDshRecordsToMessages(records: unknown[]): ChatMessage[] {
     } else if (event.type === 'tool/call' && assistant) {
       addTool(assistant, data);
       for (const tool of assistant.toolCalls ?? []) tools.set(tool.id, tool);
-    } else if (event.type === 'tool/result' && isDshObject(data.message)) {
+    } else if (event.type === 'tool/result' && isRecord(data.message)) {
       const native = data.message;
       const tool = typeof native.toolCallId === 'string' ? tools.get(native.toolCallId) : undefined;
       if (tool) {
@@ -157,42 +154,42 @@ export class DshStreamNormalizer {
   private tools = new Set<string>();
 
   accept(value: unknown): StreamChunk[] {
-    if (this.invalidated || !isDshObject(value)) return [];
+    if (this.invalidated || !isRecord(value)) return [];
     if (value.type === 'snapshot') {
       if (Number.isSafeInteger(value.cursor)) this.cursor = value.cursor as number;
       return [];
     }
-    if (value.type === 'assistant-stream' && isDshObject(value.frame)) return this.acceptFrame(value.frame);
+    if (value.type === 'assistant-stream' && isRecord(value.frame)) return this.acceptFrame(value.frame);
     const event = readDshEvent(value);
     if (!event || event.seq <= this.cursor) return [];
     this.cursor = event.seq;
     const data = event.data;
     if (event.type === 'turn/start' && typeof data.turn === 'number') this.activeTurn = data.turn;
-    if (event.type === 'user/message' && isDshObject(data.source) && data.source.kind === 'user') {
+    if (event.type === 'user/message' && isRecord(data.source) && data.source.kind === 'user') {
       if (typeof data.source.rpcId === 'string') this.latestRequestId = data.source.rpcId;
     }
     if (event.type === 'turn/end' && typeof data.turn === 'number') {
       this.endedTurn = data.turn;
-      if (isDshObject(data.reason) && data.reason.kind === 'error' && isDshObject(data.reason.error)
+      if (isRecord(data.reason) && data.reason.kind === 'error' && isRecord(data.reason.error)
         && typeof data.reason.error.message === 'string') return [{ type: 'error', content: data.reason.error.message }];
     }
     if (event.type === 'assistant/attempt' && this.matchesAttempt(data) && this.attempt?.emitted) return this.invalidate();
-    if (event.type === 'assistant/message' && isDshObject(data.message) && Array.isArray(data.message.content)) {
+    if (event.type === 'assistant/message' && isRecord(data.message) && Array.isArray(data.message.content)) {
       const chunks: StreamChunk[] = [];
       const active = this.matchesAttempt(data) ? this.attempt : undefined;
       if (this.attempt?.emitted && !this.attempt.settled && !active) return this.invalidate();
       if (active) {
         for (const [index, prior] of active.blocks) {
           const block: unknown = data.message.content[index];
-          if (!isDshObject(block) || typeof block.text !== 'string' || !block.text.startsWith(prior.text)
+          if (!isRecord(block) || typeof block.text !== 'string' || !block.text.startsWith(prior.text)
             || (block.type === 'text' ? 'text' : block.type === 'reasoning' ? 'thinking' : '') !== prior.type) return this.invalidate();
         }
         for (const [id] of active.toolBlocks) {
-          if (!data.message.content.some(block => isDshObject(block) && block.type === 'tool-call' && block.id === id)) return this.invalidate();
+          if (!data.message.content.some(block => isRecord(block) && block.type === 'tool-call' && block.id === id)) return this.invalidate();
         }
       }
       for (const [index, block] of data.message.content.entries()) {
-        if (!isDshObject(block)) continue;
+        if (!isRecord(block)) continue;
         chunks.push(...this.acceptBlock(block, index, active));
         if (this.invalidated) return chunks;
       }
@@ -202,7 +199,7 @@ export class DshStreamNormalizer {
       return chunks;
     }
     if (event.type === 'tool/call') return this.toolChunk(data);
-    if (event.type === 'tool/result' && isDshObject(data.message) && typeof data.message.toolCallId === 'string') {
+    if (event.type === 'tool/result' && isRecord(data.message) && typeof data.message.toolCallId === 'string') {
       return [{ type: 'tool_result', id: data.message.toolCallId, content: textContent(data.message.content), isError: data.message.isError === true }];
     }
     return [];
@@ -218,7 +215,7 @@ export class DshStreamNormalizer {
    * is the prompt size, which is what fills the window.
    */
   private usageChunk(raw: unknown): StreamChunk | null {
-    if (!isDshObject(raw)) return null;
+    if (!isRecord(raw)) return null;
     const inputTokens = typeof raw.inputTokens === 'number' && Number.isFinite(raw.inputTokens)
       ? raw.inputTokens
       : 0;
@@ -247,13 +244,13 @@ export class DshStreamNormalizer {
     const active = this.attempt;
     if (!active || frame.attemptId !== active.id || active.settled) return [];
     if (frame.type === 'end') {
-      if (isDshObject(frame.outcome) && (frame.outcome.kind === 'abandoned' || frame.outcome.eventType === 'assistant/attempt')) {
+      if (isRecord(frame.outcome) && (frame.outcome.kind === 'abandoned' || frame.outcome.eventType === 'assistant/attempt')) {
         if (active.emitted) return this.invalidate();
         active.settled = true;
       }
       return [];
     }
-    if (frame.type !== 'chunk' || !Number.isSafeInteger(frame.index) || !isDshObject(frame.chunk)) return [];
+    if (frame.type !== 'chunk' || !Number.isSafeInteger(frame.index) || !isRecord(frame.chunk)) return [];
     if ((frame.index as number) < active.nextIndex) return [];
     if (frame.index !== active.nextIndex) return this.invalidate();
     active.nextIndex++;
@@ -269,7 +266,7 @@ export class DshStreamNormalizer {
       active.emitted = true;
       return [{ type, content: chunk.text }];
     }
-    if (chunk.type === 'block-end' && isDshObject(chunk.block)) return this.acceptBlock(chunk.block, index, active);
+    if (chunk.type === 'block-end' && isRecord(chunk.block)) return this.acceptBlock(chunk.block, index, active);
     return [];
   }
 

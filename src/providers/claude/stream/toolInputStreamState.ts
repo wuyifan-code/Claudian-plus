@@ -1,4 +1,4 @@
-import { isRecord } from '../../../utils/guards';
+import { asRecordOrEmpty } from '../../../utils/guards';
 type JsonTokenType = 'brace' | 'bracket' | 'separator' | 'delimiter' | 'string' | 'number' | 'name';
 
 type JsonToken = {
@@ -13,7 +13,7 @@ type ToolUseSnapshot = {
   partialJson: string;
 };
 
-type ToolUseFields = {
+export type ToolUseFields = {
   id: string;
   name: string;
   input: Record<string, unknown>;
@@ -28,9 +28,6 @@ export interface TransformStreamState {
 }
 
 const MAIN_AGENT_STREAM = '__main__';
-function normalizeToolInput(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
-}
 
 function getContentBlockKey(parentToolUseId: string | null, index: number): string {
   return `${parentToolUseId ?? MAIN_AGENT_STREAM}:${index}`;
@@ -256,7 +253,7 @@ function parsePartialToolInput(input: string): Record<string, unknown> | null {
 
   try {
     const repairedJson = renderJson(closeOpenContainers(stripIncompleteTail(tokens)));
-    return normalizeToolInput(JSON.parse(repairedJson));
+    return asRecordOrEmpty(JSON.parse(repairedJson));
   } catch {
     return null;
   }

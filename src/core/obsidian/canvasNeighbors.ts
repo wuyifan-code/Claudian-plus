@@ -1,3 +1,5 @@
+import { normalizeCanvasRelativePath } from './canvas';
+
 /**
  * A graph neighbor discovered from Obsidian's resolved link cache.
  *
@@ -26,7 +28,7 @@ export function buildCanvasNeighborSuggestions(
   for (const path of selectedPaths) {
     const trimmed = path.trim();
     if (!trimmed) continue;
-    selected.set(normalizePath(trimmed), trimmed);
+    selected.set(normalizeCanvasRelativePath(trimmed), trimmed);
   }
 
   const candidates = new Map<string, {
@@ -44,7 +46,7 @@ export function buildCanvasNeighborSuggestions(
   ): void => {
     const trimmed = candidatePath.trim();
     if (!trimmed || linkCount <= 0) return;
-    const candidateKey = normalizePath(trimmed);
+    const candidateKey = normalizeCanvasRelativePath(trimmed);
     if (selected.has(candidateKey)) return;
     const current = candidates.get(candidateKey) ?? {
       path: trimmed,
@@ -59,12 +61,12 @@ export function buildCanvasNeighborSuggestions(
   };
 
   for (const [sourcePath, targets] of Object.entries(resolvedLinks)) {
-    const sourceKey = normalizePath(sourcePath);
+    const sourceKey = normalizeCanvasRelativePath(sourcePath);
     const selectedSource = selected.get(sourceKey);
     for (const [targetPath, rawCount] of Object.entries(targets ?? {})) {
       const linkCount = typeof rawCount === 'number' ? rawCount : Number(rawCount);
       if (!Number.isFinite(linkCount) || linkCount <= 0) continue;
-      const selectedTarget = selected.get(normalizePath(targetPath));
+      const selectedTarget = selected.get(normalizeCanvasRelativePath(targetPath));
       if (selectedSource) add(targetPath, 'outgoing', linkCount, selectedSource);
       if (selectedTarget) add(sourcePath, 'incoming', linkCount, selectedTarget);
     }
@@ -89,8 +91,4 @@ export function buildCanvasNeighborSuggestions(
         || left.path.localeCompare(right.path);
     })
     .slice(0, safeLimit);
-}
-
-function normalizePath(value: string): string {
-  return value.replace(/\\/g, '/').replace(/^\/+/u, '').toLowerCase();
 }

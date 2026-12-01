@@ -1,10 +1,12 @@
 import type { ChatTurnMetadata } from '../../../core/runtime/types';
 import type { StreamChunk, UsageInfo } from '../../../core/types';
+import { asRecord } from '../../../utils/guards';
 import { extractCodexUserVisibleText, joinCodexUserTextParts } from '../codexUserText';
 import {
   appendCodexCommandOutput,
   extractCodexExecCellId,
   isCodexToolOutputError,
+  isSilentWriteStdinInput,
   normalizeCodexToolCall,
   normalizeCodexToolInput,
   normalizeCodexToolName,
@@ -967,12 +969,6 @@ export class CodexNotificationRouter {
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function firstString(...values: unknown[]): string {
   for (const value of values) {
     if (typeof value === 'string') {
@@ -997,10 +993,6 @@ function parseRawArguments(item: Record<string, unknown>): Record<string, unknow
       ? item.input
       : undefined;
   return parseCodexArguments(rawArgs);
-}
-
-function isSilentWriteStdinInput(input: Record<string, unknown>): boolean {
-  return typeof input.chars !== 'string' || input.chars.length === 0;
 }
 
 function normalizeRawToolOutput(

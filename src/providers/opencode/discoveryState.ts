@@ -1,4 +1,4 @@
-import { sameAcpDiscoveredModels } from '../acp';
+import { cloneAcpDiscoveredModels, sameAcpDiscoveredModels } from '../acp';
 import { sameModes, sameThinkingOptionsByModel } from './internal/compareCollections';
 import {
   normalizeOpencodeDiscoveredModels,
@@ -45,10 +45,6 @@ function cloneModes(modes: OpencodeMode[]): OpencodeMode[] {
   return modes.map((mode) => ({ ...mode }));
 }
 
-function cloneDiscoveredModels(models: OpencodeDiscoveredModel[]): OpencodeDiscoveredModel[] {
-  return models.map((model) => ({ ...model }));
-}
-
 function cloneThinkingOptionsByModel(
   optionsByModel: OpencodeThinkingOptionsByModel,
 ): OpencodeThinkingOptionsByModel {
@@ -64,7 +60,7 @@ export function getOpencodeDiscoveryState(settings: Record<string, unknown>): Op
   const state = ensureDiscoveryState(settings);
   return {
     availableModes: cloneModes(state.availableModes),
-    discoveredModels: cloneDiscoveredModels(state.discoveredModels),
+    discoveredModels: cloneAcpDiscoveredModels(state.discoveredModels),
     thinkingOptionsByModel: cloneThinkingOptionsByModel(state.thinkingOptionsByModel),
   };
 }
@@ -92,7 +88,7 @@ export function updateOpencodeDiscoveryState(
   }
 
   state.availableModes = cloneModes(nextAvailableModes);
-  state.discoveredModels = cloneDiscoveredModels(nextDiscoveredModels);
+  state.discoveredModels = cloneAcpDiscoveredModels(nextDiscoveredModels);
   state.thinkingOptionsByModel = cloneThinkingOptionsByModel(nextThinkingOptionsByModel);
   return true;
 }

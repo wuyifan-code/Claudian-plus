@@ -26,19 +26,14 @@ import { appendBrowserContext } from '../../../utils/browser';
 import { appendCanvasContext } from '../../../utils/canvas';
 import { appendCurrentNote } from '../../../utils/context';
 import { appendEditorContext } from '../../../utils/editor';
+import { isRecord } from '../../../utils/guards';
 import { getVaultPath } from '../../../utils/path';
 import { dshProviderCapabilities } from '../capabilities';
 import { decodeDshModelId, DSH_DEFAULT_MODEL_ID } from '../models';
-import { DshStreamNormalizer, isDshObject, readDshEvent } from '../normalization/dshRecords';
+import { DshStreamNormalizer, readDshEvent } from '../normalization/dshRecords';
 import { getDshProviderSettings } from '../settings';
 import type { DshEventHandler, DshEventOutcome, DshHost, DshHostLease } from './DshHost';
-
-interface NativeBinding {
-  schemaVersion: 1;
-  backend: 'native';
-  home: string;
-  preset?: string;
-}
+import { type DshNativeBinding, parseDshNativeBinding } from './dshNativeBinding';
 
 interface ActiveQuery {
   closed: boolean;
@@ -54,19 +49,12 @@ function canonicalHome(home: string): string {
   return /^[a-z]:[\\/]|^\\\\/i.test(home) ? trimmed.replace(/\//g, '\\').toLowerCase() : trimmed;
 }
 
-function bindingFor(value: unknown): NativeBinding | null {
-  if (!isDshObject(value) || value.schemaVersion !== 1 || value.backend !== 'native'
-    || typeof value.home !== 'string' || !value.home.trim()
-    || (value.preset !== undefined && typeof value.preset !== 'string')) return null;
-  return { schemaVersion: 1, backend: 'native', home: value.home, ...(typeof value.preset === 'string' ? { preset: value.preset } : {}) };
-}
-
 /** One tab's native session lease; the workspace Host owns process and event routing. */
 export class DshChatRuntime implements ChatRuntime {
   readonly providerId = 'dsh' as const;
   private lease?: DshHostLease;
   private sessionId: string | null = null;
-  private binding: NativeBinding | null = null;
+  private binding: DshNativeBinding | null = null;
   private bindingError: string | null = null;
   private selectedModel: string | null = null;
   private ownsClaim = false;
@@ -111,7 +99,7 @@ export class DshChatRuntime implements ChatRuntime {
   syncConversationState(conversation: ChatRuntimeConversationState | null): void {
     this.selectedModel = conversation?.selectedModel ?? null;
     const sessionId = conversation?.sessionId ?? null;
-    const binding = bindingFor(conversation?.providerState);
+    const binding = parseDshNativeBinding(conversation?.providerState);
     const bindingError = sessionId && !binding
       ? 'This legacy DeepSeek/ACP conversation cannot attach to the native Harness. Keep its history and start a new DeepSeek conversation.' : null;
     if (sessionId === this.sessionId && JSON.stringify(binding) === JSON.stringify(this.binding) && bindingError === this.bindingError) return;
@@ -153,7 +141,7 @@ export class DshChatRuntime implements ChatRuntime {
       const cwd = this.resolveVaultPath();
       if (!cwd) throw new Error('The vault filesystem path is unavailable for DeepSeek Harness.');
       const created = await lease.client.call<unknown>('session/create', { request: { cwd, agentPreset: 'claudian-plus' } });
-      if (!isDshObject(created) || typeof created.sessionId !== 'string' || !created.sessionId
+      if (!isRecord(created) || typeof created.sessionId !== 'string' || !created.sessionId
         || (created.agentPreset !== undefined && created.agentPreset !== 'claudian-plus')) {
         throw new Error('DeepSeek returned an invalid native session binding.');
       }
@@ -211,7 +199,7 @@ export class DshChatRuntime implements ChatRuntime {
         if (active.closed) return;
         try {
           if (!snapshotSeen) {
-            if (!isDshObject(value) || value.type !== 'snapshot' || !isDshObject(value.header) || value.header.id !== sessionId
+            if (!isRecord(value) || value.type !== 'snapshot' || !isRecord(value.header) || value.header.id !== sessionId
               || !Number.isSafeInteger(value.cursor) || (value.cursor as number) < -1 || !Array.isArray(value.records)) {
               throw new Error('DeepSeek follow did not open with the expected native session snapshot.');
             }
@@ -222,8 +210,8 @@ export class DshChatRuntime implements ChatRuntime {
             active.resolveSnapshot();
             return;
           }
-          if (isDshObject(value) && value.type === 'snapshot') throw new Error('DeepSeek unexpectedly replaced the live follow baseline.');
-          if (isDshObject(value) && value.type === 'invalidated') throw new Error('DeepSeek invalidated its live stream. Reopen this conversation to load native history.');
+          if (isRecord(value) && value.type === 'snapshot') throw new Error('DeepSeek unexpectedly replaced the live follow baseline.');
+          if (isRecord(value) && value.type === 'invalidated') throw new Error('DeepSeek invalidated its live stream. Reopen this conversation to load native history.');
           const event = readDshEvent(value);
           const chunks = normalizer.accept(value);
           if (normalizer.latestRequestId === requestId && ownTurn === null && normalizer.activeTurn !== null) {
@@ -236,7 +224,7 @@ export class DshChatRuntime implements ChatRuntime {
             active.close();
           } else if (ownTurn !== null && normalizer.activeTurn === ownTurn) {
             active.chunks.push(...chunks);
-            if (event?.type === 'assistant/message' && isDshObject(event.data.message) && typeof event.data.message.id === 'string') {
+            if (event?.type === 'assistant/message' && isRecord(event.data.message) && typeof event.data.message.id === 'string') {
               this.metadata.assistantMessageId = event.data.message.id;
             }
             if (normalizer.endedTurn === ownTurn) active.close();

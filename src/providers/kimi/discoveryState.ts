@@ -1,4 +1,4 @@
-import { sameAcpDiscoveredModels } from '../acp';
+import { cloneAcpDiscoveredModels, sameAcpDiscoveredModels } from '../acp';
 import {
   type KimiDiscoveredModel,
   normalizeKimiDiscoveredModels,
@@ -28,14 +28,10 @@ function ensureDiscoveryState(settings: Record<string, unknown>): KimiDiscoveryS
   return next;
 }
 
-function cloneDiscoveredModels(models: KimiDiscoveredModel[]): KimiDiscoveredModel[] {
-  return models.map((model) => ({ ...model }));
-}
-
 export function getKimiDiscoveryState(settings: Record<string, unknown>): KimiDiscoveryState {
   const state = ensureDiscoveryState(settings);
   return {
-    discoveredModels: cloneDiscoveredModels(state.discoveredModels),
+    discoveredModels: cloneAcpDiscoveredModels(state.discoveredModels),
   };
 }
 
@@ -53,7 +49,7 @@ export function updateKimiDiscoveryState(
     return false;
   }
 
-  state.discoveredModels = cloneDiscoveredModels(nextDiscoveredModels);
+  state.discoveredModels = cloneAcpDiscoveredModels(nextDiscoveredModels);
   return true;
 }
 

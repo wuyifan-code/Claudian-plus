@@ -826,3 +826,8 @@ export function parseCodexArguments(raw: string | undefined): Record<string, unk
     return { raw };
   }
 }
+
+/** True when a `write_stdin` call only polls output without sending characters. */
+export function isSilentWriteStdinInput(input: Record<string, unknown>): boolean {
+  return typeof input.chars !== 'string' || input.chars.length === 0;
+}

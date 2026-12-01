@@ -3,6 +3,7 @@ import type { SDKMessage, SDKResultError } from '@anthropic-ai/claude-agent-sdk'
 import type { AsyncSubagentCompletion } from '../../../core/runtime/types';
 import { extractToolResultContent } from '../../../core/tools/toolResultContent';
 import type { SDKToolUseResult, StreamChunk, UsageInfo } from '../../../core/types';
+import { asRecordOrEmpty } from '../../../utils/guards';
 import {
   CLAUDE_MODEL_TIER_PATTERN,
   type ClaudeModelTier,
@@ -12,20 +13,12 @@ import {
 import { isBlockedMessage } from '../sdk/messages';
 import type { ClaudeAsyncSubagentCompletionEvent, TransformEvent } from '../sdk/types';
 import { isDefaultClaudeModel, resolveContextWindowSize } from '../types/models';
-import { createTransformStreamState, type TransformStreamState } from './toolInputStreamState';
+import { createTransformStreamState, type ToolUseFields, type TransformStreamState } from './toolInputStreamState';
 
-type ToolUseFields = { id: string; name: string; input: Record<string, unknown> };
 type ToolResultFields = { id: string; content: string; isError?: boolean; toolUseResult?: SDKToolUseResult };
 type AsyncSubagentCompletionStatus = AsyncSubagentCompletion['status'];
 
 export { createTransformStreamState };
-
-function getToolInput(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return {};
-  }
-  return input as Record<string, unknown>;
-}
 
 function emitToolUse(parentToolUseId: string | null, fields: ToolUseFields): StreamChunk {
   if (parentToolUseId === null) {
@@ -439,7 +432,7 @@ export function* transformSDKMessage(
             yield emitToolUse(parentToolUseId, {
               id: block.id || `tool-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`,
               name: block.name || 'unknown',
-              input: getToolInput(block.input),
+              input: asRecordOrEmpty(block.input),
             });
           }
         }
@@ -541,7 +534,7 @@ export function* transformSDKMessage(
         const toolUseFields: ToolUseFields = {
           id: event.content_block.id || `tool-${Date.now()}`,
           name: event.content_block.name || 'unknown',
-          input: getToolInput(event.content_block.input),
+          input: asRecordOrEmpty(event.content_block.input),
         };
         if (typeof event.index === 'number') {
           options?.streamState?.registerToolUse(parentToolUseId, event.index, toolUseFields);

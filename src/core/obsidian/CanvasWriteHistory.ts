@@ -4,6 +4,7 @@ import {
   applyCanvasWritePlan,
   type CanvasData,
   type CanvasWritePlan,
+  cloneCanvasData,
   diffCanvasWritePlan,
   readCanvas,
   serializeCanvasData,
@@ -157,11 +158,4 @@ export class CanvasWriteHistory {
     }
     return -1;
   }
-}
-
-function cloneCanvasData(data: CanvasData): CanvasData {
-  return {
-    nodes: data.nodes.map(node => ({ ...node })),
-    edges: data.edges.map(edge => ({ ...edge })),
-  };
 }

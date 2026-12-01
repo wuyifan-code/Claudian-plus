@@ -1,4 +1,4 @@
-import type { CanvasData, CanvasWritePlan } from './canvas';
+import { type CanvasData, type CanvasWritePlan, normalizeCanvasRelativePath } from './canvas';
 import type { CanvasNeighborSuggestion } from './canvasNeighbors';
 
 export interface Box {
@@ -122,11 +122,11 @@ export function buildCanvasNeighborWritePlan(
   for (const suggestion of suggestions) {
     if (addedPaths.length >= maxSuggestions) break;
     const path = suggestion.path.trim();
-    const pathKey = normalizePath(path);
+    const pathKey = normalizeCanvasRelativePath(path);
     if (!path || seenPaths.has(pathKey)) continue;
     seenPaths.add(pathKey);
 
-    let target = workingNodes.find(node => node.type === 'file' && node.file && normalizePath(node.file) === pathKey);
+    let target = workingNodes.find(node => node.type === 'file' && node.file && normalizeCanvasRelativePath(node.file) === pathKey);
     if (!target) {
       let id = idFactory();
       while (usedNodeIds.has(id)) id = idFactory();
@@ -186,8 +186,4 @@ export function buildCanvasNeighborWritePlan(
   }
 
   return { plan: { nodeOps, edgeOps }, addedPaths };
-}
-
-function normalizePath(value: string): string {
-  return value.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
 }
