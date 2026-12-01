@@ -28,22 +28,17 @@ export interface AgentSkillSummary {
   revision: string;
 }
 
-export interface AgentSkillDocument {
-  name: string;
-  description: string;
+export interface AgentSkillDocument extends Omit<AgentSkillSummary, 'scope' | 'source'> {
   instructions: string;
   frontmatter: Record<string, unknown>;
-  directoryPath: string;
-  filePath: string;
-  revision: string;
-  /** 'vault' for skills in the vault root; 'home' for skills in the user home (~/.agents/skills/). */
+  /** 'vault' for skills in a vault root; 'home' for skills in a user home root. */
   scope?: AgentSkillScope;
   source?: AgentSkillSource;
 }
 
-export interface ResolvedAgentSkillDocument extends AgentSkillSummary {
-  instructions: string;
-  frontmatter: Record<string, unknown>;
+export interface ResolvedAgentSkillDocument extends AgentSkillDocument {
+  scope: AgentSkillScope;
+  source: AgentSkillSource;
 }
 
 export interface AgentSkillInput {

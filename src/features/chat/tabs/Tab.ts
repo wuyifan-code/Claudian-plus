@@ -589,7 +589,7 @@ export function createTab(options: TabCreateOptions): TabData {
   const initialProviderId = conversation?.providerId
     ?? (draftModel
       ? getEnabledProviderForModel(draftModel, plugin.settings)
-      : DEFAULT_CHAT_PROVIDER_ID);
+      : ProviderRegistry.resolveNewConversationProviderId(plugin.settings));
   const session = new TabSession({
     id,
     lifecycleState: isBound ? 'bound_cold' : 'blank',
@@ -1056,7 +1056,7 @@ function initializeInputToolbar(
   const blankTabUIConfigProxy = (): ProviderChatUIConfig => {
     const draftProvider = tab.draftModel
       ? getEnabledProviderForModel(tab.draftModel, plugin.settings)
-      : DEFAULT_CHAT_PROVIDER_ID;
+      : ProviderRegistry.resolveNewConversationProviderId(plugin.settings);
     const baseConfig = ProviderRegistry.getChatUIConfig(draftProvider);
     return {
       ...baseConfig,

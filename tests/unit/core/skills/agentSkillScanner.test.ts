@@ -88,4 +88,58 @@ describe('agentSkillScanner', () => {
     expect(homeHit?.instructions).toBe('Home only body');
     expect(homeHit?.scope).toBe('home');
   });
+
+  it('records a diagnostic for unreadable roots without aborting remaining sources', async () => {
+    const vault = createMemoryFiles({
+      '.agents/skills/good/SKILL.md': skillMarkdown('good', 'Healthy vault skill'),
+    });
+    const faultyVault: AgentSkillFilesLike = {
+      ...vault,
+      exists: async (target: string) => target === '.opencode/skills' || vault.exists(target),
+      listFolders: async (folder: string) => {
+        if (folder === '.opencode/skills') {
+          throw new Error('EACCES: permission denied');
+        }
+        return vault.listFolders(folder);
+      },
+    };
+
+    const result = await scanAgentSkillSources(faultyVault, null, AGENT_SKILL_SOURCES);
+    expect(result.documents.map(doc => doc.name)).toEqual(['good']);
+    expect(result.diagnostics).toContainEqual({
+      source: AGENT_SKILL_SOURCES[0],
+      directoryPath: '.opencode/skills',
+      message: 'EACCES: permission denied',
+    });
+  });
+
+  it('reports invalid directory names before missing SKILL.md on strict roots and uses direct lookup in findAgentSkillDocument', async () => {
+    const listFoldersMock = jest.fn(async (folder: string) => (
+      folder === '.agents/skills' ? ['.agents/skills/Bad Name', '.agents/skills/valid-skill'] : []
+    ));
+    const vault: AgentSkillFilesLike = {
+      exists: async (target: string) => (
+        target === '.agents/skills'
+        || target === '.agents/skills/valid-skill/SKILL.md'
+      ),
+      read: async (target: string) => {
+        if (target === '.agents/skills/valid-skill/SKILL.md') {
+          return skillMarkdown('valid-skill', 'Valid', 'Direct hit');
+        }
+        throw new Error(`Missing: ${target}`);
+      },
+      listFolders: listFoldersMock,
+    };
+
+    const scanned = await scanAgentSkillSources(vault, null, [VAULT_AGENTS_SKILL_SOURCE]);
+    expect(scanned.documents.map(doc => doc.name)).toEqual(['valid-skill']);
+    expect(scanned.diagnostics).toHaveLength(1);
+    expect(scanned.diagnostics[0].directoryPath).toBe('.agents/skills/Bad Name');
+    expect(scanned.diagnostics[0].message).not.toContain('missing SKILL.md');
+
+    listFoldersMock.mockClear();
+    const loaded = await findAgentSkillDocument(vault, null, [VAULT_AGENTS_SKILL_SOURCE], 'valid-skill');
+    expect(loaded?.instructions).toBe('Direct hit');
+    expect(listFoldersMock).not.toHaveBeenCalled();
+  });
 });

@@ -127,6 +127,37 @@ describe('AgentSkillRegistry', () => {
       registry.invalidate();
       expect(listener).toHaveBeenCalledTimes(1);
     });
+
+    it('does not populate cache from an in-flight scan invalidated before completion', async () => {
+      const adapter = createMockAdapter({
+        '.opencode/skills/git-release/SKILL.md': skillMarkdown('git-release', 'v1'),
+      });
+      let resolveFirstRead!: (value: string) => void;
+      const firstReadStarted = new Promise<void>((resolve) => {
+        (adapter.read as jest.Mock).mockImplementationOnce(() => {
+          resolve();
+          return new Promise<string>((res) => {
+            resolveFirstRead = res;
+          });
+        });
+      });
+
+      const registry = createAgentSkillRegistry(adapter);
+      const firstPromise = registry.snapshot();
+      await firstReadStarted;
+
+      // Invalidate while the first scan is still in flight
+      registry.invalidate();
+      (adapter.read as jest.Mock).mockResolvedValue(skillMarkdown('git-release', 'v2'));
+
+      resolveFirstRead(skillMarkdown('git-release', 'v1'));
+      const first = await firstPromise;
+      const second = await registry.snapshot();
+
+      expect(first.skills[0].description).toBe('v1');
+      expect(second.skills[0].description).toBe('v2');
+      expect(second.revision).not.toBe(first.revision);
+    });
   });
 
   describe('load', () => {

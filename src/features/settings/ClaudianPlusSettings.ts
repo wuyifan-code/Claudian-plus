@@ -1,5 +1,5 @@
 import type { App, Plugin } from 'obsidian';
-import { Notice, PluginSettingTab, setIcon } from 'obsidian';
+import { PluginSettingTab, setIcon } from 'obsidian';
 
 import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspaceRegistry';
@@ -67,9 +67,6 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
       restartServiceForPromptChange: () => this.restartServiceForPromptChange(),
       renderCustomContextLimits: (container, providerId) =>
         renderCustomContextLimits(container, this.sectionContext, providerId),
-      notify: (message) => {
-        new Notice(message);
-      },
     };
   }
 
@@ -504,7 +501,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
       const message = error instanceof Error ? error.message : 'Unknown error';
       targetEl.createDiv({
         cls: 'claudian-plus-setting-validation claudian-plus-setting-validation-error',
-        text: t('settings.providersOverview.loadFailed', { message }),
+        text: t('settings.providersOverview.loadFailed', { error: message }),
       });
     }
   }

@@ -192,6 +192,7 @@ jest.mock('obsidian', () => {
   };
 });
 
+import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
 import * as ApprovalManager from '@/core/security/ApprovalManager';
 import type { FeatureHost } from '@/features/FeatureHost';
 import { ClaudianPlusSettingTab } from '@/features/settings/ClaudianPlusSettings';
@@ -454,5 +455,24 @@ describe('ClaudianPlusSettingTab performance and bug fixes', () => {
     expect(plugin.mutateSettings).toHaveBeenCalledTimes(2);
     expect(plugin.settings.maxTabs).toBe(7);
     expect(plugin.settings.settingsLastCategory).toBe('appearance');
+  });
+
+  it('interpolates the error message when a provider subpage fails to initialize', async () => {
+    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockRejectedValueOnce(
+      new Error('CLI binary crashed'),
+    );
+
+    const container = createMockEl();
+    Object.defineProperty(tab, 'containerEl', { value: container });
+    tab.display();
+    tab.selectCategory('providers:codex');
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const errorEl = container.querySelector('.claudian-plus-setting-validation-error');
+    expect(errorEl).not.toBeNull();
+    expect(errorEl?.textContent).toContain('CLI binary crashed');
+    expect(errorEl?.textContent).not.toContain('{error}');
   });
 });

@@ -8,6 +8,7 @@ import type {
   ResolvedAgentSkillDocument,
 } from './AgentSkill';
 import { AgentSkillCodecError, parseAgentSkillMarkdown } from './AgentSkillCodec';
+import { validateAgentSkillName } from './validateAgentSkill';
 
 export const AGENT_SKILLS_ROOT = '.agents/skills';
 export const AGENT_SKILL_FILENAME = 'SKILL.md';
@@ -36,6 +37,10 @@ export const AGENT_SKILL_SOURCES: readonly AgentSkillSource[] = [
   { kind: 'home-codex', rootPath: '.codex/skills', scope: 'home', strictDirectoryName: false },
   HOME_AGENTS_SKILL_SOURCE,
 ];
+
+function normalizePosixPath(value: string): string {
+  return value.replace(/\\/g, '/');
+}
 
 export function hashAgentSkillContent(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
@@ -80,16 +85,19 @@ export async function readAgentSkillPackage(
   files: AgentSkillFilesLike,
   source: AgentSkillSource,
   folderName: string,
-): Promise<{ skill: ResolvedAgentSkillDocument; raw: string }> {
+): Promise<ResolvedAgentSkillDocument> {
+  if (source.strictDirectoryName) {
+    const nameError = validateAgentSkillName(folderName);
+    if (nameError) {
+      throw new AgentSkillCodecError(nameError);
+    }
+  }
   const filePath = getAgentSkillFilePath(source.rootPath, folderName);
   if (!(await files.exists(filePath))) {
     throw new AgentSkillCodecError(`Skill package "${folderName}" is missing ${AGENT_SKILL_FILENAME}`);
   }
   const raw = await files.read(filePath);
-  return {
-    skill: parseAgentSkillDocument(source, folderName, raw),
-    raw,
-  };
+  return parseAgentSkillDocument(source, folderName, raw);
 }
 
 async function listDirectSkillFolders(
@@ -99,9 +107,11 @@ async function listDirectSkillFolders(
   if (!files || !(await files.exists(rootPath))) {
     return [];
   }
+  const normalizedRoot = normalizePosixPath(rootPath);
   const listing = await files.listFolders(rootPath);
   return listing
-    .filter(folder => path.posix.dirname(folder) === rootPath)
+    .map(normalizePosixPath)
+    .filter(folder => path.posix.dirname(folder) === normalizedRoot)
     .sort((left, right) => left.localeCompare(right));
 }
 
@@ -119,15 +129,26 @@ export async function scanAgentSkillSources(
 
   for (const source of sources) {
     const files = source.scope === 'home' ? homeFiles : vaultFiles;
-    const directPackages = await listDirectSkillFolders(files, source.rootPath);
-    if (directPackages.length === 0 || !files) {
+    if (!files) {
+      continue;
+    }
+
+    let directPackages: string[];
+    try {
+      directPackages = await listDirectSkillFolders(files, source.rootPath);
+    } catch (error) {
+      diagnostics.push({
+        source,
+        directoryPath: source.rootPath,
+        message: error instanceof Error ? error.message : 'Could not scan skill root',
+      });
       continue;
     }
 
     for (const directoryPath of directPackages) {
       const folderName = path.posix.basename(directoryPath);
       try {
-        const { skill } = await readAgentSkillPackage(files, source, folderName);
+        const skill = await readAgentSkillPackage(files, source, folderName);
         if (seenNames.has(skill.name)) {
           continue;
         }
@@ -145,8 +166,8 @@ export async function scanAgentSkillSources(
 
   documents.sort((left, right) => left.name.localeCompare(right.name));
   diagnostics.sort((left, right) => (
-    left.source.kind.localeCompare(right.source.kind)
-    || left.directoryPath.localeCompare(right.directoryPath)
+    left.directoryPath.localeCompare(right.directoryPath)
+    || left.source.kind.localeCompare(right.source.kind)
     || left.message.localeCompare(right.message)
   ));
   return { documents, diagnostics };
@@ -158,17 +179,40 @@ export async function findAgentSkillDocument(
   sources: readonly AgentSkillSource[],
   name: string,
 ): Promise<ResolvedAgentSkillDocument | null> {
+  const isStrictName = validateAgentSkillName(name) === null;
+
   for (const source of sources) {
     const files = source.scope === 'home' ? homeFiles : vaultFiles;
-    const directPackages = await listDirectSkillFolders(files, source.rootPath);
-    if (directPackages.length === 0 || !files) {
+    if (!files) {
+      continue;
+    }
+
+    if (source.strictDirectoryName) {
+      if (!isStrictName) {
+        continue;
+      }
+      try {
+        const skill = await readAgentSkillPackage(files, source, name);
+        if (skill.name === name) {
+          return skill;
+        }
+      } catch {
+        continue;
+      }
+      continue;
+    }
+
+    let directPackages: string[];
+    try {
+      directPackages = await listDirectSkillFolders(files, source.rootPath);
+    } catch {
       continue;
     }
 
     for (const directoryPath of directPackages) {
       const folderName = path.posix.basename(directoryPath);
       try {
-        const { skill } = await readAgentSkillPackage(files, source, folderName);
+        const skill = await readAgentSkillPackage(files, source, folderName);
         if (skill.name === name) {
           return skill;
         }

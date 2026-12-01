@@ -153,4 +153,23 @@ describe('locale files', () => {
       'Hide specific commands and skills from the dropdown. Useful for hiding Claude Code entries that are not relevant to Claudian Plus. Enter names without the leading slash, one per line.',
     );
   });
+
+  it('keeps interpolation placeholders aligned across all locales', () => {
+    const extractPlaceholders = (text: string): string[] => (
+      [...(text.match(/\{[a-zA-Z0-9_]+\}/g) ?? [])].sort()
+    );
+
+    for (const [localeName, translations] of Object.entries(locales)) {
+      const flattened = flattenTranslations(translations as unknown as TranslationTree);
+      for (const [key, englishValue] of Object.entries(english)) {
+        const expected = extractPlaceholders(englishValue);
+        const actual = extractPlaceholders(flattened[key] ?? '');
+        expect({ localeName, key, placeholders: actual }).toEqual({
+          localeName,
+          key,
+          placeholders: expected,
+        });
+      }
+    }
+  });
 });

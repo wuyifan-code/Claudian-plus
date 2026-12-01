@@ -18,5 +18,4 @@ export interface SettingsSectionContext {
   setRefreshTitleModelOptions(fn: (() => void) | null): void;
   restartServiceForPromptChange(): Promise<void>;
   renderCustomContextLimits(container: HTMLElement, providerId?: ProviderId): void;
-  notify(message: string): void;
 }

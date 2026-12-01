@@ -18,9 +18,6 @@ import {
 
 export { AGENT_SKILL_SOURCES } from './agentSkillScanner';
 export type {
-  ResolvedAgentSkillDiagnostic as AgentSkillRegistryDiagnostic,
-  ResolvedAgentSkillDocument as AgentSkillRegistryDocument,
-  AgentSkillFilesLike as AgentSkillRepositoryLike,
   AgentSkillSource,
   AgentSkillSourceKind,
   AgentSkillSummary,
@@ -76,6 +73,7 @@ function toSummary(document: ResolvedAgentSkillDocument): AgentSkillSummary {
  */
 export class AgentSkillRegistry {
   private cache: RegistryCache | null = null;
+  private invalidationEpoch = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -91,6 +89,7 @@ export class AgentSkillRegistry {
   }
 
   invalidate(): void {
+    this.invalidationEpoch += 1;
     this.cache = null;
     for (const listener of this.listeners) {
       try {
@@ -107,6 +106,7 @@ export class AgentSkillRegistry {
       return cached.snapshot;
     }
 
+    const epoch = this.invalidationEpoch;
     const { documents, diagnostics } = await scanAgentSkillSources(
       this.files,
       this.homeFiles,
@@ -120,7 +120,9 @@ export class AgentSkillRegistry {
       skills,
       diagnostics,
     };
-    this.cache = { revision, snapshot };
+    if (this.invalidationEpoch === epoch) {
+      this.cache = { revision, snapshot };
+    }
     return snapshot;
   }
 

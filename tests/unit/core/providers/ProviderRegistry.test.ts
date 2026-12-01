@@ -316,6 +316,45 @@ describe('ProviderRegistry', () => {
     expect(ProviderRegistry.resolveDefaultChatProviderId(settings)).toBe('claude');
   });
 
+  it('resolves new conversation providers from enabled defaultChatProviderId before settingsProvider', () => {
+    // Explicit enabled default takes precedence over settingsProvider (including trimmed whitespace)
+    expect(
+      ProviderRegistry.resolveNewConversationProviderId(
+        createFreshInstallSettings({ defaultChatProviderId: ' claude ' }),
+      ),
+    ).toBe('claude');
+
+    // Empty default falls back to enabled settingsProvider
+    expect(
+      ProviderRegistry.resolveNewConversationProviderId(createFreshInstallSettings()),
+    ).toBe('codex');
+
+    // Disabled or unregistered defaultChatProviderId falls back to enabled settingsProvider instead of shadowing it
+    expect(
+      ProviderRegistry.resolveNewConversationProviderId({
+        defaultChatProviderId: 'kimi',
+        settingsProvider: 'codex',
+        providerConfigs: {
+          codex: { enabled: true },
+          kimi: { enabled: false },
+        },
+      }),
+    ).toBe('codex');
+
+    expect(
+      ProviderRegistry.resolveNewConversationProviderId({
+        defaultChatProviderId: 'nonexistent-provider',
+        settingsProvider: 'codex',
+        providerConfigs: {
+          codex: { enabled: true },
+        },
+      }),
+    ).toBe('codex');
+
+    // Empty settings resolve to default enabled provider
+    expect(ProviderRegistry.resolveNewConversationProviderId({})).toBe('claude');
+  });
+
   it('routes fresh-install conversation defaults to the enabled owning provider', () => {
     // Blank tabs derive the conversation provider from the draft model. The
     // enhanced default model (mirrors ENHANCED_DEFAULT_CODEX_MODEL) is

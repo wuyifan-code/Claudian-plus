@@ -324,7 +324,11 @@ export default class ClaudianPlusPlugin extends Plugin {
           if (!(ctx instanceof MarkdownView)) return false;
           if (!checking) {
             const runnerFactory = () => {
-              const providerId = ProviderRegistry.resolveDefaultChatProviderId(this.settings) ?? 'codex';
+              const preferredProviderId = ProviderRegistry.resolveNewConversationProviderId(this.settings);
+              const providerId = ProviderRegistry.resolveAuxQueryProviderId(
+                this.settings,
+                preferredProviderId,
+              ) ?? preferredProviderId;
               return ProviderRegistry.createAuxQueryRunner(this, providerId);
             };
             const service = new InlineEditService(runnerFactory);

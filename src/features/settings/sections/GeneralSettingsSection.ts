@@ -12,6 +12,7 @@ import {
 import { VaultFileAdapter } from '../../../core/storage/VaultFileAdapter';
 import { getAvailableLocales, getLocaleDisplayName, setLocale, t } from '../../../i18n/i18n';
 import type { Locale } from '../../../i18n/types';
+import { feedbackBus } from '../../../shared/feedback/FeedbackBus';
 import { CHAT_FONT_SIZE_OPTIONS, normalizeChatFontSize } from '../../chat/ui/chatFontSize';
 import type { SettingsSectionContext } from './types';
 
@@ -399,7 +400,11 @@ function renderSecuritySection(container: HTMLElement, ctx: SettingsSectionConte
           removeBtn.addEventListener('click', () => {
             void (async () => {
               await removeApprovedActionRule(adapter, rule.raw);
-              ctx.notify(t('settings.security.approvedActions.removed', { rule: rule.raw }));
+              feedbackBus.info(
+                'settings.approvedActions.removed',
+                t('settings.security.approvedActions.removed', { rule: rule.raw }),
+                { scope: 'settings' },
+              );
               await refreshApprovedActionsList();
             })();
           });
@@ -414,7 +419,11 @@ function renderSecuritySection(container: HTMLElement, ctx: SettingsSectionConte
               .setWarning()
               .onClick(async () => {
                 await clearAllApprovedActionRules(adapter);
-                ctx.notify(t('settings.security.approvedActions.clearedAll'));
+                feedbackBus.info(
+                  'settings.approvedActions.cleared',
+                  t('settings.security.approvedActions.clearedAll'),
+                  { scope: 'settings' },
+                );
                 await refreshApprovedActionsList();
               })
           );

@@ -21,7 +21,7 @@
 ## Localization & Feedback Rules
 
 - All settings copy must use 10-locale `t(...)` keys from `src/i18n/locales/*.json`. Do not reintroduce ad-hoc bilingual helpers such as `featureCopy`.
-- Category renderers under `sections/` must not call `new Notice(` directly; use `ctx.notify(...)` or `feedbackBus`.
+- `ClaudianPlusSettings.ts` and `sections/` must not call `new Notice(` directly; emit user notifications through `feedbackBus` with `{ scope: 'settings' }`.
 
 ## Provider Boundary
 

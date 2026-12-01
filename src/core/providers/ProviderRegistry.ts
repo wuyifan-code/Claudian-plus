@@ -218,19 +218,22 @@ export class ProviderRegistry {
     }
   }
 
+  private static isRegisteredAndEnabled(
+    providerId: ProviderId,
+    settings: Record<string, unknown>,
+  ): boolean {
+    return this.getRegisteredProviderIds().includes(providerId) && this.isEnabled(providerId, settings);
+  }
+
   static resolveSettingsProviderId(settings: Record<string, unknown>): ProviderId {
-    const current = settings.settingsProvider;
-    if (typeof current === 'string') {
-      const currentProvider = current;
-      if (
-        this.getRegisteredProviderIds().includes(currentProvider)
-        && this.isEnabled(currentProvider, settings)
-      ) {
-        return currentProvider;
-      }
+    const current = typeof settings.settingsProvider === 'string'
+      ? settings.settingsProvider.trim()
+      : '';
+    if (current && this.isRegisteredAndEnabled(current, settings)) {
+      return current;
     }
 
-    if (this.isEnabled(DEFAULT_CHAT_PROVIDER_ID, settings)) {
+    if (this.isRegisteredAndEnabled(DEFAULT_CHAT_PROVIDER_ID, settings)) {
       return DEFAULT_CHAT_PROVIDER_ID;
     }
 
@@ -238,19 +241,18 @@ export class ProviderRegistry {
   }
 
   static resolveDefaultChatProviderId(settings: Record<string, unknown>): ProviderId | null {
-    const configured = settings.defaultChatProviderId;
-    if (typeof configured !== 'string' || !configured.trim()) {
+    const configured = typeof settings.defaultChatProviderId === 'string'
+      ? settings.defaultChatProviderId.trim()
+      : '';
+    if (!configured) {
       return null;
     }
 
-    if (
-      this.getRegisteredProviderIds().includes(configured)
-      && this.isEnabled(configured, settings)
-    ) {
+    if (this.isRegisteredAndEnabled(configured, settings)) {
       return configured;
     }
 
-    if (this.isEnabled(DEFAULT_CHAT_PROVIDER_ID, settings)) {
+    if (this.isRegisteredAndEnabled(DEFAULT_CHAT_PROVIDER_ID, settings)) {
       return DEFAULT_CHAT_PROVIDER_ID;
     }
 
@@ -259,11 +261,18 @@ export class ProviderRegistry {
 
   /**
    * Resolves the provider for a newly created conversation when no explicit
-   * providerId was supplied: configured default chat provider first, otherwise
-   * the active enabled settings provider.
+   * providerId was supplied: configured enabled default chat provider first,
+   * otherwise the active enabled settings provider.
    */
   static resolveNewConversationProviderId(settings: Record<string, unknown>): ProviderId {
-    return this.resolveDefaultChatProviderId(settings) ?? this.resolveSettingsProviderId(settings);
+    const configured = typeof settings.defaultChatProviderId === 'string'
+      ? settings.defaultChatProviderId.trim()
+      : '';
+    if (configured && this.isRegisteredAndEnabled(configured, settings)) {
+      return configured;
+    }
+
+    return this.resolveSettingsProviderId(settings);
   }
 
   static resolveProviderForModel(

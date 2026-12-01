@@ -2,7 +2,6 @@
   "version": "3.2.7",
   "notices": {
     "src/app/storage/SharedStorageService.ts": 1,
-    "src/features/settings/ClaudianPlusSettings.ts": 1,
     "src/features/settings/WorkspaceResourcesSettings.ts": 5,
     "src/main.ts": 24,
     "src/providers/antigravity/ui/AntigravitySettingsTab.ts": 2,

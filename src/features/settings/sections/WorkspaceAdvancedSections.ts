@@ -9,6 +9,7 @@ import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { ProviderId } from '../../../core/providers/types';
 import { t } from '../../../i18n/i18n';
 import type { TranslationKey } from '../../../i18n/types';
+import { feedbackBus } from '../../../shared/feedback/FeedbackBus';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { formatContextLimit, parseContextLimit, parseEnvironmentVariables } from '../../../utils/env';
 import { buildNavMappingText, parseNavMappings } from '../keyboardNavigation';
@@ -264,21 +265,26 @@ export function renderAdvancedSettingsCategory(
     .setName(t('settings.navMappings.name'))
     .setDesc(t('settings.navMappings.desc'))
     .addTextArea((text) => {
-      let pendingValue = buildNavMappingText(ctx.plugin.settings.keyboardNavigation);
-      let saveTimeout: number | null = null;
+      let lastSavedValue = buildNavMappingText(ctx.plugin.settings.keyboardNavigation);
+      let pendingValue = lastSavedValue;
 
       const commitValue = async (showError: boolean): Promise<void> => {
-        if (saveTimeout !== null) {
-          window.clearTimeout(saveTimeout);
-          saveTimeout = null;
+        if (!showError && pendingValue === lastSavedValue) {
+          return;
         }
 
         const result = parseNavMappings(pendingValue);
         if (!result.settings) {
           if (showError) {
-            ctx.notify(`${t('common.error')}: ${result.error}`);
-            pendingValue = buildNavMappingText(ctx.plugin.settings.keyboardNavigation);
-            text.setValue(pendingValue);
+            feedbackBus.emit({
+              key: 'settings.navMappings.invalid',
+              level: 'error',
+              kind: 'info',
+              title: `${t('common.error')}: ${result.error}`,
+              scope: 'settings',
+            });
+            pendingValue = lastSavedValue;
+            text.setValue(lastSavedValue);
           }
           return;
         }
@@ -288,17 +294,9 @@ export function renderAdvancedSettingsCategory(
           settings.keyboardNavigation.scrollDownKey = result.settings!.scrollDown;
           settings.keyboardNavigation.focusInputKey = result.settings!.focusInput;
         });
-        pendingValue = buildNavMappingText(ctx.plugin.settings.keyboardNavigation);
-        text.setValue(pendingValue);
-      };
-
-      const scheduleSave = (): void => {
-        if (saveTimeout !== null) {
-          window.clearTimeout(saveTimeout);
-        }
-        saveTimeout = window.setTimeout(() => {
-          void commitValue(false);
-        }, 500);
+        lastSavedValue = buildNavMappingText(ctx.plugin.settings.keyboardNavigation);
+        pendingValue = lastSavedValue;
+        text.setValue(lastSavedValue);
       };
 
       text
@@ -306,7 +304,7 @@ export function renderAdvancedSettingsCategory(
         .setValue(pendingValue)
         .onChange((value) => {
           pendingValue = value;
-          scheduleSave();
+          ctx.scheduleDebouncedSave('navMappings', () => commitValue(false), 500);
         });
 
       text.inputEl.rows = 3;

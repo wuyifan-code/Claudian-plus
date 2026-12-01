@@ -24,9 +24,6 @@ import {
 
 export { AGENT_SKILLS_ROOT } from './agentSkillScanner';
 
-/** Filesystem surface needed to scan the home-level skill root. */
-export type HomeSkillFiles = AgentSkillFilesLike;
-
 const REPOSITORY_SOURCES = [VAULT_AGENTS_SKILL_SOURCE, HOME_AGENTS_SKILL_SOURCE] as const;
 
 export class AgentSkillRepositoryError extends Error {
@@ -63,7 +60,7 @@ export class AgentSkillRepository {
 
   constructor(
     private readonly files: VaultFileAdapter,
-    private readonly homeFiles?: HomeSkillFiles | null,
+    private readonly homeFiles?: AgentSkillFilesLike | null,
   ) {}
 
   async list(): Promise<AgentSkillListResult> {
@@ -157,8 +154,7 @@ export class AgentSkillRepository {
     if (!(await this.files.exists(directoryPath))) {
       throw new AgentSkillRepositoryError(`Skill package "${name}" does not exist`);
     }
-    const { skill } = await readAgentSkillPackage(this.files, VAULT_AGENTS_SKILL_SOURCE, name);
-    return skill;
+    return readAgentSkillPackage(this.files, VAULT_AGENTS_SKILL_SOURCE, name);
   }
 
   private withMutation<T>(operation: () => Promise<T>): Promise<T> {
