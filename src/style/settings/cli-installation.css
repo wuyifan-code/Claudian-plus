@@ -186,6 +186,8 @@
   animation: claudian-plus-spin 0.9s linear infinite;
 }
 
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-enablement .setting-item:not(.setting-item-heading),
+.claudian-plus-settings .claudian-plus-cli-installation-enablement .setting-item:not(.setting-item-heading),
 .claudian-plus-cli-installation-enablement .setting-item {
   border: none !important;
   border-radius: 0 !important;
@@ -193,15 +195,24 @@
   background: transparent !important;
   margin: 0 !important;
   padding: 0 !important;
+  gap: 0 !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-enablement .setting-item:not(.setting-item-heading):hover,
+.claudian-plus-settings .claudian-plus-cli-installation-enablement .setting-item:not(.setting-item-heading):hover {
+  border: none !important;
+  background: transparent !important;
 }
 
 .claudian-plus-cli-installation-enablement .setting-item-info {
   display: none !important;
 }
 
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-enablement .setting-item-control,
 .claudian-plus-cli-installation-enablement .setting-item-control {
   max-width: none !important;
   padding: 0 !important;
+  margin: 0 !important;
 }
 
 .claudian-plus-cli-installation-body {
@@ -235,6 +246,8 @@
   user-select: text;
 }
 
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading),
+.claudian-plus-settings .claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading),
 .claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading) {
   border: none !important;
   border-radius: 0 !important;
@@ -244,9 +257,53 @@
   padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg) !important;
 }
 
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-body > .setting-item:not(.setting-item-heading),
+.claudian-plus-settings .claudian-plus-cli-installation-body > .setting-item:not(.setting-item-heading),
+.claudian-plus-cli-installation-body > .setting-item:not(.setting-item-heading) {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: var(--claudian-plus-space-sm) !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading):hover,
+.claudian-plus-settings .claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading):hover {
+  border: none !important;
+  background: transparent !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-body > .setting-item > .setting-item-info,
+.claudian-plus-settings .claudian-plus-cli-installation-body > .setting-item > .setting-item-info {
+  max-width: none !important;
+  padding-right: 0 !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-body > .setting-item > .setting-item-control,
+.claudian-plus-settings .claudian-plus-cli-installation-body > .setting-item > .setting-item-control {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  justify-content: flex-start !important;
+}
+
+.claudian-plus-cli-installation-body > .setting-item > .setting-item-control input[type="text"],
+.claudian-plus-cli-installation-body .claudian-plus-settings-cli-path-input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  font-family: var(--font-monospace) !important;
+}
+
+.claudian-plus-cli-installation-body > .setting-item > .setting-item-control button {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading) + .setting-item:not(.setting-item-heading),
+body.obsidian-app .claudian-plus-settings .claudian-plus-cli-installation-details > .setting-item:not(.setting-item-heading),
 .claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading) + .setting-item:not(.setting-item-heading),
 .claudian-plus-cli-installation-details > .setting-item:not(.setting-item-heading) {
   border-top: 1px solid var(--background-modifier-border) !important;
+  margin-bottom: 0 !important;
 }
 
 .claudian-plus-cli-installation-body .claudian-plus-cli-path-validation {

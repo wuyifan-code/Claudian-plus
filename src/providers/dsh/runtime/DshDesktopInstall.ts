@@ -26,8 +26,14 @@ export interface DshDesktopInstall {
 }
 
 function isMissing(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  return code === 'ENOENT' || code === 'ENOTDIR';
+  const candidate = error as (NodeJS.ErrnoException & { message?: string }) | undefined;
+  const code = candidate?.code;
+  if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'INVALID_PACKAGE') {
+    return true;
+  }
+  // Electron's patched ASAR fs throws "Invalid package ..." when probing a
+  // non-existent `app.asar/...` path without setting ENOENT.
+  return typeof candidate?.message === 'string' && candidate.message.includes('Invalid package');
 }
 
 async function isFile(path: string): Promise<boolean> {
@@ -59,6 +65,7 @@ function desktopExecutables(root: string, platform: NodeJS.Platform): string[] {
 
 async function inspectRoot(root: string, platform: NodeJS.Platform): Promise<DshDesktopInstall | null> {
   const resources = desktopResources(root, platform);
+  if (!await isDirectory(resources)) return null;
   const runtimeDir = join(resources, 'app.asar', 'dsh');
   const entry = join(runtimeDir, ...HOST_ENTRY);
   if (!await isFile(entry)) return null;

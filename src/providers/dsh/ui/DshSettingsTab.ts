@@ -34,6 +34,25 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
       context.refreshModelSelectors();
     };
 
+    const safeInspectDesktop = async (input: string) => {
+      if (typeof inspectDshDesktopInstall !== 'function') {
+        return null;
+      }
+      try {
+        return await inspectDshDesktopInstall(input);
+      } catch {
+        return null;
+      }
+    };
+
+    const safeDetectDesktop = async () => {
+      try {
+        return await detectDshDesktopInstall();
+      } catch {
+        return null;
+      }
+    };
+
     renderCliInstallationCard({
       container,
       cliName: 'DeepSeek Harness',
@@ -66,9 +85,7 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
           if (detectedDesktopRoot && normalized === detectedDesktopRoot) {
             return detectedDesktopRoot;
           }
-          const desktop = typeof inspectDshDesktopInstall === 'function'
-            ? await inspectDshDesktopInstall(normalized)
-            : null;
+          const desktop = await safeInspectDesktop(normalized);
           if (desktop) return desktop.root;
           try {
             await resolveDshNodeEntry(normalized);
@@ -79,7 +96,7 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
         },
         detectCli: async () => {
           const env = getRuntimeEnvironmentVariables(settings, 'dsh');
-          const install = await detectDshDesktopInstall();
+          const install = await safeDetectDesktop();
           if (install) {
             detectedDesktopRoot = install.root;
             feedbackBus.success(
@@ -105,9 +122,7 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
         const env = getRuntimeEnvironmentVariables(settings, 'dsh');
         const configuredPath = (latest.cliPathsByHost[getHostnameKey()] ?? latest.cliPath).trim();
         if (configuredPath) {
-          const desktop = typeof inspectDshDesktopInstall === 'function'
-            ? await inspectDshDesktopInstall(configuredPath)
-            : null;
+          const desktop = await safeInspectDesktop(configuredPath);
           if (desktop) {
             return inspectCliInstallation({
               resolvePath: () => desktop.root,
@@ -132,7 +147,7 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
           });
         }
 
-        const desktop = await detectDshDesktopInstall();
+        const desktop = await safeDetectDesktop();
         if (desktop) {
           return inspectCliInstallation({
             resolvePath: () => desktop.root,

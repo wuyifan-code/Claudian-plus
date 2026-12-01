@@ -77,4 +77,12 @@ describe('DeepSeek Harness Desktop installation discovery', () => {
     ].join('\r\n');
     expect(parseRegistryInstallLocations(output)).toEqual(['D:\\Qoder\\DSH']);
   });
+
+  it('returns null cleanly for an npm dsh.cmd shim without Desktop resources', async () => {
+    const npmDir = join(directory, 'npm');
+    await mkdir(npmDir, { recursive: true });
+    const cmdShim = join(npmDir, 'dsh.cmd');
+    await writeFile(cmdShim, '@ECHO off\r\nnode "%~dp0\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js" %*\r\n');
+    expect(await inspectDshDesktopInstall(cmdShim, 'win32')).toBeNull();
+  });
 });

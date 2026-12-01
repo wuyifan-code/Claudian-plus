@@ -42,7 +42,12 @@ class DshCliResolver implements ProviderCliResolver {
     const configured = hostnamePath || legacyPath;
     let resolved: string | null;
     if (configured) {
-      const desktop = await inspectDshDesktopInstall(configured);
+      let desktop;
+      try {
+        desktop = await inspectDshDesktopInstall(configured);
+      } catch {
+        desktop = null;
+      }
       if (desktop) {
         resolved = desktop.root;
       } else {
@@ -53,7 +58,12 @@ class DshCliResolver implements ProviderCliResolver {
         }
       }
     } else {
-      const desktop = await detectDshDesktopInstall(env);
+      let desktop;
+      try {
+        desktop = await detectDshDesktopInstall(env);
+      } catch {
+        desktop = null;
+      }
       resolved = desktop?.root ?? findCliBinaryPath('dsh', customEnv.PATH);
     }
 
