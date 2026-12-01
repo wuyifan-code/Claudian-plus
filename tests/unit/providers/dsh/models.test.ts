@@ -102,4 +102,28 @@ describe('DeepSeek Harness model projection', () => {
     dshChatUIConfig.applyModelDefaults('dsh/native/one', settings);
     expect(settings).toMatchObject({ effortLevel: 'high' });
   });
+
+  it('remembers per-model reasoning preferences across models with disjoint effort sets', () => {
+    const deepseekId = encodeDshModelId('deepseek-account', 'deepseek-flash');
+    const qwenId = encodeDshModelId('aliyun', 'qwen3.8-flash');
+    const settings: Record<string, unknown> = {
+      providerConfigs: {
+        dsh: {
+          models: [
+            { provider: 'deepseek-account', model: 'deepseek-flash', label: 'DeepSeek Flash', reasoning: ['off', 'low', 'high', 'max'], defaultReasoning: 'high' },
+            { provider: 'aliyun', model: 'qwen3.8-flash', label: 'Qwen 3.8 Flash', reasoning: ['off', 'low', 'medium', 'high', 'xhigh'] },
+          ],
+        },
+      },
+    };
+
+    dshChatUIConfig.applyReasoningSelection?.(deepseekId, 'max', settings);
+    dshChatUIConfig.applyReasoningSelection?.(qwenId, 'xhigh', settings);
+
+    dshChatUIConfig.applyModelProjectionDefaults?.(deepseekId, settings);
+    expect(settings.effortLevel).toBe('max');
+
+    dshChatUIConfig.applyModelProjectionDefaults?.(qwenId, settings);
+    expect(settings.effortLevel).toBe('xhigh');
+  });
 });

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { formatAmbientContextXml } from '../../../core/context/ambientFormatter';
 import { prependSystemContext } from '../../../core/prompt/injectedContext';
+import { getProviderSettingsSnapshotWithModel } from '../../../core/providers/conversationModel';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type { ChatRuntime } from '../../../core/runtime/ChatRuntime';
@@ -254,16 +255,41 @@ export class DshChatRuntime implements ChatRuntime {
   }
 
   private async selectModel(override?: string): Promise<void> {
-    const settings = this.plugin.settings;
-    const config = getDshProviderSettings(settings);
-    const selected = override ?? this.selectedModel ?? (typeof settings.model === 'string' && settings.model.startsWith('dsh/') ? settings.model : null) ?? config.selectedModel ?? DSH_DEFAULT_MODEL_ID;
+    const rawSettings = this.plugin.settings;
+    const config = getDshProviderSettings(rawSettings);
+    // Project through the provider settings coordinator so cross-provider
+    // top-level effortLevel values (e.g. Antigravity's xhigh) never bleed into
+    // DeepSeek Harness and per-model effort ladders stay aligned with the toolbar.
+    const snapshot = getProviderSettingsSnapshotWithModel(
+      rawSettings,
+      this.providerId,
+      override ?? this.selectedModel,
+    );
+    const selected = override
+      ?? this.selectedModel
+      ?? (typeof snapshot.model === 'string' && snapshot.model.startsWith('dsh/') ? snapshot.model : null)
+      ?? config.selectedModel
+      ?? DSH_DEFAULT_MODEL_ID;
     if (selected === DSH_DEFAULT_MODEL_ID) return;
     const model = decodeDshModelId(selected);
     const catalog = model && config.models.find(candidate => candidate.provider === model.provider && candidate.model === model.model);
     if (!model || !catalog) throw new Error('The selected DeepSeek model is absent from the native catalog. Refresh models and select an available model.');
-    const effort = typeof settings.effortLevel === 'string' ? settings.effortLevel : '';
-    if (effort && !catalog.reasoning?.includes(effort)) throw new Error('The selected DeepSeek reasoning effort is unavailable for this native model.');
-    await this.lease!.client.call('session/selectModel', { request: { sessionId: this.sessionId, ...model, ...(effort ? { reasoningEffort: effort } : {}) } });
+    const allowedEfforts = catalog.reasoning ?? [];
+    const candidateEffort = typeof snapshot.effortLevel === 'string' ? snapshot.effortLevel : '';
+    const effort = allowedEfforts.length === 0
+      ? ''
+      : (allowedEfforts.includes(candidateEffort)
+          ? candidateEffort
+          : (catalog.defaultReasoning && allowedEfforts.includes(catalog.defaultReasoning)
+              ? catalog.defaultReasoning
+              : allowedEfforts[0]));
+    await this.lease!.client.call('session/selectModel', {
+      request: {
+        sessionId: this.sessionId,
+        ...model,
+        ...(effort ? { reasoningEffort: effort } : {}),
+      },
+    });
   }
 
   private async handleInteraction({ event, request, signal }: Parameters<DshEventHandler>[0]): Promise<DshEventOutcome> {

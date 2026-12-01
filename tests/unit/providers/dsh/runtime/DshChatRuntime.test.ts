@@ -92,19 +92,63 @@ describe('DshChatRuntime native lifecycle', () => {
     f.runtime.cleanup();
   });
 
-  test('validates catalog model and reasoning before submission', async () => {
+  test('validates catalog model and projects DSH reasoning effort without cross-provider bleed', async () => {
     const f = fixture();
-    const selected = encodeDshModelId('provider', 'model');
-    Object.assign(f.plugin.settings, { model: selected, effortLevel: 'wrong' });
-    Object.assign((f.plugin.settings.providerConfigs as Record<string, Record<string, unknown>>).dsh, { models: [{ provider: 'provider', model: 'model', label: 'Model', reasoning: ['high'] }] });
-    expect(await f.collect()).toEqual([expect.objectContaining({ type: 'error', content: expect.stringContaining('reasoning') }), { type: 'done' }]);
+    const missing = encodeDshModelId('provider', 'missing');
+    Object.assign(f.plugin.settings, { model: missing });
+    expect(await f.collect()).toEqual([expect.objectContaining({ type: 'error', content: expect.stringContaining('absent from the native catalog') }), { type: 'done' }]);
     expect(f.client.call.mock.calls.filter(([method]) => method === 'session/prompt')).toHaveLength(0);
-    Object.assign(f.plugin.settings, { effortLevel: 'high' });
-    const result = f.collect();
+
+    const deepseekId = encodeDshModelId('deepseek-account', 'deepseek-flash');
+    const qwenId = encodeDshModelId('aliyun', 'qwen3.8-flash');
+    Object.assign(f.plugin.settings, {
+      settingsProvider: 'antigravity',
+      model: 'antigravity/gemini-4-hydrogen',
+      effortLevel: 'xhigh',
+      savedProviderModel: { dsh: deepseekId },
+      savedProviderEffort: { dsh: 'max', antigravity: 'xhigh' },
+    });
+    Object.assign((f.plugin.settings.providerConfigs as Record<string, Record<string, unknown>>).dsh, {
+      models: [
+        { provider: 'deepseek-account', model: 'deepseek-flash', label: 'DeepSeek Flash', reasoning: ['off', 'low', 'high', 'max'], defaultReasoning: 'high' },
+        { provider: 'aliyun', model: 'qwen3.8-flash', label: 'Qwen 3.8 Flash', reasoning: ['off', 'low', 'medium', 'high', 'xhigh'] },
+      ],
+      selectedModel: deepseekId,
+      preferredThinkingByModel: { [qwenId]: 'high' },
+    });
+
+    // Cross-provider top-level effortLevel ('xhigh') must not bleed into DeepSeek Flash (uses savedProviderEffort.dsh = 'max').
+    f.runtime.syncConversationState({ sessionId: null, selectedModel: deepseekId });
+    const deepseekResult = f.collect();
     await f.untilPrompt();
-    expect(f.client.call).toHaveBeenCalledWith('session/selectModel', { request: { sessionId: 'session-1', provider: 'provider', model: 'model', reasoningEffort: 'high' } });
+    expect(f.client.call).toHaveBeenCalledWith('session/selectModel', {
+      request: { sessionId: 'session-1', provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'max' },
+    });
     f.fail(new Error('closed'));
-    await result;
+    await deepseekResult;
+
+    // Switching to Qwen 3.8 Flash (which does not support 'max') must project its own valid effort ('high') instead of throwing.
+    f.client.call.mockClear();
+    f.runtime.syncConversationState({ sessionId: null, selectedModel: qwenId });
+    const qwenResult = f.collect();
+    await f.untilPrompt();
+    expect(f.client.call).toHaveBeenCalledWith('session/selectModel', {
+      request: { sessionId: 'session-1', provider: 'aliyun', model: 'qwen3.8-flash', reasoningEffort: 'high' },
+    });
+    f.fail(new Error('closed'));
+    await qwenResult;
+
+    // Even with no per-model preference and an incompatible savedProviderEffort ('max'), Qwen clamps cleanly instead of failing.
+    delete (f.plugin.settings.providerConfigs as Record<string, Record<string, unknown>>).dsh.preferredThinkingByModel;
+    f.client.call.mockClear();
+    f.runtime.syncConversationState({ sessionId: null, selectedModel: qwenId });
+    const clampedResult = f.collect();
+    await f.untilPrompt();
+    expect(f.client.call).toHaveBeenCalledWith('session/selectModel', {
+      request: { sessionId: 'session-1', provider: 'aliyun', model: 'qwen3.8-flash', reasoningEffort: 'off' },
+    });
+    f.fail(new Error('closed'));
+    await clampedResult;
     f.runtime.cleanup();
   });
 

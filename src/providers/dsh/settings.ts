@@ -16,6 +16,22 @@ export interface DshProviderSettings {
   startupTimeoutMs: number;
   models: DshModel[];
   selectedModel?: string;
+  preferredThinkingByModel?: Record<string, string>;
+}
+
+function normalizePreferredThinkingByModel(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  const normalized: Record<string, string> = {};
+  for (const [modelId, effort] of Object.entries(value as Record<string, unknown>)) {
+    if (!isDshModelId(modelId) || typeof effort !== 'string') continue;
+    const trimmed = effort.trim();
+    if (trimmed) {
+      normalized[modelId] = trimmed;
+    }
+  }
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 
 export const DEFAULT_DSH_PROVIDER_SETTINGS: Readonly<DshProviderSettings> = Object.freeze({
@@ -45,6 +61,10 @@ export function getDshProviderSettings(settings: Record<string, unknown>): DshPr
   if (typeof config.selectedModel === 'string' && isDshModelId(config.selectedModel)) {
     result.selectedModel = config.selectedModel;
   }
+  const preferredThinking = normalizePreferredThinkingByModel(config.preferredThinkingByModel);
+  if (preferredThinking) {
+    result.preferredThinkingByModel = preferredThinking;
+  }
   return result;
 }
 
@@ -57,6 +77,7 @@ export function updateDshProviderSettings(
   const normalized = getDshProviderSettings(temporary);
   const next: Record<string, unknown> = { ...config, ...normalized };
   if (!normalized.selectedModel) delete next.selectedModel;
+  if (!normalized.preferredThinkingByModel) delete next.preferredThinkingByModel;
   setProviderConfig(settings, 'dsh', next);
   return normalized;
 }
