@@ -2,8 +2,17 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { findFirstExistingPath, isExistingFile } from '../../../utils/cliBinaryLocator';
-import { parsePathEntries, resolveNvmDefaultBin } from '../../../utils/path';
+import {
+  findFirstExistingPath,
+  isExistingDirectory,
+  isExistingFile,
+  isWindowsDriveOrUncPath,
+} from '../../../utils/cliBinaryLocator';
+import {
+  normalizeCliPathInput,
+  parsePathEntries,
+  resolveNvmDefaultBin,
+} from '../../../utils/path';
 
 const CLAUDE_CODE_PACKAGE_SEGMENTS = ['node_modules', '@anthropic-ai', 'claude-code'];
 const CLAUDE_CODE_NODE_ENTRYPOINTS = ['cli-wrapper.cjs', 'cli.js'];
@@ -249,4 +258,56 @@ export function findClaudeCLIPath(pathValue?: string): string | null {
   }
 
   return null;
+}
+
+/**
+ * Resolves a user-configured Claude CLI path.
+ *
+ * Strips surrounding quotes, expands env vars / `~`, and on Windows resolves
+ * directories or npm shims (`claude`, `claude.cmd`, `claude.ps1`) to a
+ * spawnable `claude.exe` or `@anthropic-ai/claude-code` Node entrypoint so
+ * pasting `where claude` / `Get-Command claude` output works reliably.
+ */
+export function resolveConfiguredClaudeCliPath(
+  configuredPath: string | undefined,
+  options: { allowDirectory?: boolean; platform?: NodeJS.Platform } = {},
+): string | null {
+  const platform = options.platform ?? process.platform;
+  const normalized = normalizeCliPathInput(configuredPath, platform);
+  if (!normalized) {
+    return null;
+  }
+
+  const isWindows = platform === 'win32';
+  try {
+    if (options.allowDirectory && isExistingDirectory(normalized)) {
+      const directExe = findFirstExistingPath(
+        [normalized],
+        isWindows ? ['claude.exe'] : ['claude'],
+      );
+      if (directExe) {
+        return directExe;
+      }
+      return resolveClaudeCodeEntrypointNearPathEntry(normalized, isWindows);
+    }
+
+    if (isWindows && isWindowsDriveOrUncPath(normalized)) {
+      const ext = path.extname(normalized).toLowerCase();
+      if (ext === '.cmd' || ext === '.ps1' || ext === '.bat' || ext === '') {
+        const dir = path.dirname(normalized);
+        const siblingExe = path.join(dir, 'claude.exe');
+        if (isExistingFile(siblingExe)) {
+          return siblingExe;
+        }
+        const nodeEntrypoint = resolveClaudeCodeEntrypointNearPathEntry(dir, true);
+        if (nodeEntrypoint) {
+          return nodeEntrypoint;
+        }
+      }
+    }
+
+    return isExistingFile(normalized) ? normalized : null;
+  } catch {
+    return null;
+  }
 }

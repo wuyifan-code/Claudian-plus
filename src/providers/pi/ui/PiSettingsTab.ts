@@ -8,14 +8,16 @@ import type {
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
 import { localeText } from '../../../i18n/i18n';
+import { renderCliInstallationCard } from '../../../shared/settings/CliInstallationCard';
+import { inspectCliInstallation } from '../../../shared/settings/cliInstallationInspector';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
-import { renderProviderCliPathSetting } from '../../../shared/settings/ProviderCliPathSetting';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
   type ProviderModelPickerModel,
   type ProviderModelPickerState,
   renderProviderModelPicker,
 } from '../../../shared/settings/ProviderModelPicker';
+import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
 import { getHostnameKey } from '../../../utils/env';
 import { maybeGetPiWorkspaceServices } from '../app/PiWorkspaceServices';
 import { decodePiModelId, type PiDiscoveredModel } from '../models';
@@ -35,46 +37,61 @@ export const piSettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container).setName(localeText('设置', 'Setup')).setHeading();
 
-    new Setting(container)
-      .setName(localeText('启用 Pi', 'Enable Pi'))
-      .setDesc(localeText('以提供商模式启动 `pi --mode rpc`。', 'Launch `pi --mode rpc` as a provider.'))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(piSettings.enabled)
-          .onChange(async (value) => {
-            await applyProviderEnablementToggle(context, toggle, 'pi', value);
-          })
-      );
-
     const cliPathsByHost = { ...piSettings.cliPathsByHost };
-    renderProviderCliPathSetting({
+    renderCliInstallationCard({
       container,
-      name: localeText('CLI 路径', 'CLI path'),
-      desc: localeText(
-        '此电脑上 Pi CLI 的可选绝对路径。留空则使用 PATH 中的 `pi`。',
-        'Optional absolute path to the Pi CLI for this computer. Leave empty to use `pi` from PATH.',
-      ),
-      binaryName: 'pi',
-      placeholder: process.platform === 'win32'
-        ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\pi.cmd'
-        : '/usr/local/bin/pi',
-      currentValue: piSettings.cliPathsByHost[hostnameKey] || '',
-      getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'pi').PATH,
-      onPersistPath: async (resolvedPath) => {
-        if (resolvedPath) {
-          cliPathsByHost[hostnameKey] = resolvedPath;
-        } else {
-          delete cliPathsByHost[hostnameKey];
-        }
+      cliName: 'Pi',
+      providerId: 'pi',
+      icon: 'cpu',
+      enablement: {
+        name: localeText('启用 Pi', 'Enable Pi'),
+        desc: localeText('以提供商模式启动 `pi --mode rpc`。', 'Launch `pi --mode rpc` as a provider.'),
+        getValue: () => getPiProviderSettings(settingsBag).enabled,
+        onChange: async (value, toggle) => {
+          await applyProviderEnablementToggle(context, toggle, 'pi', value);
+        },
+      },
+      cliPath: {
+        name: localeText('CLI 路径', 'CLI path'),
+        desc: localeText(
+          '此电脑上 Pi CLI 的可选绝对路径。留空则使用 PATH 中的 `pi`。',
+          'Optional absolute path to the Pi CLI for this computer. Leave empty to use `pi` from PATH.',
+        ),
+        binaryName: 'pi',
+        placeholder: process.platform === 'win32'
+          ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\pi.cmd'
+          : '/usr/local/bin/pi',
+        currentValue: piSettings.cliPathsByHost[hostnameKey] || piSettings.cliPath || '',
+        getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'pi').PATH,
+        onPersistPath: async (resolvedPath) => {
+          if (resolvedPath) {
+            cliPathsByHost[hostnameKey] = resolvedPath;
+          } else {
+            delete cliPathsByHost[hostnameKey];
+          }
 
-        await context.plugin.mutateSettings((settings) => {
-          updatePiProviderSettings(settings, {
-            cliPathsByHost: { ...cliPathsByHost },
-            discoveredModels: [],
+          await context.plugin.mutateSettings((settings) => {
+            updatePiProviderSettings(settings, {
+              cliPath: '',
+              cliPathsByHost: { ...cliPathsByHost },
+              discoveredModels: [],
+            });
+            workspace?.cliResolver?.reset();
           });
-          workspace?.cliResolver?.reset();
+          context.refreshModelSelectors();
+        },
+      },
+      inspect: () => {
+        const current = getPiProviderSettings(settingsBag);
+        const env = getRuntimeEnvironmentVariables(settingsBag, 'pi');
+        return inspectCliInstallation({
+          resolvePath: () => (
+            workspace?.cliResolver?.resolveFromSettings(settingsBag)
+              ?? findCliBinaryPath('pi', env.PATH)
+          ),
+          configuredPath: current.cliPathsByHost[hostnameKey] || current.cliPath,
+          env,
         });
-        context.refreshModelSelectors();
       },
     });
 

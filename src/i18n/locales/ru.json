@@ -843,6 +843,19 @@
       "followSuffix": " для обновлений и обратной связи.",
       "repoBtn": "Репозиторий GitHub",
       "wechatBtn": "WeChat: 递归识海"
+    },
+    "cliInstallation": {
+      "checking": "Проверка…",
+      "auto": "Определено автоматически",
+      "custom": "Пользовательский путь",
+      "notFound": "CLI не найден",
+      "checkFailed": "Не удалось проверить CLI",
+      "versionUnavailable": "версия недоступна",
+      "resolvedPathLabel": "Итоговый путь",
+      "refresh": "Проверить снова",
+      "disclosure": "Переключить сведения об установке {name}",
+      "enabled": "Включено",
+      "disabled": "Отключено"
     }
   }
 }

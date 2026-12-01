@@ -843,6 +843,19 @@
       "followSuffix": " をフォローしてください。",
       "repoBtn": "GitHub リポジトリ",
       "wechatBtn": "WeChat: 递归识海"
+    },
+    "cliInstallation": {
+      "checking": "確認中…",
+      "auto": "自動検出",
+      "custom": "カスタムパス",
+      "notFound": "CLI が見つかりません",
+      "checkFailed": "CLI を確認できませんでした",
+      "versionUnavailable": "バージョン取得不可",
+      "resolvedPathLabel": "解決済みパス",
+      "refresh": "再検出",
+      "disclosure": "{name} のインストール詳細を切り替え",
+      "enabled": "有効",
+      "disabled": "無効"
     }
   }
 }

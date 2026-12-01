@@ -1,0 +1,285 @@
+/* ── Unified CLI Installation Status Card & Overview Badges ── */
+
+.claudian-plus-cli-installation {
+  margin: 0 0 var(--claudian-plus-space-lg);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--claudian-plus-radius-md);
+  background: var(--background-secondary);
+  box-shadow: var(--claudian-plus-shadow-sm);
+  overflow: hidden;
+}
+
+.claudian-plus-cli-installation-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--claudian-plus-space-sm);
+}
+
+.claudian-plus-cli-installation button.claudian-plus-cli-installation-header {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+  align-items: center;
+  gap: var(--claudian-plus-space-md);
+  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.claudian-plus-cli-installation button.claudian-plus-cli-installation-header:hover {
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+}
+
+.claudian-plus-cli-installation button.claudian-plus-cli-installation-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-plus-cli-installation-icon {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--claudian-plus-radius-sm);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+}
+
+.claudian-plus-cli-installation--claude .claudian-plus-cli-installation-icon {
+  color: var(--claudian-plus-brand-claude);
+}
+
+.claudian-plus-cli-installation--codex .claudian-plus-cli-installation-icon {
+  color: var(--claudian-plus-brand-codex);
+}
+
+.claudian-plus-cli-installation--opencode .claudian-plus-cli-installation-icon {
+  color: var(--claudian-plus-brand-opencode);
+}
+
+.claudian-plus-cli-installation--kimi .claudian-plus-cli-installation-icon {
+  color: var(--claudian-plus-brand-kimi);
+}
+
+.claudian-plus-cli-installation--pi .claudian-plus-cli-installation-icon {
+  color: var(--claudian-plus-brand-pi);
+}
+
+.claudian-plus-cli-installation--antigravity .claudian-plus-cli-installation-icon {
+  color: var(--claudian-plus-brand-antigravity);
+}
+
+.claudian-plus-cli-installation--dsh .claudian-plus-cli-installation-icon {
+  color: var(--claudian-plus-brand-dsh);
+}
+
+.claudian-plus-cli-installation-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.claudian-plus-cli-installation-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--background-secondary);
+  border-radius: var(--claudian-plus-radius-full);
+  background: var(--text-faint);
+}
+
+.claudian-plus-cli-installation-dot[data-state="found"] {
+  background: var(--claudian-plus-success);
+}
+
+.claudian-plus-cli-installation-dot[data-state="missing"] {
+  background: var(--claudian-plus-warning);
+}
+
+.claudian-plus-cli-installation-dot[data-state="checking"] {
+  background: var(--text-faint);
+  opacity: 0.7;
+}
+
+.claudian-plus-cli-installation-summary {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--claudian-plus-space-2xs);
+}
+
+.claudian-plus-cli-installation-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--claudian-plus-space-sm);
+}
+
+.claudian-plus-cli-installation-name {
+  font-size: var(--claudian-plus-font-body-md);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.claudian-plus-cli-installation-version {
+  font-family: var(--font-monospace);
+  font-size: var(--claudian-plus-font-2xs);
+  color: var(--text-muted);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
+  border-radius: var(--claudian-plus-radius-xs);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.claudian-plus-cli-installation-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--claudian-plus-space-sm);
+  min-width: 0;
+  font-size: var(--claudian-plus-font-caption);
+  color: var(--text-muted);
+}
+
+.claudian-plus-cli-installation-status {
+  flex: 0 0 auto;
+}
+
+.claudian-plus-cli-installation-inline-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-monospace);
+  font-size: var(--claudian-plus-font-2xs);
+  color: var(--text-faint);
+}
+
+.claudian-plus-cli-installation-chevron {
+  flex: 0 0 auto;
+  font-size: var(--claudian-plus-font-heading);
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.claudian-plus-cli-installation-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--claudian-plus-space-sm);
+  flex-shrink: 0;
+  padding-right: var(--claudian-plus-space-lg);
+}
+
+.claudian-plus-cli-installation-refresh.is-spinning svg {
+  animation: claudian-plus-spin 0.9s linear infinite;
+}
+
+.claudian-plus-cli-installation-enablement .setting-item {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.claudian-plus-cli-installation-enablement .setting-item-info {
+  display: none !important;
+}
+
+.claudian-plus-cli-installation-enablement .setting-item-control {
+  max-width: none !important;
+  padding: 0 !important;
+}
+
+.claudian-plus-cli-installation-body {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--background-modifier-border);
+  background: color-mix(in srgb, var(--background-primary) 40%, var(--background-secondary));
+}
+
+.claudian-plus-cli-installation-location {
+  display: flex;
+  align-items: baseline;
+  gap: var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-lg);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--claudian-plus-font-caption);
+  color: var(--text-muted);
+}
+
+.claudian-plus-cli-installation-location-label {
+  flex: 0 0 auto;
+  font-weight: 500;
+}
+
+.claudian-plus-cli-installation-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-monospace);
+  font-size: var(--claudian-plus-font-2xs);
+  color: var(--text-normal);
+  user-select: text;
+}
+
+.claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading) {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  margin: 0 !important;
+  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg) !important;
+}
+
+.claudian-plus-cli-installation-body .setting-item:not(.setting-item-heading) + .setting-item:not(.setting-item-heading),
+.claudian-plus-cli-installation-details > .setting-item:not(.setting-item-heading) {
+  border-top: 1px solid var(--background-modifier-border) !important;
+}
+
+.claudian-plus-cli-installation-body .claudian-plus-cli-path-validation {
+  margin: 0 var(--claudian-plus-space-lg) var(--claudian-plus-space-md);
+}
+
+/* ── Providers Overview Live Status Pill ── */
+
+.claudian-plus-provider-overview-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--claudian-plus-space-xs);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
+  border-radius: var(--claudian-plus-radius-full);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  font-size: var(--claudian-plus-font-2xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.claudian-plus-provider-overview-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--claudian-plus-radius-full);
+  background: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.claudian-plus-provider-overview-status[data-state="found"] .claudian-plus-provider-overview-dot {
+  background: var(--claudian-plus-success);
+}
+
+.claudian-plus-provider-overview-status[data-state="missing"] .claudian-plus-provider-overview-dot {
+  background: var(--claudian-plus-warning);
+}

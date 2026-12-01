@@ -1,9 +1,8 @@
 import { CachedCliResolver } from '../../../core/providers/CachedCliResolver';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { HostnameCliPaths } from '../../../core/types/settings';
-import { resolveConfiguredCliPath } from '../../../utils/cliBinaryLocator';
 import { parseEnvironmentVariables } from '../../../utils/env';
-import { findClaudeCLIPath } from '../cli/findClaudeCLIPath';
+import { findClaudeCLIPath, resolveConfiguredClaudeCliPath } from '../cli/findClaudeCLIPath';
 import { getClaudeProviderSettings } from '../settings';
 
 export class ClaudeCliResolver extends CachedCliResolver {
@@ -13,7 +12,7 @@ export class ClaudeCliResolver extends CachedCliResolver {
    */
   resolveFromSettings(settings: Record<string, unknown>): string | null {
     const claudeSettings = getClaudeProviderSettings(settings);
-    const hostnamePath = (claudeSettings.cliPathsByHost[this.cachedHostname] ?? '').trim();
+    const hostnamePath = (claudeSettings.cliPathsByHost[this.hostnameKey] ?? '').trim();
     const normalizedLegacy = claudeSettings.cliPath.trim();
     const normalizedEnv = getRuntimeEnvironmentText(settings, 'claude');
 
@@ -45,8 +44,8 @@ export function resolveClaudeCliPath(
   envText: string,
 ): string | null {
   return (
-    resolveConfiguredCliPath(hostnamePath) ??
-    resolveConfiguredCliPath(legacyPath) ??
+    resolveConfiguredClaudeCliPath(hostnamePath) ??
+    resolveConfiguredClaudeCliPath(legacyPath) ??
     findClaudeCLIPath(parseEnvironmentVariables(envText || '').PATH)
   );
 }

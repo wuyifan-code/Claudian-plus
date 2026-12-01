@@ -87,7 +87,7 @@ export function expandHomePath(p: string): string {
   return expanded;
 }
 
-function stripSurroundingQuotes(value: string): string {
+export function stripSurroundingQuotes(value: string): string {
   if (
     (value.startsWith('"') && value.endsWith('"')) ||
     (value.startsWith("'") && value.endsWith("'"))
@@ -95,6 +95,28 @@ function stripSurroundingQuotes(value: string): string {
     return value.slice(1, -1);
   }
   return value;
+}
+
+/**
+ * Normalizes a user-supplied CLI path: trims whitespace, strips surrounding
+ * shell/Explorer quotes ("..." or '...'), expands ~ and environment variables,
+ * and translates MSYS/Git Bash drive paths (/c/...) on Windows.
+ */
+export function normalizeCliPathInput(
+  raw: string | undefined | null,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  const unquoted = stripSurroundingQuotes(trimmed).trim();
+  if (!unquoted) {
+    return '';
+  }
+
+  return translateMsysPath(expandHomePath(unquoted), platform);
 }
 
 export interface ParsePathEntriesOptions {

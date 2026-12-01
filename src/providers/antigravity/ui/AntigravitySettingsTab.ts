@@ -8,14 +8,16 @@ import type {
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
 import { localeText, t } from '../../../i18n/i18n';
+import { renderCliInstallationCard } from '../../../shared/settings/CliInstallationCard';
+import { inspectCliInstallation } from '../../../shared/settings/cliInstallationInspector';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
-import { renderProviderCliPathSetting } from '../../../shared/settings/ProviderCliPathSetting';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
   type ProviderModelPickerModel,
   type ProviderModelPickerState,
   renderProviderModelPicker,
 } from '../../../shared/settings/ProviderModelPicker';
+import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
 import { getHostnameKey } from '../../../utils/env';
 import {
   type AntigravityWorkspaceServices,
@@ -48,48 +50,63 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container).setName(localeText('设置', 'Setup')).setHeading();
 
-    new Setting(container)
-      .setName(localeText('启用 Antigravity', 'Enable Antigravity'))
-      .setDesc(localeText(
-        '以提供商模式运行官方 `agy` CLI。默认关闭。CLI 的使用与消耗遵循你 Antigravity 账户自身的 `agy` 配置。',
-        'Runs the official `agy` CLI as a provider. Disabled by default. CLI usage and consumption follow your Antigravity account\'s own `agy` configuration.',
-      ))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(antigravitySettings.enabled)
-          .onChange(async (value) => {
-            await applyProviderEnablementToggle(context, toggle, 'antigravity', value);
-            if (value) {
-              void workspace?.modelCatalogCoordinator?.ensureFresh('enable-provider');
-            }
-          })
-      );
-
-    renderProviderCliPathSetting({
+    renderCliInstallationCard({
       container,
-      name: localeText('CLI 路径', 'CLI path'),
-      desc: localeText(
-        '此电脑上 `agy` CLI 的可选绝对路径。留空则使用 PATH 中的 `agy`。',
-        'Optional absolute path to the `agy` CLI for this computer. Leave empty to look up `agy` in PATH.',
-      ),
-      binaryName: 'agy',
-      placeholder: process.platform === 'win32'
-        ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.EXE'
-        : '/usr/local/bin/agy',
-      currentValue: antigravitySettings.cliPathsByHost[hostnameKey] || '',
-      getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'antigravity').PATH,
-      onPersistPath: async (resolvedPath) => {
-        await context.plugin.mutateSettings((settings) => {
-          updateAntigravityProviderSettings(settings, {
-            cliPath: resolvedPath,
+      cliName: 'Antigravity',
+      providerId: 'antigravity',
+      icon: 'rocket',
+      enablement: {
+        name: localeText('启用 Antigravity', 'Enable Antigravity'),
+        desc: localeText(
+          '以提供商模式运行官方 `agy` CLI。默认关闭。CLI 的使用与消耗遵循你 Antigravity 账户自身的 `agy` 配置。',
+          'Runs the official `agy` CLI as a provider. Disabled by default. CLI usage and consumption follow your Antigravity account\'s own `agy` configuration.',
+        ),
+        getValue: () => getAntigravityProviderSettings(settingsBag).enabled,
+        onChange: async (value, toggle) => {
+          await applyProviderEnablementToggle(context, toggle, 'antigravity', value);
+          if (value) {
+            void workspace?.modelCatalogCoordinator?.ensureFresh('enable-provider');
+          }
+        },
+      },
+      cliPath: {
+        name: localeText('CLI 路径', 'CLI path'),
+        desc: localeText(
+          '此电脑上 `agy` CLI 的可选绝对路径。留空则使用 PATH 中的 `agy`。',
+          'Optional absolute path to the `agy` CLI for this computer. Leave empty to look up `agy` in PATH.',
+        ),
+        binaryName: 'agy',
+        placeholder: process.platform === 'win32'
+          ? 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.EXE'
+          : '/usr/local/bin/agy',
+        currentValue: antigravitySettings.cliPathsByHost[hostnameKey] || antigravitySettings.cliPath || '',
+        getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'antigravity').PATH,
+        onPersistPath: async (resolvedPath) => {
+          await context.plugin.mutateSettings((settings) => {
+            updateAntigravityProviderSettings(settings, {
+              cliPath: resolvedPath,
+            });
           });
+          workspace?.cliResolver?.reset();
+          await context.plugin.recycleProviderRuntimes?.('antigravity');
+          context.refreshModelSelectors();
+          if (getAntigravityProviderSettings(settingsBag).enabled) {
+            void workspace?.modelCatalogCoordinator?.refresh();
+          }
+        },
+      },
+      // Never spawn `agy` during settings render: filesystem resolution only.
+      inspect: () => {
+        const current = getAntigravityProviderSettings(settingsBag);
+        const env = getRuntimeEnvironmentVariables(settingsBag, 'antigravity');
+        return inspectCliInstallation({
+          resolvePath: () => (
+            workspace?.cliResolver?.resolveFromSettings(settingsBag)
+              ?? findCliBinaryPath('agy', env.PATH)
+          ),
+          configuredPath: current.cliPathsByHost[hostnameKey] || current.cliPath,
+          probeVersion: false,
         });
-        workspace?.cliResolver?.reset();
-        await context.plugin.recycleProviderRuntimes?.('antigravity');
-        context.refreshModelSelectors();
-        if (getAntigravityProviderSettings(settingsBag).enabled) {
-          void workspace?.modelCatalogCoordinator?.refresh();
-        }
       },
     });
 

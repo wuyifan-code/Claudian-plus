@@ -53,7 +53,7 @@ export function findCodexBinaryPath(
 
 function getCodexBinaryNames(platform: NodeJS.Platform): string[] {
   return platform === 'win32'
-    ? ['codex.exe', 'codex.cmd', 'codex']
+    ? ['codex.exe', 'codex.cmd', 'codex.bat', 'codex']
     : ['codex'];
 }
 
@@ -76,7 +76,9 @@ function getPreferredCodexBinaryDirs(platform: NodeJS.Platform): string[] {
     ];
   }
 
-  return [];
+  return [
+    path.join(home, '.local', 'bin'),
+  ];
 }
 
 function getHomeDir(): string {
@@ -105,12 +107,18 @@ export function resolveCodexCliPath(
     return configuredCommand || 'codex';
   }
 
-  const configuredHostnamePath = resolveConfiguredCliPath(hostnamePath);
+  const configuredHostnamePath = resolveConfiguredCliPath(hostnamePath, {
+    binaryName: 'codex',
+    platform: hostPlatform,
+  });
   if (configuredHostnamePath) {
     return configuredHostnamePath;
   }
 
-  const configuredLegacyPath = resolveConfiguredCliPath(legacyPath);
+  const configuredLegacyPath = resolveConfiguredCliPath(legacyPath, {
+    binaryName: 'codex',
+    platform: hostPlatform,
+  });
   if (configuredLegacyPath) {
     return configuredLegacyPath;
   }

@@ -1,17 +1,21 @@
 import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
 import { findNodeExecutable } from '../../../utils/env';
+import { normalizeCliPathInput } from '../../../utils/path';
 import { detectDshDesktopInstall, type DshDesktopInstall,inspectDshDesktopInstall } from './DshDesktopInstall';
 import { readDesktopProviderOverlay } from './DshProfileInheritance';
 
 export async function resolveDshNodeEntry(cliPath: string): Promise<string> {
-  let entry = cliPath.trim();
-  if (/\.(cmd|ps1)$/i.test(entry)) {
+  let entry = normalizeCliPathInput(cliPath);
+  if (!entry) {
+    throw new Error('Choose the npm dsh CLI or its JavaScript entry. For the Desktop app, choose its installation directory or executable instead.');
+  }
+  if (/\.(cmd|ps1|bat)$/i.test(entry) || (extname(entry) === '' && basename(entry).toLowerCase() === 'dsh')) {
     entry = join(dirname(entry), 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
   } else if (!/\.[cm]?js$/i.test(entry)) {
     throw new Error('Choose the npm dsh CLI or its JavaScript entry. For the Desktop app, choose its installation directory or executable instead.');

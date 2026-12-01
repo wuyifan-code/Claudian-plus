@@ -367,7 +367,7 @@ let deviceSettingsKeyStore: DeviceSettingsKeyStore | null = null;
 export function configureDeviceSettingsKeyStore(store: DeviceSettingsKeyStore | null): void {
   deviceSettingsKeyStore = store;
   const stored = store?.get()?.trim();
-  if (stored !== undefined && stored.length > 0) cachedDeviceSettingsKey = stored;
+  cachedDeviceSettingsKey = stored && stored.length > 0 ? stored : null;
 }
 function createOpaqueDeviceSettingsKey(): string {
   const cryptoApi = typeof window === 'undefined' ? null : window.crypto;
@@ -390,13 +390,18 @@ function createOpaqueDeviceSettingsKey(): string {
 // Backward-compatible name: provider settings still store legacy `cliPathsByHost`
 // maps, but new keys are opaque per-install identifiers rather than hostnames.
 export function getHostnameKey(): string {
-  if (cachedDeviceSettingsKey) {
+  const stored = deviceSettingsKeyStore?.get()?.trim();
+  if (stored && stored.length > 0) {
+    cachedDeviceSettingsKey = stored;
     return cachedDeviceSettingsKey;
   }
 
-  const stored = deviceSettingsKeyStore?.get()?.trim();
-  if (stored !== undefined && stored.length > 0) {
-    cachedDeviceSettingsKey = stored;
+  if (cachedDeviceSettingsKey) {
+    try {
+      deviceSettingsKeyStore?.set(cachedDeviceSettingsKey);
+    } catch {
+      // No store wired (tests): the key lives in memory for this process only.
+    }
     return cachedDeviceSettingsKey;
   }
 

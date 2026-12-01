@@ -7,14 +7,16 @@ import type {
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
 import { localeText } from '../../../i18n/i18n';
+import { renderCliInstallationCard } from '../../../shared/settings/CliInstallationCard';
+import { inspectCliInstallation } from '../../../shared/settings/cliInstallationInspector';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
-import { renderProviderCliPathSetting } from '../../../shared/settings/ProviderCliPathSetting';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
   type ProviderModelPickerModel,
   type ProviderModelPickerState,
   renderProviderModelPicker,
 } from '../../../shared/settings/ProviderModelPicker';
+import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
 import { getHostnameKey } from '../../../utils/env';
 import { maybeGetOpencodeWorkspaceServices } from '../app/OpencodeWorkspaceServices';
 import { clearOpencodeDiscoveryState } from '../discoveryState';
@@ -44,45 +46,62 @@ export const opencodeSettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container).setName(localeText('设置', 'Setup')).setHeading();
 
-    new Setting(container)
-      .setName(localeText('启用 OpenCode', 'Enable OpenCode'))
-      .setDesc(localeText('以提供商模式启动 `opencode acp`。', 'Launch `opencode acp` as a provider.'))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(opencodeSettings.enabled)
-          .onChange(async (value) => {
-            await applyProviderEnablementToggle(context, toggle, 'opencode', value);
-          })
-      );
-
     const cliPathsByHost = { ...opencodeSettings.cliPathsByHost };
-    renderProviderCliPathSetting({
+    renderCliInstallationCard({
       container,
-      name: localeText('CLI 路径', 'CLI path'),
-      desc: localeText(
-        '此电脑上 OpenCode CLI 的可选绝对路径。留空则使用 PATH 中的 `opencode`。',
-        'Optional absolute path to the OpenCode CLI for this computer. Leave empty to use `opencode` from PATH.',
-      ),
-      binaryName: 'opencode',
-      placeholder: process.platform === 'win32'
-        ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\opencode.cmd'
-        : '/usr/local/bin/opencode',
-      currentValue: opencodeSettings.cliPathsByHost[hostnameKey] || '',
-      inputClass: 'claudian-plus-settings-cli-path-input',
-      getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'opencode').PATH,
-      onPersistPath: async (resolvedPath) => {
-        if (resolvedPath) {
-          cliPathsByHost[hostnameKey] = resolvedPath;
-        } else {
-          delete cliPathsByHost[hostnameKey];
-        }
+      cliName: 'OpenCode',
+      providerId: 'opencode',
+      icon: 'code',
+      enablement: {
+        name: localeText('启用 OpenCode', 'Enable OpenCode'),
+        desc: localeText('以提供商模式启动 `opencode acp`。', 'Launch `opencode acp` as a provider.'),
+        getValue: () => getOpencodeProviderSettings(settingsBag).enabled,
+        onChange: async (value, toggle) => {
+          await applyProviderEnablementToggle(context, toggle, 'opencode', value);
+        },
+      },
+      cliPath: {
+        name: localeText('CLI 路径', 'CLI path'),
+        desc: localeText(
+          '此电脑上 OpenCode CLI 的可选绝对路径。留空则使用 PATH 中的 `opencode`。',
+          'Optional absolute path to the OpenCode CLI for this computer. Leave empty to use `opencode` from PATH.',
+        ),
+        binaryName: 'opencode',
+        placeholder: process.platform === 'win32'
+          ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\opencode.cmd'
+          : '/usr/local/bin/opencode',
+        currentValue: opencodeSettings.cliPathsByHost[hostnameKey] || opencodeSettings.cliPath || '',
+        inputClass: 'claudian-plus-settings-cli-path-input',
+        getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'opencode').PATH,
+        onPersistPath: async (resolvedPath) => {
+          if (resolvedPath) {
+            cliPathsByHost[hostnameKey] = resolvedPath;
+          } else {
+            delete cliPathsByHost[hostnameKey];
+          }
 
-        await context.plugin.mutateSettings((settings) => {
-          updateOpencodeProviderSettings(settings, { cliPathsByHost: { ...cliPathsByHost } });
-          clearOpencodeDiscoveryState(settings);
+          await context.plugin.mutateSettings((settings) => {
+            updateOpencodeProviderSettings(settings, {
+              cliPath: '',
+              cliPathsByHost: { ...cliPathsByHost },
+            });
+            clearOpencodeDiscoveryState(settings);
+          });
+          opencodeWorkspace?.cliResolver?.reset();
+          await context.plugin.recycleProviderRuntimes?.('opencode');
+        },
+      },
+      inspect: () => {
+        const current = getOpencodeProviderSettings(settingsBag);
+        const env = getRuntimeEnvironmentVariables(settingsBag, 'opencode');
+        return inspectCliInstallation({
+          resolvePath: () => (
+            opencodeWorkspace?.cliResolver?.resolveFromSettings(settingsBag)
+              ?? findCliBinaryPath('opencode', env.PATH)
+          ),
+          configuredPath: current.cliPathsByHost[hostnameKey] || current.cliPath,
+          env,
         });
-        opencodeWorkspace?.cliResolver?.reset();
-        await context.plugin.recycleProviderRuntimes?.('opencode');
       },
     });
 

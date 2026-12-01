@@ -73,6 +73,7 @@
 @import "./settings/agent-skills.css";
 @import "./settings/workspace-resources.css";
 @import "./settings/claude-services.css";
+@import "./settings/cli-installation.css";
 @import "./settings/provider-model-picker.css";
 @import "./settings/security.css";
 

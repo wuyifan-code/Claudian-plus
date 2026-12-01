@@ -1,13 +1,18 @@
-import { type ButtonComponent, Notice, Setting, type TextComponent } from 'obsidian';
+import { type ButtonComponent, Notice, Setting } from 'obsidian';
 
+import { getRuntimeEnvironmentVariables } from '../../../core/providers/providerEnvironment';
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type { ProviderSettingsTabRenderer } from '../../../core/providers/types';
-import { localeText, t } from '../../../i18n/i18n';
+import { localeText } from '../../../i18n/i18n';
 import { feedbackBus } from '../../../shared/feedback/FeedbackBus';
+import { renderCliInstallationCard } from '../../../shared/settings/CliInstallationCard';
+import { inspectCliInstallation } from '../../../shared/settings/cliInstallationInspector';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
+import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
 import { getHostnameKey } from '../../../utils/env';
-import { detectDshDesktopInstall } from '../runtime/DshDesktopInstall';
+import { detectDshDesktopInstall, inspectDshDesktopInstall } from '../runtime/DshDesktopInstall';
+import { resolveDshNodeEntry } from '../runtime/DshLaunch';
 import { getDshProviderSettings, updateDshProviderSettings } from '../settings';
 
 export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
@@ -15,70 +20,135 @@ export const dshSettingsTabRenderer: ProviderSettingsTabRenderer = {
     const settings = context.plugin.settings as unknown as Record<string, unknown>;
     const current = getDshProviderSettings(settings);
     let refreshButton: ButtonComponent | undefined;
-    let pathText: TextComponent | undefined;
-    new Setting(container)
-      .setName(localeText('启用 DeepSeek Harness', 'Enable DeepSeek Harness'))
-      .setDesc(localeText(
-        '使用本机安装的 DeepSeek Harness（桌面端或 npm CLI）及其原生配置。',
-        'Use the installed DeepSeek Harness (Desktop app or npm CLI) and its native configuration.',
-      ))
-      .addToggle(toggle => toggle.setValue(current.enabled).onChange(async value => {
-        await applyProviderEnablementToggle(context, toggle, 'dsh', value);
-        refreshButton?.setDisabled(!getDshProviderSettings(settings).enabled);
-      }));
+    let detectedDesktopRoot: string | null = null;
 
-    new Setting(container)
-      .setName(localeText('安装路径', 'Installation path'))
-      .setDesc(localeText(
-        '桌面安装目录、桌面可执行文件，或 npm dsh 路径。留空则先找桌面安装，再退回 PATH 中的 dsh。',
-        'Desktop installation directory, Desktop executable, or npm dsh path. Leave empty to detect the Desktop app first, then fall back to dsh on PATH.',
-      ))
-      .addText(text => {
-        pathText = text;
-        text
-          .setValue(current.cliPathsByHost[getHostnameKey()] ?? current.cliPath)
-          .setPlaceholder(localeText('留空以自动检测', 'Leave empty to auto-detect'))
-          .onChange(async value => {
-            await context.plugin.mutateSettings(bag => {
-              const paths = { ...getDshProviderSettings(bag).cliPathsByHost };
-              if (value.trim()) paths[getHostnameKey()] = value.trim();
-              else delete paths[getHostnameKey()];
-              updateDshProviderSettings(bag, { cliPath: '', cliPathsByHost: paths, models: [] });
-            });
-            ProviderWorkspaceRegistry.getCliResolver('dsh')?.reset();
-            await context.plugin.recycleProviderRuntimes?.('dsh');
-            context.refreshModelSelectors();
-          });
-      })
-      .addButton(button => button.setButtonText(t('settings.cliPath.autoDetect')).onClick(async () => {
-        button.setDisabled(true);
-        try {
-          const install = await detectDshDesktopInstall();
-          if (!install) {
-            feedbackBus.info(
-              'dsh.desktop.missing',
-              'No DeepSeek Harness Desktop installation was found. Enter its directory manually.',
-            );
-            return;
+    const persistDshPath = async (resolvedPath: string): Promise<void> => {
+      await context.plugin.mutateSettings(bag => {
+        const paths = { ...getDshProviderSettings(bag).cliPathsByHost };
+        if (resolvedPath) paths[getHostnameKey()] = resolvedPath;
+        else delete paths[getHostnameKey()];
+        updateDshProviderSettings(bag, { cliPath: '', cliPathsByHost: paths, models: [] });
+      });
+      ProviderWorkspaceRegistry.getCliResolver('dsh')?.reset();
+      await context.plugin.recycleProviderRuntimes?.('dsh');
+      context.refreshModelSelectors();
+    };
+
+    renderCliInstallationCard({
+      container,
+      cliName: 'DeepSeek Harness',
+      providerId: 'dsh',
+      icon: 'layers',
+      enablement: {
+        name: localeText('启用 DeepSeek Harness', 'Enable DeepSeek Harness'),
+        desc: localeText(
+          '使用本机安装的 DeepSeek Harness（桌面端或 npm CLI）及其原生配置。',
+          'Use the installed DeepSeek Harness (Desktop app or npm CLI) and its native configuration.',
+        ),
+        getValue: () => getDshProviderSettings(settings).enabled,
+        onChange: async (value, toggle) => {
+          await applyProviderEnablementToggle(context, toggle, 'dsh', value);
+          refreshButton?.setDisabled(!getDshProviderSettings(settings).enabled);
+        },
+      },
+      cliPath: {
+        name: localeText('安装路径', 'Installation path'),
+        desc: localeText(
+          '桌面安装目录、桌面可执行文件，或 npm dsh 路径。留空则先找桌面安装，再退回 PATH 中的 dsh。',
+          'Desktop installation directory, Desktop executable, or npm dsh path. Leave empty to detect the Desktop app first, then fall back to dsh on PATH.',
+        ),
+        binaryName: 'dsh',
+        placeholder: localeText('留空以自动检测', 'Leave empty to auto-detect'),
+        currentValue: current.cliPathsByHost[getHostnameKey()] ?? current.cliPath,
+        inputClass: 'claudian-plus-settings-cli-path-input',
+        getEnvPath: () => getRuntimeEnvironmentVariables(settings, 'dsh').PATH,
+        resolveCustomPath: async (normalized) => {
+          if (detectedDesktopRoot && normalized === detectedDesktopRoot) {
+            return detectedDesktopRoot;
           }
-          await context.plugin.mutateSettings(bag => {
-            updateDshProviderSettings(bag, {
-              cliPath: '', cliPathsByHost: { ...getDshProviderSettings(bag).cliPathsByHost, [getHostnameKey()]: install.root },
-              models: [],
-            });
-          });
-          pathText?.setValue(install.root);
-          ProviderWorkspaceRegistry.getCliResolver('dsh')?.reset();
-          await context.plugin.recycleProviderRuntimes?.('dsh');
-          context.refreshModelSelectors();
-          feedbackBus.success(
-            'dsh.desktop.found',
-            `Found DeepSeek Harness ${install.version ?? ''}`.trim(),
+          const desktop = typeof inspectDshDesktopInstall === 'function'
+            ? await inspectDshDesktopInstall(normalized)
+            : null;
+          if (desktop) return desktop.root;
+          try {
+            await resolveDshNodeEntry(normalized);
+            return normalized;
+          } catch {
+            return null;
+          }
+        },
+        detectCli: async () => {
+          const env = getRuntimeEnvironmentVariables(settings, 'dsh');
+          const install = await detectDshDesktopInstall();
+          if (install) {
+            detectedDesktopRoot = install.root;
+            feedbackBus.success(
+              'dsh.desktop.found',
+              `Found DeepSeek Harness ${install.version ?? ''}`.trim(),
+            );
+            return install.root;
+          }
+          const npmPath = findCliBinaryPath('dsh', env.PATH);
+          if (npmPath) {
+            return npmPath;
+          }
+          feedbackBus.info(
+            'dsh.desktop.missing',
+            'No DeepSeek Harness Desktop installation or npm CLI was found. Enter its path manually.',
           );
-        } finally {
-          button.setDisabled(false);
+          return null;
+        },
+        onPersistPath: persistDshPath,
+      },
+      inspect: async () => {
+        const latest = getDshProviderSettings(settings);
+        const env = getRuntimeEnvironmentVariables(settings, 'dsh');
+        const configuredPath = (latest.cliPathsByHost[getHostnameKey()] ?? latest.cliPath).trim();
+        if (configuredPath) {
+          const desktop = typeof inspectDshDesktopInstall === 'function'
+            ? await inspectDshDesktopInstall(configuredPath)
+            : null;
+          if (desktop) {
+            return inspectCliInstallation({
+              resolvePath: () => desktop.root,
+              configuredPath,
+              allowDirectoryPath: true,
+              versionOverride: desktop.version ?? null,
+              probeVersion: false,
+              detail: 'Desktop',
+            });
+          }
+          return inspectCliInstallation({
+            resolvePath: async () => {
+              try {
+                return await resolveDshNodeEntry(configuredPath);
+              } catch {
+                return null;
+              }
+            },
+            configuredPath,
+            env,
+            detail: 'npm',
+          });
         }
-      }));
+
+        const desktop = await detectDshDesktopInstall();
+        if (desktop) {
+          return inspectCliInstallation({
+            resolvePath: () => desktop.root,
+            allowDirectoryPath: true,
+            versionOverride: desktop.version ?? null,
+            probeVersion: false,
+            detail: 'Desktop',
+          });
+        }
+        return inspectCliInstallation({
+          resolvePath: () => findCliBinaryPath('dsh', env.PATH),
+          env,
+          detail: 'npm',
+        });
+      },
+    });
 
     new Setting(container)
       .setName(localeText('启动超时（毫秒）', 'Startup timeout (ms)'))

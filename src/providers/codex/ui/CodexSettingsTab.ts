@@ -1,14 +1,19 @@
 import { Notice, Setting } from 'obsidian';
 
+import { getRuntimeEnvironmentVariables } from '../../../core/providers/providerEnvironment';
 import type { ProviderSettingsTabRenderer } from '../../../core/providers/types';
 import { t } from '../../../i18n/i18n';
-import { createDebouncedAsyncRunner, validateCliFilePath } from '../../../shared/settings/cliPathResolver';
+import {
+  type CliInstallationCardHandle,
+  renderCliInstallationCard,
+} from '../../../shared/settings/CliInstallationCard';
+import { inspectCliInstallation } from '../../../shared/settings/cliInstallationInspector';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import { getHostnameKey } from '../../../utils/env';
 import { getCodexWorkspaceServices } from '../app/CodexWorkspaceServices';
 import { getDefaultCodexModel } from '../models';
-import { isWindowsStyleCliReference } from '../runtime/CodexBinaryLocator';
+import { findCodexBinaryPath, isWindowsStyleCliReference } from '../runtime/CodexBinaryLocator';
 import { getCodexProviderSettings, updateCodexProviderSettings } from '../settings';
 import { renderCodexModelPicker } from './CodexModelPicker';
 import { CodexSkillSettings } from './CodexSkillSettings';
@@ -36,40 +41,6 @@ export const codexSettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container).setName(t('settings.setup')).setHeading();
 
-    new Setting(container)
-      .setName(t('settings.codex.enableProvider.name'))
-      .setDesc(t('settings.codex.enableProvider.desc'))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(codexSettings.enabled)
-          .onChange(async (value) => {
-            const applied = await applyProviderEnablementToggle(context, toggle, 'codex', value);
-            if (applied && value) {
-              await refreshCodexModelCatalog();
-            }
-          })
-      );
-
-    if (isWindowsHost) {
-      new Setting(container)
-        .setName(t('settings.codex.installationMethod.name'))
-        .setDesc(t('settings.codex.installationMethod.desc'))
-        .addDropdown((dropdown) => {
-          dropdown
-            .addOption('native-windows', t('settings.codex.installationMethod.nativeWindows'))
-            .addOption('wsl', t('settings.codex.installationMethod.wsl'))
-            .setValue(installationMethod)
-            .onChange(async (value) => {
-              installationMethod = value === 'wsl' ? 'wsl' : 'native-windows';
-              await context.plugin.mutateSettings((settings) => {
-                updateCodexProviderSettings(settings, { installationMethod });
-              });
-              refreshInstallationMethodUI();
-              await refreshCodexModelCatalog();
-            });
-        });
-    }
-
     const getCliPathCopy = (): { desc: string; placeholder: string } => {
       if (!isWindowsHost) {
         return {
@@ -91,146 +62,154 @@ export const codexSettingsTabRenderer: ProviderSettingsTabRenderer = {
       };
     };
 
-    const shouldValidateCliPathAsFile = (): boolean => !isWindowsHost || installationMethod !== 'wsl';
-
-    const cliPathSetting = new Setting(container)
-      .setName(t('settings.codex.cliPath.name'))
-      .setDesc(getCliPathCopy().desc);
-
-    const validationEl = container.createDiv({
-      cls: 'claudian-plus-cli-path-validation claudian-plus-setting-validation claudian-plus-setting-validation-error claudian-plus-hidden',
-    });
-
-    const validatePath = async (value: string): Promise<string | null> => {
-      const trimmed = value.trim();
-      if (!trimmed) return null;
-
-      if (!shouldValidateCliPathAsFile()) {
-        if (isWindowsStyleCliReference(trimmed)) {
-          return t('settings.codex.cliPath.validation.wslWindowsPath');
-        }
-        return null;
-      }
-
-      const resolution = await validateCliFilePath(trimmed);
-      if (resolution.error === 'not-a-file') {
-        return t('settings.cliPath.validation.isDirectory');
-      }
-      if (resolution.error) {
-        return t('settings.cliPath.validation.notExist');
-      }
-      return null;
-    };
-
-    const applyCliPathValidation = (error: string | null, inputEl?: HTMLInputElement): boolean => {
-      if (error) {
-        validationEl.setText(error);
-        validationEl.toggleClass('claudian-plus-hidden', false);
-        if (inputEl) {
-          inputEl.toggleClass('claudian-plus-input-error', true);
-        }
-        return false;
-      }
-
-      validationEl.toggleClass('claudian-plus-hidden', true);
-      if (inputEl) {
-        inputEl.toggleClass('claudian-plus-input-error', false);
-      }
-      return true;
-    };
-
+    const isWslMode = (): boolean => isWindowsHost && installationMethod === 'wsl';
     const cliPathsByHost = { ...codexSettings.cliPathsByHost };
-    let cliPathInputEl: HTMLInputElement | null = null;
     let wslDistroSettingEl: HTMLElement | null = null;
     let wslDistroInputEl: HTMLInputElement | null = null;
-
-    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
-      const error = await validatePath(value);
-      if (!cliPathRunner.isLatest(generation)) {
-        return;
-      }
-      if (!applyCliPathValidation(error, cliPathInputEl ?? undefined)) {
-        return;
-      }
-
-      const trimmed = value.trim();
-      if (trimmed) {
-        cliPathsByHost[hostnameKey] = trimmed;
-      } else {
-        delete cliPathsByHost[hostnameKey];
-      }
-
-      await context.plugin.mutateSettings((settings) => {
-        updateCodexProviderSettings(settings, { cliPathsByHost: { ...cliPathsByHost } });
-      });
-      await context.plugin.recycleProviderRuntimes?.('codex');
-    });
-
-    const refreshCliPathValidation = async (value: string, inputEl?: HTMLInputElement): Promise<void> => {
-      const generation = cliPathRunner.nextGeneration();
-      const error = await validatePath(value);
-      if (!cliPathRunner.isLatest(generation)) {
-        return;
-      }
-      applyCliPathValidation(error, inputEl);
-    };
+    let cardHandle: CliInstallationCardHandle | null = null;
 
     const refreshInstallationMethodUI = (): void => {
       const cliCopy = getCliPathCopy();
-      cliPathSetting.setDesc(cliCopy.desc);
-      if (cliPathInputEl) {
-        cliPathInputEl.placeholder = cliCopy.placeholder;
-        void refreshCliPathValidation(cliPathInputEl.value, cliPathInputEl);
-      }
+      cardHandle?.cliPathHandle.setDescription(cliCopy.desc);
+      cardHandle?.cliPathHandle.setPlaceholder(cliCopy.placeholder);
+      void cardHandle?.cliPathHandle.revalidate();
       if (wslDistroSettingEl) {
-        wslDistroSettingEl.toggleClass('claudian-plus-hidden', installationMethod !== 'wsl');
+        wslDistroSettingEl.toggleClass('claudian-plus-hidden', !isWslMode());
       }
       if (wslDistroInputEl) {
-        wslDistroInputEl.disabled = installationMethod !== 'wsl';
+        wslDistroInputEl.disabled = !isWslMode();
       }
+      void cardHandle?.refresh();
     };
 
-    const currentValue = codexSettings.cliPathsByHost[hostnameKey] || '';
+    cardHandle = renderCliInstallationCard({
+      container,
+      cliName: 'Codex CLI',
+      providerId: 'codex',
+      icon: 'terminal',
+      enablement: {
+        name: t('settings.codex.enableProvider.name'),
+        desc: t('settings.codex.enableProvider.desc'),
+        getValue: () => getCodexProviderSettings(settingsBag).enabled,
+        onChange: async (value, toggle) => {
+          const applied = await applyProviderEnablementToggle(context, toggle, 'codex', value);
+          if (applied && value) {
+            await refreshCodexModelCatalog();
+          }
+        },
+      },
+      cliPath: {
+        name: t('settings.codex.cliPath.name'),
+        desc: getCliPathCopy().desc,
+        binaryName: 'codex',
+        placeholder: getCliPathCopy().placeholder,
+        currentValue: codexSettings.cliPathsByHost[hostnameKey] || codexSettings.cliPath || '',
+        inputClass: 'claudian-plus-settings-cli-path-input',
+        getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'codex').PATH,
+        detectCli: () => (isWslMode()
+          ? 'codex'
+          : findCodexBinaryPath(getRuntimeEnvironmentVariables(settingsBag, 'codex').PATH)),
+        validateOverride: (value) => {
+          if (!isWslMode()) {
+            return undefined;
+          }
+          const trimmed = value.trim();
+          if (!trimmed) {
+            return null;
+          }
+          if (isWindowsStyleCliReference(trimmed)) {
+            return t('settings.codex.cliPath.validation.wslWindowsPath');
+          }
+          return null;
+        },
+        onPersistPath: async (resolvedPath) => {
+          if (resolvedPath) {
+            cliPathsByHost[hostnameKey] = resolvedPath;
+          } else {
+            delete cliPathsByHost[hostnameKey];
+          }
 
-    cliPathSetting.addText((text) => {
-      text
-        .setPlaceholder(getCliPathCopy().placeholder)
-        .setValue(currentValue)
-        .onChange((value) => {
-          cliPathRunner.schedule(value);
-        });
-      text.inputEl.addClass('claudian-plus-settings-cli-path-input');
-      cliPathInputEl = text.inputEl;
-      text.inputEl.addEventListener?.('blur', () => {
-        void cliPathRunner.flush(text.inputEl.value);
-      });
-
-      void refreshCliPathValidation(currentValue, text.inputEl);
-    });
-
-    if (isWindowsHost) {
-      const wslDistroSetting = new Setting(container)
-        .setName(t('settings.codex.wslDistroOverride.name'))
-        .setDesc(t('settings.codex.wslDistroOverride.desc'));
-
-      wslDistroSettingEl = wslDistroSetting.settingEl;
-      wslDistroSetting.addText((text) => {
-        text
-          .setPlaceholder('Ubuntu')
-          .setValue(codexSettings.wslDistroOverride)
-          .onChange(async (value) => {
-            await context.plugin.mutateSettings((settings) => {
-              updateCodexProviderSettings(settings, { wslDistroOverride: value });
+          await context.plugin.mutateSettings((settings) => {
+            updateCodexProviderSettings(settings, {
+              cliPath: '',
+              cliPathsByHost: { ...cliPathsByHost },
             });
           });
+          codexWorkspace.cliResolver?.reset();
+          await context.plugin.recycleProviderRuntimes?.('codex');
+        },
+      },
+      inspect: () => {
+        const current = getCodexProviderSettings(settingsBag);
+        const env = getRuntimeEnvironmentVariables(settingsBag, 'codex');
+        const configuredPath = current.cliPathsByHost[hostnameKey] || current.cliPath;
+        if (isWslMode()) {
+          const distro = current.wslDistroOverride.trim();
+          return inspectCliInstallation({
+            resolvePath: () => codexWorkspace.cliResolver.resolveFromSettings(settingsBag),
+            configuredPath,
+            skipHostFileCheck: true,
+            probeVersion: false,
+            detail: distro ? `WSL (${distro})` : 'WSL',
+          });
+        }
+        return inspectCliInstallation({
+          resolvePath: () => (
+            codexWorkspace.cliResolver?.resolveFromSettings(settingsBag)
+              ?? findCodexBinaryPath(env.PATH)
+          ),
+          configuredPath,
+          env,
+        });
+      },
+      renderDetails: (detailsContainer) => {
+        if (!isWindowsHost) {
+          return;
+        }
+        new Setting(detailsContainer)
+          .setName(t('settings.codex.installationMethod.name'))
+          .setDesc(t('settings.codex.installationMethod.desc'))
+          .addDropdown((dropdown) => {
+            dropdown
+              .addOption('native-windows', t('settings.codex.installationMethod.nativeWindows'))
+              .addOption('wsl', t('settings.codex.installationMethod.wsl'))
+              .setValue(installationMethod)
+              .onChange(async (value) => {
+                installationMethod = value === 'wsl' ? 'wsl' : 'native-windows';
+                await context.plugin.mutateSettings((settings) => {
+                  updateCodexProviderSettings(settings, { installationMethod });
+                });
+                codexWorkspace.cliResolver?.reset();
+                refreshInstallationMethodUI();
+                await refreshCodexModelCatalog();
+              });
+          });
 
-        text.inputEl.addClass('claudian-plus-settings-cli-path-input');
-        text.inputEl.disabled = installationMethod !== 'wsl';
-        wslDistroInputEl = text.inputEl;
-      });
-    }
+        const wslDistroSetting = new Setting(detailsContainer)
+          .setName(t('settings.codex.wslDistroOverride.name'))
+          .setDesc(t('settings.codex.wslDistroOverride.desc'));
 
-    refreshInstallationMethodUI();
+        wslDistroSettingEl = wslDistroSetting.settingEl;
+        wslDistroSetting.addText((text) => {
+          text
+            .setPlaceholder('Ubuntu')
+            .setValue(codexSettings.wslDistroOverride)
+            .onChange(async (value) => {
+              await context.plugin.mutateSettings((settings) => {
+                updateCodexProviderSettings(settings, { wslDistroOverride: value });
+              });
+              codexWorkspace.cliResolver?.reset();
+              void cardHandle?.refresh();
+            });
+
+          text.inputEl.addClass('claudian-plus-settings-cli-path-input');
+          text.inputEl.disabled = !isWslMode();
+          wslDistroInputEl = text.inputEl;
+        });
+
+        wslDistroSettingEl.toggleClass('claudian-plus-hidden', !isWslMode());
+      },
+    });
 
     // --- Safety ---
 

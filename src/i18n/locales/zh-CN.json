@@ -843,6 +843,19 @@
       "followSuffix": " 反馈",
       "repoBtn": "GitHub 仓库",
       "wechatBtn": "公众号：递归识海"
+    },
+    "cliInstallation": {
+      "checking": "正在检测…",
+      "auto": "自动检测",
+      "custom": "自定义路径",
+      "notFound": "未找到 CLI",
+      "checkFailed": "无法检测 CLI",
+      "versionUnavailable": "版本不可用",
+      "resolvedPathLabel": "生效路径",
+      "refresh": "重新检测",
+      "disclosure": "展开或收起 {name} 安装详情",
+      "enabled": "已启用",
+      "disabled": "未启用"
     }
   }
 }

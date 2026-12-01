@@ -6,6 +6,7 @@ import {
   normalizeHiddenCommandList,
 } from '../../../core/providers/commands/hiddenCommands';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
+import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type { ProviderId } from '../../../core/providers/types';
 import { t } from '../../../i18n/i18n';
 import type { TranslationKey } from '../../../i18n/types';
@@ -136,18 +137,62 @@ export function renderProvidersOverviewCategory(
     targetEl: defaultProviderSetting.settingEl,
   });
 
-  // Registered providers list with jump buttons
+  // Registered providers list with live CLI status pills and jump buttons
   const listCard = ctx.createCard(container, t('settings.providersOverview.configuredProviders'));
+  const settingsBag = ctx.plugin.settings as unknown as Record<string, unknown>;
   for (const providerId of ProviderRegistry.getRegisteredProviderIds()) {
     const displayName = ProviderRegistry.getProviderDisplayName(providerId);
+    const isEnabled = ProviderRegistry.isEnabled(providerId, settingsBag);
     const row = new Setting(listCard)
       .setName(displayName)
       .setDesc(t('settings.providersOverview.configureDesc', { name: displayName }));
+
+    const statusPill = row.controlEl?.createSpan?.({
+      cls: 'claudian-plus-provider-overview-status',
+      attr: { 'data-state': 'checking' },
+    });
+    statusPill?.createSpan?.({ cls: 'claudian-plus-provider-overview-dot' });
+    const statusText = statusPill?.createSpan?.({
+      text: t('settings.cliInstallation.checking'),
+    });
+
     row.addButton((btn) => {
       btn.setButtonText(t('settings.providersOverview.configureBtn')).onClick(() => {
         ctx.selectCategory(`providers:${providerId}`);
       });
     });
+
+    if (statusPill && statusText) {
+      void (async () => {
+        try {
+          await ProviderWorkspaceRegistry.ensureInitialized(
+            ctx.plugin.providerHost,
+            providerId,
+            'settings-overview-status',
+          );
+          const resolver = ProviderWorkspaceRegistry.getCliResolver(providerId);
+          const resolved = resolver
+            ? await resolver.resolveFromSettings(settingsBag)
+            : null;
+          if (resolved) {
+            statusPill.setAttribute?.('data-state', 'found');
+            statusPill.setAttribute?.('title', resolved);
+            statusText.setText?.(
+              isEnabled
+                ? t('settings.cliInstallation.enabled')
+                : t('settings.cliInstallation.auto'),
+            );
+          } else {
+            statusPill.setAttribute?.('data-state', 'missing');
+            statusPill.setAttribute?.('title', t('settings.cliInstallation.notFound'));
+            statusText.setText?.(t('settings.cliInstallation.notFound'));
+          }
+        } catch {
+          statusPill.setAttribute?.('data-state', 'missing');
+          statusText.setText?.(t('settings.cliInstallation.checkFailed'));
+        }
+      })();
+    }
   }
 }
 

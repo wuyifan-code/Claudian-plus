@@ -7,14 +7,16 @@ import type {
   ProviderSettingsTabRendererContext,
 } from '../../../core/providers/types';
 import { localeText } from '../../../i18n/i18n';
+import { renderCliInstallationCard } from '../../../shared/settings/CliInstallationCard';
+import { inspectCliInstallation } from '../../../shared/settings/cliInstallationInspector';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
-import { renderProviderCliPathSetting } from '../../../shared/settings/ProviderCliPathSetting';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import {
   type ProviderModelPickerModel,
   type ProviderModelPickerState,
   renderProviderModelPicker,
 } from '../../../shared/settings/ProviderModelPicker';
+import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
 import { getHostnameKey } from '../../../utils/env';
 import { maybeGetKimiWorkspaceServices } from '../app/KimiWorkspaceServices';
 import { clearKimiDiscoveryState } from '../discoveryState';
@@ -40,45 +42,62 @@ export const kimiSettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container).setName(localeText('设置', 'Setup')).setHeading();
 
-    new Setting(container)
-      .setName(localeText('启用 Kimi', 'Enable Kimi'))
-      .setDesc(localeText('以提供商模式启动 `kimi acp`。', 'Launch `kimi acp` as a provider.'))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(kimiSettings.enabled)
-          .onChange(async (value) => {
-            await applyProviderEnablementToggle(context, toggle, 'kimi', value);
-          })
-      );
-
     const cliPathsByHost = { ...kimiSettings.cliPathsByHost };
-    renderProviderCliPathSetting({
+    renderCliInstallationCard({
       container,
-      name: localeText('CLI 路径', 'CLI path'),
-      desc: localeText(
-        '此电脑上 Kimi Code CLI 的可选绝对路径。留空则使用 PATH 中的 `kimi`。',
-        'Optional absolute path to the Kimi Code CLI for this computer. Leave empty to use `kimi` from PATH.',
-      ),
-      binaryName: 'kimi',
-      placeholder: process.platform === 'win32'
-        ? 'C:\\Users\\you\\.local\\bin\\kimi.exe'
-        : '/usr/local/bin/kimi',
-      currentValue: kimiSettings.cliPathsByHost[hostnameKey] || '',
-      inputClass: 'claudian-plus-settings-cli-path-input',
-      getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'kimi').PATH,
-      onPersistPath: async (resolvedPath) => {
-        if (resolvedPath) {
-          cliPathsByHost[hostnameKey] = resolvedPath;
-        } else {
-          delete cliPathsByHost[hostnameKey];
-        }
+      cliName: 'Kimi Code',
+      providerId: 'kimi',
+      icon: 'bot',
+      enablement: {
+        name: localeText('启用 Kimi', 'Enable Kimi'),
+        desc: localeText('以提供商模式启动 `kimi acp`。', 'Launch `kimi acp` as a provider.'),
+        getValue: () => getKimiProviderSettings(settingsBag).enabled,
+        onChange: async (value, toggle) => {
+          await applyProviderEnablementToggle(context, toggle, 'kimi', value);
+        },
+      },
+      cliPath: {
+        name: localeText('CLI 路径', 'CLI path'),
+        desc: localeText(
+          '此电脑上 Kimi Code CLI 的可选绝对路径。留空则使用 PATH 中的 `kimi`。',
+          'Optional absolute path to the Kimi Code CLI for this computer. Leave empty to use `kimi` from PATH.',
+        ),
+        binaryName: 'kimi',
+        placeholder: process.platform === 'win32'
+          ? 'C:\\Users\\you\\.local\\bin\\kimi.exe'
+          : '/usr/local/bin/kimi',
+        currentValue: kimiSettings.cliPathsByHost[hostnameKey] || kimiSettings.cliPath || '',
+        inputClass: 'claudian-plus-settings-cli-path-input',
+        getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'kimi').PATH,
+        onPersistPath: async (resolvedPath) => {
+          if (resolvedPath) {
+            cliPathsByHost[hostnameKey] = resolvedPath;
+          } else {
+            delete cliPathsByHost[hostnameKey];
+          }
 
-        await context.plugin.mutateSettings((settings) => {
-          updateKimiProviderSettings(settings, { cliPathsByHost: { ...cliPathsByHost } });
-          clearKimiDiscoveryState(settings);
+          await context.plugin.mutateSettings((settings) => {
+            updateKimiProviderSettings(settings, {
+              cliPath: '',
+              cliPathsByHost: { ...cliPathsByHost },
+            });
+            clearKimiDiscoveryState(settings);
+          });
+          kimiWorkspace?.cliResolver?.reset();
+          await context.plugin.recycleProviderRuntimes?.('kimi');
+        },
+      },
+      inspect: () => {
+        const current = getKimiProviderSettings(settingsBag);
+        const env = getRuntimeEnvironmentVariables(settingsBag, 'kimi');
+        return inspectCliInstallation({
+          resolvePath: () => (
+            kimiWorkspace?.cliResolver?.resolveFromSettings(settingsBag)
+              ?? findCliBinaryPath('kimi', env.PATH)
+          ),
+          configuredPath: current.cliPathsByHost[hostnameKey] || current.cliPath,
+          env,
         });
-        kimiWorkspace?.cliResolver?.reset();
-        await context.plugin.recycleProviderRuntimes?.('kimi');
       },
     });
 

@@ -14,14 +14,14 @@ export class CodexCliResolver {
   private lastLegacyPath = '';
   private lastEnvText = '';
   private lastExecutionTargetKey = '';
-  private readonly cachedHostname = getHostnameKey();
 
   resolveFromSettings(
     settings: Record<string, unknown>,
     context: ProviderCliResolutionContext = {},
   ): string | null | Promise<string | null> {
     const codexSettings = getCodexProviderSettings(settings);
-    const hostnamePath = (codexSettings.cliPathsByHost[this.cachedHostname] ?? '').trim();
+    const hostnameKey = getHostnameKey();
+    const hostnamePath = (codexSettings.cliPathsByHost[hostnameKey] ?? '').trim();
     const legacyPath = codexSettings.cliPath.trim();
     const envText = getRuntimeEnvironmentText(settings, 'codex');
     const executionTarget = getCodexExecutionTargetFromContext(context);
@@ -44,7 +44,7 @@ export class CodexCliResolver {
       hostPlatform?: NodeJS.Platform;
     } = {},
   ): string | null {
-    const hostnamePath = (hostnamePaths?.[this.cachedHostname] ?? '').trim();
+    const hostnamePath = (hostnamePaths?.[getHostnameKey()] ?? '').trim();
     const normalizedLegacyPath = (legacyPath ?? '').trim();
     return resolveCodexCliPath(hostnamePath, normalizedLegacyPath, envText, options);
   }

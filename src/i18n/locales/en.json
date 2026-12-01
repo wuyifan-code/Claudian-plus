@@ -843,6 +843,19 @@
       "followSuffix": " for updates and feedback.",
       "repoBtn": "GitHub Repository",
       "wechatBtn": "WeChat: 递归识海"
+    },
+    "cliInstallation": {
+      "checking": "Checking...",
+      "auto": "Auto-detected",
+      "custom": "Custom path",
+      "notFound": "CLI not found",
+      "checkFailed": "Could not check CLI",
+      "versionUnavailable": "version unavailable",
+      "resolvedPathLabel": "Resolved path",
+      "refresh": "Re-detect",
+      "disclosure": "Toggle {name} installation details",
+      "enabled": "Enabled",
+      "disabled": "Disabled"
     }
   }
 }

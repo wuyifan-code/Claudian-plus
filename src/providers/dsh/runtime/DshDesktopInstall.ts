@@ -3,6 +3,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
+import { normalizeCliPathInput } from '../../../utils/path';
+
 const runFile = promisify(execFile);
 
 /** Executable basenames the Desktop shell ships under, in preference order. */
@@ -119,9 +121,9 @@ export async function inspectDshDesktopInstall(
   input: string,
   platform: NodeJS.Platform = process.platform,
 ): Promise<DshDesktopInstall | null> {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-  const candidate = resolve(trimmed);
+  const normalized = normalizeCliPathInput(input, platform);
+  if (!normalized) return null;
+  const candidate = resolve(normalized);
   for (const root of await expandRootCandidates(candidate, platform)) {
     const install = await inspectRoot(resolve(root), platform);
     if (install) return install;

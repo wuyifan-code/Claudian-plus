@@ -1,12 +1,18 @@
-import { createStandardCliResolverClass } from '../../../core/providers/CachedCliResolver';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
-import type { ProviderWorkspaceRegistration, ProviderWorkspaceServices } from '../../../core/providers/types';
-import { parseEnvironmentVariables } from '../../../utils/env';
+import type {
+  ProviderCliResolver,
+  ProviderWorkspaceRegistration,
+  ProviderWorkspaceServices,
+} from '../../../core/providers/types';
+import { findCliBinaryPath, resolveConfiguredCliPath } from '../../../utils/cliBinaryLocator';
+import { getHostnameKey, parseEnvironmentVariables } from '../../../utils/env';
 import { isRecord } from '../../../utils/guards';
 import type { DshModel } from '../models';
+import { detectDshDesktopInstall, inspectDshDesktopInstall } from '../runtime/DshDesktopInstall';
 import { DshHost } from '../runtime/DshHost';
+import { resolveDshNodeEntry } from '../runtime/DshLaunch';
 import { createNativeDshConnection } from '../runtime/DshNativeConnection';
 import { getDshProviderSettings, updateDshProviderSettings } from '../settings';
 
@@ -16,9 +22,53 @@ export interface DshWorkspaceServices extends ProviderWorkspaceServices {
   dispose(): Promise<void>;
 }
 
-const DshCliResolver = createStandardCliResolverClass({
-  providerId: 'dsh', binaryName: 'dsh', getProviderSettings: getDshProviderSettings,
-});
+class DshCliResolver implements ProviderCliResolver {
+  private lastKey = '';
+  private cached: string | null = null;
+  private hasCache = false;
+
+  async resolveFromSettings(settings: Record<string, unknown>): Promise<string | null> {
+    const providerSettings = getDshProviderSettings(settings);
+    const hostnamePath = (providerSettings.cliPathsByHost[getHostnameKey()] ?? '').trim();
+    const legacyPath = providerSettings.cliPath.trim();
+    const envText = getRuntimeEnvironmentText(settings, 'dsh');
+    const cacheKey = `${hostnamePath}\0${legacyPath}\0${envText}`;
+    if (this.hasCache && cacheKey === this.lastKey) {
+      return this.cached;
+    }
+
+    const customEnv = parseEnvironmentVariables(envText);
+    const env = { ...process.env, ...customEnv };
+    const configured = hostnamePath || legacyPath;
+    let resolved: string | null;
+    if (configured) {
+      const desktop = await inspectDshDesktopInstall(configured);
+      if (desktop) {
+        resolved = desktop.root;
+      } else {
+        try {
+          resolved = await resolveDshNodeEntry(configured);
+        } catch {
+          resolved = resolveConfiguredCliPath(configured, { binaryName: 'dsh' });
+        }
+      }
+    } else {
+      const desktop = await detectDshDesktopInstall(env);
+      resolved = desktop?.root ?? findCliBinaryPath('dsh', customEnv.PATH);
+    }
+
+    this.lastKey = cacheKey;
+    this.cached = resolved;
+    this.hasCache = true;
+    return resolved;
+  }
+
+  reset(): void {
+    this.lastKey = '';
+    this.cached = null;
+    this.hasCache = false;
+  }
+}
 function malformedCatalog(): never {
   throw new Error('Malformed DeepSeek Harness native model catalog.');
 }

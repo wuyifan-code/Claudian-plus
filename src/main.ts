@@ -190,20 +190,7 @@ export default class ClaudianPlusPlugin extends Plugin {
       if (!this.settings) {
         throw new Error('Claudian Plus startup failed: settings did not load during Phase 0.');
       }
-
-      // The device key and the welcome flag used to live in the renderer
-      // storage; Obsidian asks for plugin data instead, so both now ride the
-      // settings file through one synchronous store.
-      configureDeviceSettingsKeyStore({
-        get: () => this.getRuntimeStateStore().get(RUNTIME_DEVICE_KEY),
-        set: (value) => this.getRuntimeStateStore().set(RUNTIME_DEVICE_KEY, value),
-      });
-      if (this.getRuntimeStateStore().get(RUNTIME_DEVICE_KEY) === null) {
-        const adopted = adoptLegacyDeviceKey(this.settings);
-        if (adopted !== null) this.getRuntimeStateStore().set(RUNTIME_DEVICE_KEY, adopted);
-      }
-      // Materialise the key once so every provider resolver sees the same value.
-      void getHostnameKey();
+      this.initializeDeviceSettingsKey({ materialize: true });
 
       this.registerView(
         VIEW_TYPE_CLAUDIAN_PLUS,
@@ -682,6 +669,49 @@ export default class ClaudianPlusPlugin extends Plugin {
     }
   }
 
+  private initializeDeviceSettingsKey(
+    options: { deferPersist?: boolean; materialize?: boolean } = {},
+  ): boolean {
+    let initialized = false;
+    const ensureRuntimeState = (): Record<string, string> => {
+      this.settings.runtimeState ??= {};
+      return this.settings.runtimeState;
+    };
+    const readKey = (): string | null => {
+      const value = this.settings.runtimeState?.[RUNTIME_DEVICE_KEY];
+      return typeof value === 'string' ? value : null;
+    };
+    const writeKey = (value: string): void => {
+      if (options.deferPersist) {
+        const state = ensureRuntimeState();
+        if (state[RUNTIME_DEVICE_KEY] !== value) {
+          state[RUNTIME_DEVICE_KEY] = value;
+          initialized = true;
+        }
+        return;
+      }
+      this.getRuntimeStateStore().set(RUNTIME_DEVICE_KEY, value);
+    };
+
+    // Wire the persisted runtime-state store before any provider settings
+    // migration reads `getHostnameKey()`, otherwise startup generates a
+    // throwaway UUID and drops saved per-device CLI paths.
+    if (readKey() === null) {
+      const adopted = adoptLegacyDeviceKey(this.settings);
+      if (adopted !== null) {
+        writeKey(adopted);
+      }
+    }
+    configureDeviceSettingsKeyStore({
+      get: readKey,
+      set: options.deferPersist ? () => undefined : (value) => writeKey(value),
+    });
+    if (options.materialize) {
+      void getHostnameKey();
+    }
+    return initialized;
+  }
+
   async loadSettings(options: { deferNonRestoredSessionMetadata?: boolean } = {}) {
     this.hasLoadedAllSessionMetadata = false;
     this.storage = new SharedStorageService(this);
@@ -697,6 +727,7 @@ export default class ClaudianPlusPlugin extends Plugin {
       ...DEFAULT_CLAUDIAN_PLUS_SETTINGS,
       ...claudianPlus,
     };
+    const didInitializeDeviceKey = this.initializeDeviceSettingsKey({ deferPersist: true });
     setLocale((this.settings.locale || 'en') as Locale);
     // Fresh installs get the lightweight welcome animation by default while
     // upgrades keep the legacy Three.js cube they already saw.
@@ -798,6 +829,7 @@ export default class ClaudianPlusPlugin extends Plugin {
 
     if (
       reconciliation.changed
+      || didInitializeDeviceKey
       || didMigrateProviderSettings
       || didNormalizeModelVariants
       || didNormalizeProviderSelection

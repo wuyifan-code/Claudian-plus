@@ -30,4 +30,22 @@ describe('cliBinaryLocator', () => {
 
     expect(findCliBinaryPath('pi', binDir, 'win32')).toBe(shimPath);
   });
+
+  it('strips surrounding quotes and resolves Windows .ps1 or extensionless npm shims to spawnable siblings', () => {
+    const binDir = path.join(tempDir, 'npm');
+    const shShim = path.join(binDir, 'opencode');
+    const ps1Shim = path.join(binDir, 'opencode.ps1');
+    const cmdShim = path.join(binDir, 'opencode.cmd');
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(shShim, '#!/bin/sh\n');
+    fs.writeFileSync(ps1Shim, '# pwsh\n');
+    fs.writeFileSync(cmdShim, '@echo off\n');
+
+    expect(resolveConfiguredCliPath(`"${cmdShim}"`, { platform: 'win32' })).toBe(cmdShim);
+    expect(resolveConfiguredCliPath(`'${cmdShim}'`, { platform: 'win32' })).toBe(cmdShim);
+    const expectedPs1 = process.platform === 'win32' ? cmdShim : ps1Shim;
+    const expectedSh = process.platform === 'win32' ? cmdShim : shShim;
+    expect(resolveConfiguredCliPath(`"${ps1Shim}"`, { platform: 'win32' })).toBe(expectedPs1);
+    expect(resolveConfiguredCliPath(shShim, { platform: 'win32' })).toBe(expectedSh);
+  });
 });

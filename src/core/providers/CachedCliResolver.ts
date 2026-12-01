@@ -37,7 +37,7 @@ export function createStandardCliResolverClass(
     resolveFromSettings(settings: Record<string, unknown>): string | null {
       const providerSettings = getProviderSettings(settings);
       const cliPath = providerSettings.cliPath.trim();
-      const hostnamePath = (providerSettings.cliPathsByHost[this.cachedHostname] ?? '').trim();
+      const hostnamePath = (providerSettings.cliPathsByHost[this.hostnameKey] ?? '').trim();
       const envText = getRuntimeEnvironmentText(settings, providerId);
 
       return this.resolveMemoized(cliPath, hostnamePath, envText, () => (
@@ -50,10 +50,10 @@ export function createStandardCliResolverClass(
       legacyPath: string,
       envText = '',
     ): string | null {
-      const hostnamePath = (hostnamePaths?.[this.cachedHostname] ?? '').trim();
+      const hostnamePath = (hostnamePaths?.[this.hostnameKey] ?? '').trim();
       const customEnv = parseEnvironmentVariables(envText || '');
-      return resolveConfiguredCliPath(hostnamePath)
-        ?? resolveConfiguredCliPath(legacyPath.trim())
+      return resolveConfiguredCliPath(hostnamePath, { binaryName })
+        ?? resolveConfiguredCliPath(legacyPath.trim(), { binaryName })
         ?? findCliBinaryPath(binaryName, customEnv.PATH);
     }
   };
@@ -66,11 +66,14 @@ export function createStandardCliResolverClass(
  * provider-specific resolution.
  */
 export abstract class CachedCliResolver {
-  protected readonly cachedHostname = getHostnameKey();
   protected lastCliPath = '';
   protected lastHostnamePath = '';
   protected lastEnvText = '';
   protected resolvedPath: string | null = null;
+
+  protected get hostnameKey(): string {
+    return getHostnameKey();
+  }
 
   protected resolveMemoized(
     cliPath: string,

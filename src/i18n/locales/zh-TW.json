@@ -843,6 +843,19 @@
       "followSuffix": " 回饋",
       "repoBtn": "GitHub 儲存庫",
       "wechatBtn": "公眾號：递归识海"
+    },
+    "cliInstallation": {
+      "checking": "正在偵測…",
+      "auto": "自動偵測",
+      "custom": "自訂路徑",
+      "notFound": "找不到 CLI",
+      "checkFailed": "無法偵測 CLI",
+      "versionUnavailable": "版本不可用",
+      "resolvedPathLabel": "生效路徑",
+      "refresh": "重新偵測",
+      "disclosure": "展開或收合 {name} 安裝詳情",
+      "enabled": "已啟用",
+      "disabled": "未啟用"
     }
   }
 }

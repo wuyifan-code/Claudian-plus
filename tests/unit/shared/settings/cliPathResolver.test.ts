@@ -48,6 +48,19 @@ describe('resolveCliPathInput', () => {
       error: 'not-found',
     });
   });
+
+  it('strips surrounding quotes and resolves directories containing the target binary', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-quoted-'));
+    const bin = path.join(dir, process.platform === 'win32' ? 'kimi.exe' : 'kimi');
+    fs.writeFileSync(bin, '');
+    try {
+      await expect(resolveCliPathInput(`"${bin}"`, 'kimi')).resolves.toEqual({ path: bin, error: null });
+      await expect(resolveCliPathInput(`'${bin}'`, 'kimi')).resolves.toEqual({ path: bin, error: null });
+      await expect(resolveCliPathInput(`"${dir}"`, 'kimi')).resolves.toEqual({ path: bin, error: null });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('validateCliFilePath', () => {

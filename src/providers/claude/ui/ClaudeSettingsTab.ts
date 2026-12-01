@@ -1,14 +1,17 @@
 import { Setting } from 'obsidian';
 
+import { getRuntimeEnvironmentVariables } from '../../../core/providers/providerEnvironment';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type { ProviderSettingsTabRenderer } from '../../../core/providers/types';
 import { localeText, t } from '../../../i18n/i18n';
-import { createDebouncedAsyncRunner, validateCliFilePath } from '../../../shared/settings/cliPathResolver';
+import { renderCliInstallationCard } from '../../../shared/settings/CliInstallationCard';
+import { inspectCliInstallation } from '../../../shared/settings/cliInstallationInspector';
 import { renderEnvironmentSettingsSection } from '../../../shared/settings/EnvironmentSettingsSection';
 import { McpSettingsManager } from '../../../shared/settings/McpSettingsManager';
 import { applyProviderEnablementToggle } from '../../../shared/settings/ProviderEnablementToggle';
 import { getHostnameKey } from '../../../utils/env';
 import { getClaudeWorkspaceServices } from '../app/ClaudeWorkspaceServices';
+import { findClaudeCLIPath, resolveConfiguredClaudeCliPath } from '../cli/findClaudeCLIPath';
 import { resolveClaudeModelSelection } from '../modelOptions';
 import {
   CLAUDE_SAFE_MODES,
@@ -48,119 +51,69 @@ export const claudeSettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container).setName(t('settings.setup')).setHeading();
 
-    new Setting(container)
-      .setName(t('settings.claude.enableProvider.name'))
-      .setDesc(t('settings.claude.enableProvider.desc'))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(claudeSettings.enabled)
-          .onChange(async (value) => {
-            await applyProviderEnablementToggle(context, toggle, 'claude', value);
-          })
-      );
-
     const hostnameKey = getHostnameKey();
     const platformDesc = process.platform === 'win32'
       ? t('settings.cliPath.descWindows')
       : t('settings.cliPath.descUnix');
     const cliPathDescription = `${t('settings.cliPath.desc')} ${platformDesc}`;
-
-    const cliPathSetting = new Setting(container)
-      .setName(t('settings.cliPath.name'))
-      .setDesc(cliPathDescription);
-
-    const validationEl = container.createDiv({
-      cls: 'claudian-plus-cli-path-validation claudian-plus-setting-validation claudian-plus-setting-validation-error claudian-plus-hidden',
-    });
-
-    const validatePath = async (value: string): Promise<string | null> => {
-      const result = await validateCliFilePath(value);
-      if (result.error === 'not-found') {
-        return t('settings.cliPath.validation.notExist');
-      }
-      if (result.error === 'not-a-file') {
-        return t('settings.cliPath.validation.isDirectory');
-      }
-      return null;
-    };
-
-    const currentValue = claudeSettings.cliPathsByHost[hostnameKey] || '';
     const cliPathsByHost = { ...claudeSettings.cliPathsByHost };
-    let cliPathInputEl: HTMLInputElement | null = null;
-    let pendingCliPath = currentValue;
+    const placeholder = process.platform === 'win32'
+      ? 'D:\\nodejs\\node_global\\node_modules\\@anthropic-ai\\claude-code\\cli-wrapper.cjs'
+      : '/usr/local/lib/node_modules/@anthropic-ai/claude-code/cli-wrapper.cjs';
 
-    const updateCliPathValidation = async (
-      value: string,
-      inputEl: HTMLInputElement | undefined,
-      generation: number,
-    ): Promise<boolean> => {
-      const error = await validatePath(value);
-      if (!cliPathRunner.isLatest(generation)) {
-        return false;
-      }
-      if (error) {
-        validationEl.setText(error);
-        validationEl.toggleClass('claudian-plus-hidden', false);
-        if (inputEl) {
-          inputEl.toggleClass('claudian-plus-input-error', true);
-        }
-        return false;
-      }
+    renderCliInstallationCard({
+      container,
+      cliName: 'Claude Code',
+      providerId: 'claude',
+      icon: 'sparkles',
+      enablement: {
+        name: t('settings.claude.enableProvider.name'),
+        desc: t('settings.claude.enableProvider.desc'),
+        getValue: () => getClaudeProviderSettings(settingsBag).enabled,
+        onChange: async (value, toggle) => {
+          await applyProviderEnablementToggle(context, toggle, 'claude', value);
+        },
+      },
+      cliPath: {
+        name: t('settings.cliPath.name'),
+        desc: cliPathDescription,
+        binaryName: 'claude',
+        placeholder,
+        currentValue: claudeSettings.cliPathsByHost[hostnameKey] || claudeSettings.cliPath || '',
+        inputClass: 'claudian-plus-settings-cli-path-input',
+        getEnvPath: () => getRuntimeEnvironmentVariables(settingsBag, 'claude').PATH,
+        resolveCustomPath: (normalized) => (
+          process.platform === 'win32' && (/^[A-Za-z]:[\\/]/.test(normalized) || normalized.startsWith('\\\\'))
+            ? resolveConfiguredClaudeCliPath(normalized, { allowDirectory: true })
+            : null
+        ),
+        detectCli: () => findClaudeCLIPath(getRuntimeEnvironmentVariables(settingsBag, 'claude').PATH),
+        onPersistPath: async (resolvedPath) => {
+          if (resolvedPath) {
+            cliPathsByHost[hostnameKey] = resolvedPath;
+          } else {
+            delete cliPathsByHost[hostnameKey];
+          }
 
-      validationEl.toggleClass('claudian-plus-hidden', true);
-      if (inputEl) {
-        inputEl.toggleClass('claudian-plus-input-error', false);
-      }
-      return true;
-    };
-
-    const persistCliPath = async (value: string, generation: number): Promise<boolean> => {
-      const isValid = await updateCliPathValidation(value, cliPathInputEl ?? undefined, generation);
-      if (!isValid || !cliPathRunner.isLatest(generation)) {
-        return false;
-      }
-
-      const trimmed = value.trim();
-      if (trimmed) {
-        cliPathsByHost[hostnameKey] = trimmed;
-      } else {
-        delete cliPathsByHost[hostnameKey];
-      }
-
-      await context.plugin.mutateSettings((settings) => {
-        updateClaudeProviderSettings(settings, { cliPathsByHost: { ...cliPathsByHost } });
-      });
-      if (!cliPathRunner.isLatest(generation)) {
-        return false;
-      }
-      claudeWorkspace.cliResolver.reset();
-      await context.plugin.recycleProviderRuntimes?.('claude');
-      return true;
-    };
-
-    const cliPathRunner = createDebouncedAsyncRunner<string>(async (value, generation) => {
-      await persistCliPath(value, generation);
-    });
-
-    cliPathSetting.addText((text) => {
-      const placeholder = process.platform === 'win32'
-        ? 'D:\\nodejs\\node_global\\node_modules\\@anthropic-ai\\claude-code\\cli-wrapper.cjs'
-        : '/usr/local/lib/node_modules/@anthropic-ai/claude-code/cli-wrapper.cjs';
-
-      text
-        .setPlaceholder(placeholder)
-        .setValue(currentValue)
-        .onChange((value) => {
-          pendingCliPath = value;
-          cliPathRunner.schedule(value);
+          await context.plugin.mutateSettings((settings) => {
+            updateClaudeProviderSettings(settings, {
+              cliPath: '',
+              cliPathsByHost: { ...cliPathsByHost },
+            });
+          });
+          claudeWorkspace.cliResolver.reset();
+          await context.plugin.recycleProviderRuntimes?.('claude');
+        },
+      },
+      inspect: () => {
+        const current = getClaudeProviderSettings(settingsBag);
+        const env = getRuntimeEnvironmentVariables(settingsBag, 'claude');
+        return inspectCliInstallation({
+          resolvePath: () => claudeWorkspace.cliResolver.resolveFromSettings(settingsBag),
+          configuredPath: current.cliPathsByHost[hostnameKey] || current.cliPath,
+          env,
         });
-      text.inputEl.addClass('claudian-plus-settings-cli-path-input');
-      text.inputEl.addEventListener('blur', () => {
-        void cliPathRunner.flush(pendingCliPath);
-      });
-      cliPathInputEl = text.inputEl;
-
-      void updateCliPathValidation(currentValue, text.inputEl, cliPathRunner.nextGeneration());
+      },
     });
 
     // --- Safety ---
