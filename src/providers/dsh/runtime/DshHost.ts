@@ -1,3 +1,4 @@
+import { isRecord } from '../../../utils/guards';
 import type { DshRemoteClient } from '../remote/DshRemoteClient';
 
 export interface DshNativeConnection {
@@ -13,10 +14,6 @@ export interface DshHostLease {
   claim(sessionId: string, handler?: DshEventHandler): void;
   ready(): Promise<void>;
   release(): void;
-}
-
-function object(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** One workspace-owned native process; leases own tabs, never native work. */
@@ -100,7 +97,7 @@ export class DshHost {
       this.lifetime.signal.addEventListener('abort', aborted, { once: true });
       try {
         this.unsubscribe = connection.client.subscribe('$events', { args: {} }, frame => {
-          if (generation !== this.generation || !object(frame)) return;
+          if (generation !== this.generation || !isRecord(frame)) return;
           if (frame.type === 'ready' && typeof frame.clientId === 'string' && frame.clientId) {
             clientId = frame.clientId;
             finish();
@@ -108,7 +105,7 @@ export class DshHost {
             this.pending.get(frame.eventId)?.controller.abort();
             this.pending.delete(frame.eventId);
           } else if (clientId && frame.type === 'waterfall' && typeof frame.eventId === 'string'
-            && typeof frame.agentId === 'string' && typeof frame.event === 'string' && object(frame.request)) {
+            && typeof frame.agentId === 'string' && typeof frame.event === 'string' && isRecord(frame.request)) {
             void this.handleEvent(connection, generation, clientId, frame as {
               eventId: string; agentId: string; event: string; request: Record<string, unknown>;
             });

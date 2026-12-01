@@ -7,6 +7,13 @@ export interface DshNativeBinding {
   preset?: string;
 }
 
+/** Normalizes a DeepSeek native home path for case/separator-insensitive equality checks. */
+export function normalizeDshHome(home: string): string {
+  const normalized = home.replace(/\\/g, '/');
+  const trimmed = normalized.replace(/\/+$/, '');
+  return /^[a-z]:\/|^\/\//i.test(normalized) ? trimmed.toLowerCase() : trimmed;
+}
+
 /** Validates and extracts a schema-v1 native DeepSeek session binding from opaque state. */
 export function parseDshNativeBinding(value: unknown): DshNativeBinding | null {
   if (

@@ -6,7 +6,7 @@ import { isWriteEditTool, TOOL_ASK_USER_QUESTION } from '../../../core/tools/too
 import type { ChatMessage, ContentBlock, ImageAttachment, ToolCallInfo } from '../../../core/types';
 import { extractUserQuery } from '../../../utils/context';
 import { extractDiffData } from '../../../utils/diff';
-import { isRecord, readString } from '../../../utils/guards';
+import { asRecord, isRecord, readString } from '../../../utils/guards';
 import {
   buildImageAttachmentFromBase64,
   parseImageDataUri,
@@ -365,18 +365,18 @@ function buildAssistantToolCalls(parts: StoredRow[]): ToolCallInfo[] {
 
     const id = readString(part.callID);
     const rawName = readString(part.tool);
-    const state = getObject(part.state);
+    const state = asRecord(part.state);
     const status = mapToolStatus(readString(state?.status));
     if (!id || !rawName || !status) {
       return [];
     }
 
-    const input = normalizeOpencodeToolInput(rawName, getObject(state?.input) ?? {});
+    const input = normalizeOpencodeToolInput(rawName, asRecord(state?.input) ?? {});
     const name = normalizeOpencodeToolName(rawName);
     const result = readString(state?.output) ?? readString(state?.error) ?? undefined;
     const toolUseResult = normalizeOpencodeToolUseResult(rawName, input, {
       ...(result ? { output: result } : {}),
-      ...(getObject(state?.metadata) ? { metadata: getObject(state?.metadata) } : {}),
+      ...(asRecord(state?.metadata) ? { metadata: asRecord(state?.metadata) } : {}),
     });
 
     const toolCall: ToolCallInfo = {
@@ -480,9 +480,6 @@ function getBoolean(value: unknown): boolean {
   return value === true;
 }
 
-function getObject(value: unknown): StoredRow | null {
-  return isRecord(value) ? value : null;
-}
 function getNumber(value: unknown): number | null {
   return typeof value === 'number' ? value : null;
 }

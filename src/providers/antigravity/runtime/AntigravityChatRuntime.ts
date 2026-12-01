@@ -5,6 +5,7 @@ import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { ProviderCapabilities } from '../../../core/providers/types';
 import type { ChatRuntime } from '../../../core/runtime/ChatRuntime';
+import { StreamChunkQueue } from '../../../core/runtime/StreamChunkQueue';
 import type {
   ApprovalCallback,
   AskUserQuestionCallback,
@@ -140,7 +141,7 @@ export type AntigravityRuntimeOverrides = Omit<AntigravityChatRuntimeOptions, 'h
 
 interface ActiveAntigravityTurn {
   cancelled: boolean;
-  queue: AntigravityChunkQueue;
+  queue: StreamChunkQueue;
   runtime: AntigravityTurnState;
   subprocess: AntigravitySubprocessHandle | null;
   unregisterClose: (() => void) | null;
@@ -161,50 +162,6 @@ interface AntigravityTurnHistoryContext {
    * has bound one, and `recordTurnSettled` preserves an existing user record.
    */
   startRecorded: boolean;
-}
-
-/**
- * Bounded StreamChunk queue bridging the pump (subprocess drain) and the
- * `query` async generator; mirrors the shared runtime queue pattern.
- */
-class AntigravityChunkQueue {
-  private closed = false;
-  private readonly items: StreamChunk[] = [];
-  private readonly waiters: Array<(chunk: StreamChunk | null) => void> = [];
-
-  push(chunk: StreamChunk): void {
-    if (this.closed) {
-      return;
-    }
-    const waiter = this.waiters.shift();
-    if (waiter) {
-      waiter(chunk);
-      return;
-    }
-    this.items.push(chunk);
-  }
-
-  close(): void {
-    if (this.closed) {
-      return;
-    }
-    this.closed = true;
-    while (this.waiters.length > 0) {
-      this.waiters.shift()?.(null);
-    }
-  }
-
-  async next(): Promise<StreamChunk | null> {
-    if (this.items.length > 0) {
-      return this.items.shift() ?? null;
-    }
-    if (this.closed) {
-      return null;
-    }
-    return new Promise<StreamChunk | null>((resolve) => {
-      this.waiters.push(resolve);
-    });
-  }
 }
 
 /**
@@ -335,7 +292,7 @@ export class AntigravityChatRuntime implements ChatRuntime {
     turnState.beginTurn({ expectedSessionId: this.confirmedSessionState?.conversationId ?? undefined });
     const active: ActiveAntigravityTurn = {
       cancelled: false,
-      queue: new AntigravityChunkQueue(),
+      queue: new StreamChunkQueue(),
       runtime: turnState,
       subprocess: null,
       unregisterClose: null,

@@ -87,7 +87,7 @@ export function expandHomePath(p: string): string {
   return expanded;
 }
 
-export function stripSurroundingQuotes(value: string): string {
+function stripSurroundingQuotes(value: string): string {
   if (
     (value.startsWith('"') && value.endsWith('"')) ||
     (value.startsWith("'") && value.endsWith("'"))

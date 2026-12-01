@@ -124,9 +124,11 @@ export class ProviderWorkspaceRegistry {
   }
 
   static getSettingsTabRenderer(providerId: ProviderId): ProviderSettingsTabRenderer | null {
-    return this.getServices(providerId)?.settingsTabRenderer
-      ?? this.boundary.getRegistration(providerId)?.settingsTabRenderer
-      ?? null;
+    const services = this.getServices(providerId);
+    if (services && services.settingsTabRenderer !== undefined) {
+      return services.settingsTabRenderer;
+    }
+    return this.boundary.getRegistration(providerId)?.settingsTabRenderer ?? null;
   }
 
   static async prepareSettings(providerId: ProviderId): Promise<void> {

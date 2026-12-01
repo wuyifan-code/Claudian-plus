@@ -1,6 +1,11 @@
 import { type App, type Editor, type MarkdownView, Modal, setIcon } from 'obsidian';
 
 import { localeText } from '../../i18n/i18n';
+import {
+  cancelScheduledAnimationFrame,
+  scheduleAnimationFrame,
+  type ScheduledAnimationFrame,
+} from '../../utils/animationFrame';
 import type { EditorSelectionContext } from '../../utils/editor';
 import { InlineEditContextExtractor } from './InlineEditContextExtractor';
 import type { InlineEditService } from './InlineEditService';
@@ -28,8 +33,7 @@ export class InlineEditModal extends Modal {
   private statusEl: HTMLElement | null = null;
   private acceptBtn: HTMLButtonElement | null = null;
   private generateBtn: HTMLButtonElement | null = null;
-  private pendingDiffFrame: number | null = null;
-  private pendingDiffTimer: number | null = null;
+  private pendingDiffFrame: ScheduledAnimationFrame | null = null;
 
   constructor(options: InlineEditModalOptions) {
     super(options.app);
@@ -184,37 +188,30 @@ export class InlineEditModal extends Modal {
   }
 
   private scheduleDiffRender(): void {
-    if (this.pendingDiffFrame !== null || this.pendingDiffTimer !== null) {
+    if (this.pendingDiffFrame !== null) {
       return;
     }
 
+    let completed = false;
     const flush = () => {
+      completed = true;
       this.pendingDiffFrame = null;
-      this.pendingDiffTimer = null;
       if (this.currentResult && !this.abortController?.signal.aborted) {
         this.renderDiff(this.currentResult);
       }
     };
 
-    const ownerWindow = this.diffContainerEl?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : null);
-    if (ownerWindow && typeof ownerWindow.requestAnimationFrame === 'function') {
-      this.pendingDiffFrame = ownerWindow.requestAnimationFrame(flush);
-    } else if (ownerWindow) {
-      this.pendingDiffTimer = ownerWindow.setTimeout(flush, 16);
-    } else if (this.currentResult) {
-      this.renderDiff(this.currentResult);
+    const ownerWindow = this.diffContainerEl?.ownerDocument?.defaultView ?? null;
+    const frame = scheduleAnimationFrame(flush, ownerWindow);
+    if (!completed) {
+      this.pendingDiffFrame = frame;
     }
   }
 
   private cancelScheduledDiffRender(): void {
-    const ownerWindow = this.diffContainerEl?.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : null);
     if (this.pendingDiffFrame !== null) {
-      ownerWindow?.cancelAnimationFrame?.(this.pendingDiffFrame);
+      cancelScheduledAnimationFrame(this.pendingDiffFrame);
       this.pendingDiffFrame = null;
-    }
-    if (this.pendingDiffTimer !== null) {
-      ownerWindow?.clearTimeout?.(this.pendingDiffTimer);
-      this.pendingDiffTimer = null;
     }
   }
 

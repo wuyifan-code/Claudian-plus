@@ -159,7 +159,7 @@ export function formatObsidianToolJson(
 ): string {
   let serialized: string;
   try {
-    serialized = JSON.stringify(value, null, 2);
+    serialized = JSON.stringify(value, null, 2) ?? 'null';
   } catch {
     serialized = String(value);
   }

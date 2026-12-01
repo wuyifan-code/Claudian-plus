@@ -77,9 +77,6 @@ export const claudeSettingsReconciler: ProviderSettingsReconciler = {
     settings: Record<string, unknown>,
     context: ProviderStartupMigrationContext,
   ): boolean {
-    if (!context.secretStorage) {
-      return false;
-    }
     return migrateClaudeServiceSettings(settings, context.secretStorage, context.createId);
   },
 

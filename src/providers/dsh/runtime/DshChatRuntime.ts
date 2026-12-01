@@ -33,7 +33,7 @@ import { decodeDshModelId, DSH_DEFAULT_MODEL_ID } from '../models';
 import { DshStreamNormalizer, readDshEvent } from '../normalization/dshRecords';
 import { getDshProviderSettings } from '../settings';
 import type { DshEventHandler, DshEventOutcome, DshHost, DshHostLease } from './DshHost';
-import { type DshNativeBinding, parseDshNativeBinding } from './dshNativeBinding';
+import { type DshNativeBinding, normalizeDshHome, parseDshNativeBinding } from './dshNativeBinding';
 
 interface ActiveQuery {
   closed: boolean;
@@ -42,11 +42,6 @@ interface ActiveQuery {
   snapshotReady: Promise<void>;
   resolveSnapshot: () => void;
   close: (error?: Error) => void;
-}
-
-function canonicalHome(home: string): string {
-  const trimmed = home.replace(/[\\/]+$/, '');
-  return /^[a-z]:[\\/]|^\\\\/i.test(home) ? trimmed.replace(/\//g, '\\').toLowerCase() : trimmed;
 }
 
 /** One tab's native session lease; the workspace Host owns process and event routing. */
@@ -129,7 +124,7 @@ export class DshChatRuntime implements ChatRuntime {
     const lease = this.lease ?? await this.host.acquire();
     if (this.disposed || this.generation !== generation) { lease.release(); return false; }
     this.lease = lease;
-    if (this.binding && canonicalHome(this.binding.home) !== canonicalHome(lease.home)) {
+    if (this.binding && normalizeDshHome(this.binding.home) !== normalizeDshHome(lease.home)) {
       throw new Error('DeepSeek conversation belongs to another native home. Restore that home to continue this session.');
     }
     if (this.binding?.preset !== undefined && this.binding.preset !== 'claudian-plus') {

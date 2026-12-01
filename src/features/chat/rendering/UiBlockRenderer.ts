@@ -463,7 +463,9 @@ function releaseEntry(entry: BlockEntry, key: string): void {
 /** The single place that decides when a written block rebuilds. */
 function scheduleRerender(entry: BlockEntry): void {
   if (entry.frame !== null) return;
-  entry.frame = scheduleAnimationFrame(() => {
+  let completed = false;
+  const frame = scheduleAnimationFrame(() => {
+    completed = true;
     entry.frame = null;
     if (blocks.get(entry.blockKey) !== entry) return;
     // The message window may have evicted this node; do not write to it.
@@ -473,6 +475,9 @@ function scheduleRerender(entry: BlockEntry): void {
     }
     renderOnce(entry.element, slotOf(entry.element), entry.source, entry.options, entry.store);
   }, entry.element.ownerDocument?.defaultView ?? null);
+  if (!completed) {
+    entry.frame = frame;
+  }
 }
 
 /**

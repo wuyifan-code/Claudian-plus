@@ -15,11 +15,26 @@ function listTypeScriptFiles(root) {
     if (entry.isDirectory()) {
       if (entry.name === 'vendor') continue;
       files.push(...listTypeScriptFiles(entryPath));
-    } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
+    } else if (
+      entry.isFile()
+      && (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))
+      && !entry.name.endsWith('.d.ts')
+    ) {
       files.push(entryPath);
     }
   }
   return files;
+}
+
+function getConcreteProviderIds() {
+  const providersDir = path.join(SOURCE_ROOT, 'providers');
+  const ids = new Set();
+  for (const entry of fs.readdirSync(providersDir, { withFileTypes: true })) {
+    if (entry.isDirectory() && !SHARED_PROVIDER_LAYERS.has(entry.name)) {
+      ids.add(entry.name);
+    }
+  }
+  return ids;
 }
 
 function toRel(filePath) {
@@ -41,6 +56,7 @@ function resolveLocalImport(fromFile, specifier) {
     `${candidateBase}.ts`,
     `${candidateBase}.tsx`,
     path.join(candidateBase, 'index.ts'),
+    path.join(candidateBase, 'index.tsx'),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
@@ -53,7 +69,7 @@ function resolveLocalImport(fromFile, specifier) {
 function getProviderSegment(relPath) {
   if (!relPath.startsWith('src/providers/')) return null;
   const parts = relPath.split('/');
-  if (parts.length < 3 || parts[2].endsWith('.ts')) return null;
+  if (parts.length < 3 || parts[2].endsWith('.ts') || parts[2].endsWith('.tsx')) return null;
   return parts[2];
 }
 
@@ -62,64 +78,113 @@ function isConcreteProviderPath(relPath) {
   return segment !== null && !SHARED_PROVIDER_LAYERS.has(segment);
 }
 
+function isImportDeclarationTypeOnly(stmt) {
+  const clause = stmt.importClause;
+  if (!clause) return false;
+  if (clause.isTypeOnly) return true;
+  if (clause.name) return false;
+  if (
+    clause.namedBindings
+    && ts.isNamedImports(clause.namedBindings)
+    && clause.namedBindings.elements.length > 0
+  ) {
+    return clause.namedBindings.elements.every(element => element.isTypeOnly);
+  }
+  return false;
+}
+
+function isExportDeclarationTypeOnly(stmt) {
+  if (stmt.isTypeOnly) return true;
+  if (
+    stmt.exportClause
+    && ts.isNamedExports(stmt.exportClause)
+    && stmt.exportClause.elements.length > 0
+  ) {
+    return stmt.exportClause.elements.every(element => element.isTypeOnly);
+  }
+  return false;
+}
+
 function buildImportGraph() {
   const files = listTypeScriptFiles(SOURCE_ROOT);
   const edges = new Map();
   const externalValueImports = [];
-  const rawContents = new Map();
+  const sourceFiles = new Map();
 
   for (const file of files) {
     const rel = toRel(file);
     const content = fs.readFileSync(file, 'utf8');
-    rawContents.set(rel, content);
     const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    sourceFiles.set(rel, sourceFile);
     const fileEdges = [];
     edges.set(rel, fileEdges);
 
+    function recordSpecifier(spec, { typeOnly, dynamic }) {
+      const target = resolveLocalImport(file, spec);
+      if (target) {
+        fileEdges.push({ target, typeOnly, dynamic });
+      } else if (!typeOnly && !dynamic) {
+        externalValueImports.push({ file: rel, specifier: spec });
+      }
+    }
+
     for (const stmt of sourceFile.statements) {
       if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
-        const spec = stmt.moduleSpecifier.text;
-        const typeOnly = Boolean(stmt.importClause?.isTypeOnly);
-        const target = resolveLocalImport(file, spec);
-        if (target) {
-          fileEdges.push({ target, typeOnly, dynamic: false });
-        } else if (!typeOnly) {
-          externalValueImports.push({ file: rel, specifier: spec });
-        }
+        recordSpecifier(stmt.moduleSpecifier.text, {
+          typeOnly: isImportDeclarationTypeOnly(stmt),
+          dynamic: false,
+        });
       } else if (
         ts.isExportDeclaration(stmt)
         && stmt.moduleSpecifier
         && ts.isStringLiteral(stmt.moduleSpecifier)
       ) {
-        const spec = stmt.moduleSpecifier.text;
-        const typeOnly = Boolean(stmt.isTypeOnly);
-        const target = resolveLocalImport(file, spec);
-        if (target) {
-          fileEdges.push({ target, typeOnly, dynamic: false });
-        } else if (!typeOnly) {
-          externalValueImports.push({ file: rel, specifier: spec });
-        }
+        recordSpecifier(stmt.moduleSpecifier.text, {
+          typeOnly: isExportDeclarationTypeOnly(stmt),
+          dynamic: false,
+        });
+      } else if (
+        ts.isImportEqualsDeclaration(stmt)
+        && ts.isExternalModuleReference(stmt.moduleReference)
+        && stmt.moduleReference.expression
+        && ts.isStringLiteral(stmt.moduleReference.expression)
+      ) {
+        recordSpecifier(stmt.moduleReference.expression.text, {
+          typeOnly: Boolean(stmt.isTypeOnly),
+          dynamic: false,
+        });
       }
     }
 
-    function visitDynamicImports(node) {
+    function visitNestedModuleRefs(node) {
       if (
         ts.isCallExpression(node)
         && node.expression.kind === ts.SyntaxKind.ImportKeyword
         && node.arguments.length === 1
         && ts.isStringLiteral(node.arguments[0])
       ) {
-        const target = resolveLocalImport(file, node.arguments[0].text);
-        if (target) {
-          fileEdges.push({ target, typeOnly: false, dynamic: true });
-        }
+        recordSpecifier(node.arguments[0].text, { typeOnly: false, dynamic: true });
+      } else if (
+        ts.isCallExpression(node)
+        && ts.isIdentifier(node.expression)
+        && node.expression.text === 'require'
+        && node.arguments.length === 1
+        && ts.isStringLiteral(node.arguments[0])
+      ) {
+        recordSpecifier(node.arguments[0].text, { typeOnly: false, dynamic: false });
+      } else if (
+        ts.isImportTypeNode(node)
+        && ts.isLiteralTypeNode(node.argument)
+        && ts.isStringLiteral(node.argument.literal)
+      ) {
+        recordSpecifier(node.argument.literal.text, { typeOnly: true, dynamic: false });
       }
-      ts.forEachChild(node, visitDynamicImports);
+      ts.forEachChild(node, visitNestedModuleRefs);
     }
-    visitDynamicImports(sourceFile);
+    visitNestedModuleRefs(sourceFile);
   }
 
-  return { edges, externalValueImports, rawContents };
+  return { edges, externalValueImports, sourceFiles };
 }
 
 function findCycles(edges, options = {}) {
@@ -158,6 +223,12 @@ function findCycles(edges, options = {}) {
       } while (member !== node);
       if (component.length > 1) {
         cycles.push(component.sort());
+      } else if (
+        (edges.get(node) ?? []).some(
+          edge => (includeTypeOnly || !edge.typeOnly) && edge.target === node,
+        )
+      ) {
+        cycles.push([node]);
       }
     }
   }
@@ -179,6 +250,25 @@ function findEdgeViolations(edges, fromPredicate, toPredicate) {
     }
   }
   return violations.sort();
+}
+
+function getDeclarationName(node) {
+  if (
+    (ts.isFunctionDeclaration(node)
+      || ts.isClassDeclaration(node)
+      || ts.isInterfaceDeclaration(node)
+      || ts.isTypeAliasDeclaration(node))
+    && node.name
+  ) {
+    return node.name.text;
+  }
+  if (ts.isMethodDeclaration(node) && ts.isIdentifier(node.name)) {
+    return node.name.text;
+  }
+  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+    return node.name.text;
+  }
+  return undefined;
 }
 
 const graph = buildImportGraph();
@@ -276,11 +366,20 @@ test('utils have no runtime dependencies on upper layers', () => {
   assert.deepEqual(violations, []);
 });
 
-test('app adapters are independent from the composition root', () => {
+test('i18n is a leaf module with no upward layer dependencies', () => {
+  const violations = findEdgeViolations(
+    graph.edges,
+    from => from.startsWith('src/i18n/'),
+    edge => !edge.target.startsWith('src/i18n/'),
+  );
+  assert.deepEqual(violations, []);
+});
+
+test('app adapters are independent from the composition root and concrete providers', () => {
   const violations = findEdgeViolations(
     graph.edges,
     from => from.startsWith('src/app/'),
-    edge => edge.target === 'src/main.ts',
+    edge => edge.target === 'src/main.ts' || isConcreteProviderPath(edge.target),
   );
   assert.deepEqual(violations, []);
 });
@@ -307,23 +406,34 @@ test('persisted settings changes use the coordinator boundary', () => {
     'src/main.ts',
     'src/app/providers/ClaudianPlusProviderHost.ts',
   ]);
-  const matches = [];
-  for (const [file, content] of graph.rawContents.entries()) {
-    if (!allowed.has(file) && /\.saveSettings\(\)/.test(content)) {
-      matches.push(file);
+  const matches = new Set();
+  for (const [file, sf] of graph.sourceFiles.entries()) {
+    if (allowed.has(file)) continue;
+    function visit(node) {
+      if (
+        ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'saveSettings'
+      ) {
+        matches.add(file);
+      }
+      ts.forEachChild(node, visit);
     }
+    visit(sf);
   }
-  assert.deepEqual(matches.sort(), []);
+  assert.deepEqual([...matches].sort(), []);
 });
 
 test('features and shared UI do not hardcode concrete provider IDs', () => {
-  const providerIds = new Set(['antigravity', 'claude', 'codex', 'dsh', 'kimi', 'opencode', 'pi']);
+  const providerIds = getConcreteProviderIds();
   const violations = [];
-  for (const [file, content] of graph.rawContents.entries()) {
+  for (const [file, sf] of graph.sourceFiles.entries()) {
     if (!file.startsWith('src/features/') && !file.startsWith('src/shared/')) continue;
-    const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
     function visit(node) {
-      if (ts.isStringLiteral(node) && providerIds.has(node.text)) {
+      if (
+        (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+        && providerIds.has(node.text)
+      ) {
         const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
         violations.push(`${file}:${line} (${node.text})`);
       }
@@ -335,17 +445,27 @@ test('features and shared UI do not hardcode concrete provider IDs', () => {
 });
 
 test('canonical runtime record guards live only in src/utils/guards.ts', () => {
-  const banned = new Set(['isRecord', 'isPlainObject', 'isJsonObject', 'isDshObject', 'asRecord', 'asRecordOrEmpty']);
+  const banned = new Set([
+    'isRecord',
+    'isPlainObject',
+    'isJsonObject',
+    'isDshObject',
+    'isObjectRecord',
+    'asRecord',
+    'asRecordOrEmpty',
+  ]);
   const violations = [];
-  for (const [file, content] of graph.rawContents.entries()) {
+  for (const [file, sf] of graph.sourceFiles.entries()) {
     if (file === 'src/utils/guards.ts') continue;
-    const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
-    for (const stmt of sf.statements) {
-      if (ts.isFunctionDeclaration(stmt) && stmt.name && banned.has(stmt.name.text)) {
-        const line = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
-        violations.push(`${file}:${line} (${stmt.name.text})`);
+    function visit(node) {
+      const name = getDeclarationName(node);
+      if (name && banned.has(name)) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        violations.push(`${file}:${line} (${name})`);
       }
+      ts.forEachChild(node, visit);
     }
+    visit(sf);
   }
   assert.deepEqual(violations, []);
 });
@@ -353,7 +473,10 @@ test('canonical runtime record guards live only in src/utils/guards.ts', () => {
 test('canonical core and utility primitives are not duplicated across modules', () => {
   const canonicalOwners = new Map([
     ['StreamChunkQueue', 'src/core/runtime/StreamChunkQueue.ts'],
+    ['AntigravityChunkQueue', 'src/core/runtime/StreamChunkQueue.ts'],
     ['normalizeHostnameCliPaths', 'src/core/providers/providerConfig.ts'],
+    ['ensureProviderProjectionMap', 'src/core/providers/settingsProjection.ts'],
+    ['ensureCodexProjectionMap', 'src/core/providers/settingsProjection.ts'],
     ['sameStringList', 'src/core/providers/compareCollections.ts'],
     ['yieldToMainThread', 'src/utils/concurrency.ts'],
     ['parsePathEntriesForPlatform', 'src/utils/path.ts'],
@@ -379,33 +502,27 @@ test('canonical core and utility primitives are not duplicated across modules', 
     ['cloneCanvasData', 'src/core/obsidian/canvas.ts'],
     ['normalizeCanvasRelativePath', 'src/core/obsidian/canvas.ts'],
     ['isClosingCodeFence', 'src/utils/markdownSegments.ts'],
-    ['scheduleAnimationFrame', 'src/utils/animationFrame.ts'],
-    ['cancelScheduledAnimationFrame', 'src/utils/animationFrame.ts'],
     ['requestFrame', 'src/utils/animationFrame.ts'],
     ['cancelFrame', 'src/utils/animationFrame.ts'],
     ['parseDshNativeBinding', 'src/providers/dsh/runtime/dshNativeBinding.ts'],
     ['DshNativeBinding', 'src/providers/dsh/runtime/dshNativeBinding.ts'],
+    ['normalizeDshHome', 'src/providers/dsh/runtime/dshNativeBinding.ts'],
     ['isSilentWriteStdinInput', 'src/providers/codex/normalization/codexToolNormalization.ts'],
     ['normalizeCodexTargetPath', 'src/providers/codex/runtime/CodexRuntimeContext.ts'],
     ['joinCodexTargetPath', 'src/providers/codex/runtime/CodexRuntimeContext.ts'],
     ['ToolUseFields', 'src/providers/claude/stream/toolInputStreamState.ts'],
   ]);
   const violations = [];
-  for (const [file, content] of graph.rawContents.entries()) {
-    const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
-    for (const stmt of sf.statements) {
-      const name = (
-        ts.isFunctionDeclaration(stmt)
-        || ts.isClassDeclaration(stmt)
-        || ts.isInterfaceDeclaration(stmt)
-        || ts.isTypeAliasDeclaration(stmt)
-      ) ? stmt.name?.text : undefined;
-      if (!name || !canonicalOwners.has(name)) continue;
-      if (canonicalOwners.get(name) !== file) {
-        const line = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
+  for (const [file, sf] of graph.sourceFiles.entries()) {
+    function visit(node) {
+      const name = getDeclarationName(node);
+      if (name && canonicalOwners.has(name) && canonicalOwners.get(name) !== file) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
         violations.push(`${file}:${line} (${name} belongs in ${canonicalOwners.get(name)})`);
       }
+      ts.forEachChild(node, visit);
     }
+    visit(sf);
   }
   assert.deepEqual(violations, []);
 });
@@ -419,7 +536,10 @@ test('no source module statically imports an externalized package at load time',
   // observed on 2026-09-18. Value imports must be dynamic (await import); type-only
   // imports erase at compile time and stay allowed.
   const violations = graph.externalValueImports
-    .filter(entry => entry.specifier.startsWith('@modelcontextprotocol/sdk/'))
+    .filter(
+      entry => entry.specifier === '@modelcontextprotocol/sdk'
+        || entry.specifier.startsWith('@modelcontextprotocol/sdk/'),
+    )
     .map(entry => `${entry.file} -> ${entry.specifier}`);
   assert.deepEqual(violations, []);
 });

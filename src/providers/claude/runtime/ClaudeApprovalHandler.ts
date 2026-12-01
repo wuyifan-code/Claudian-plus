@@ -20,6 +20,7 @@ import type {
   ExitPlanModeDecision,
 } from '../../../core/types';
 import type { PermissionMode } from '../../../core/types/settings';
+import { isRecord } from '../../../utils/guards';
 import { buildPermissionUpdates } from '../security/ClaudePermissionUpdates';
 
 export interface ClaudeApprovalHandlerDeps {
@@ -90,7 +91,7 @@ export function createClaudeApprovalCallback(
         const questions = input.questions;
         if (Array.isArray(questions)) {
           for (const q of questions) {
-            if (isObjectRecord(q) && !('isOther' in q)) {
+            if (isRecord(q) && !('isOther' in q)) {
               q.isOther = true;
             }
           }
@@ -153,6 +154,3 @@ export function createClaudeApprovalCallback(
   };
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}

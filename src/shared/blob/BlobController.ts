@@ -2,10 +2,6 @@ import { getActiveDocument } from '../../utils/obsidianCompat';
 
 export type BlobTickCallback = (dtMs: number) => void;
 
-function getDoc(): Document | null {
-  return getActiveDocument();
-}
-
 export class BlobController {
   private container: HTMLElement | null;
   private onTick: BlobTickCallback;
@@ -36,15 +32,15 @@ export class BlobController {
 
     // Visibility handling - use activeDocument for popout window compatibility
     if (!this.visibilityHandler) {
-      this.observedDoc = this.container?.ownerDocument ?? getDoc();
+      this.observedDoc = this.container?.ownerDocument ?? getActiveDocument();
       this.visibilityHandler = () => {
-        const doc = this.observedDoc ?? getDoc();
+        const doc = this.observedDoc ?? getActiveDocument();
         this.pausedByVisibility = doc?.hidden ?? false;
         this.syncLoop();
       };
       this.observedDoc?.addEventListener('visibilitychange', this.visibilityHandler);
     }
-    this.pausedByVisibility = (this.observedDoc ?? getDoc())?.hidden ?? false;
+    this.pausedByVisibility = (this.observedDoc ?? getActiveDocument())?.hidden ?? false;
 
     // Intersection handling
     if (!this.observer && this.container && typeof IntersectionObserver !== 'undefined') {
@@ -71,7 +67,7 @@ export class BlobController {
   destroy(): void {
     this.stop();
     if (this.visibilityHandler) {
-      (this.observedDoc ?? getDoc())?.removeEventListener('visibilitychange', this.visibilityHandler);
+      (this.observedDoc ?? getActiveDocument())?.removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
       this.observedDoc = null;
     }

@@ -2,6 +2,7 @@ import type { App } from 'obsidian';
 import { setIcon, TFile, TFolder } from 'obsidian';
 
 import { t } from '../../../i18n/i18n';
+import { isRecord } from '../../../utils/guards';
 import type { VaultContextReference } from './types';
 
 export type { VaultContextReference } from './types';
@@ -87,18 +88,14 @@ export class VaultContextDropController {
 
   private getDraggedItems(): unknown[] {
     const host = this.app as unknown as DragManagerHost;
-    if (!this.isRecord(host.dragManager)) return [];
+    if (!isRecord(host.dragManager)) return [];
 
     const draggable = host.dragManager.draggable;
-    if (!this.isRecord(draggable)) return [];
+    if (!isRecord(draggable)) return [];
 
     return draggable.type === 'files' && Array.isArray(draggable.files)
       ? draggable.files
       : draggable.file ? [draggable.file] : [];
-  }
-
-  private isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
   }
 
   private getDraggedReferences(): VaultContextReference[] {

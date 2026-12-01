@@ -11,7 +11,7 @@ export interface ClaudeServiceSecretWriter {
 
 export function migrateClaudeServiceSettings(
   settings: Record<string, unknown>,
-  secretStorage: ClaudeServiceSecretWriter,
+  secretStorage: ClaudeServiceSecretWriter | undefined,
   createId: () => string,
 ): boolean {
   const current = getClaudeProviderSettings(settings);
@@ -42,6 +42,9 @@ export function migrateClaudeServiceSettings(
     const fingerprint = serviceFingerprint(service);
     if (!fingerprints.has(fingerprint)) {
       if (pendingSecretId) {
+        if (!secretStorage) {
+          return { migrated: false, remaining: envText };
+        }
         secretStorage.setSecret(pendingSecretId, pendingSecretValue);
       }
       services.push(service);

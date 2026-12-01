@@ -2,7 +2,9 @@ import type { ProviderConversationHistoryService, ProviderConversationSessionAva
 import type { Conversation } from '../../../core/types/chat';
 import { isRecord } from '../../../utils/guards';
 import { mapDshRecordsToMessages, readDshEvent } from '../normalization/dshRecords';
-import { type DshNativeBinding, parseDshNativeBinding } from '../runtime/dshNativeBinding';
+import { type DshNativeBinding, normalizeDshHome, parseDshNativeBinding } from '../runtime/dshNativeBinding';
+
+export { normalizeDshHome as normalizeDshHistoryHome } from '../runtime/dshNativeBinding';
 
 export interface DshHistorySnapshot {
   cursor: number;
@@ -23,12 +25,6 @@ function readConversationBinding(conversation: Conversation): DshNativeBinding |
     return null;
   }
   return parseDshNativeBinding(conversation.providerState);
-}
-
-export function normalizeDshHistoryHome(home: string): string {
-  const normalized = home.replace(/\\/g, '/');
-  const trimmed = normalized.replace(/\/+$/, '');
-  return /^[a-z]:\/|^\/\//i.test(normalized) ? trimmed.toLowerCase() : trimmed;
 }
 
 function validatePage(value: unknown, throughSeq: number, beforeSeq: number): { records: unknown[]; hasMore: boolean; firstSeq: number } {
@@ -60,7 +56,7 @@ export class DshHistoryService implements ProviderConversationHistoryService {
     const binding = readConversationBinding(conversation);
     if (!binding) return null;
     const reader = await this.resolveReader(vaultPath);
-    if (normalizeDshHistoryHome(reader.home) !== normalizeDshHistoryHome(binding.home) || reader.preset !== binding.preset) {
+    if (normalizeDshHome(reader.home) !== normalizeDshHome(binding.home) || reader.preset !== binding.preset) {
       throw new Error('DeepSeek history belongs to a different native home or agent preset. Restore the saved binding to read it.');
     }
     return reader;
@@ -95,7 +91,7 @@ export class DshHistoryService implements ProviderConversationHistoryService {
     }
     const messages = mapDshRecordsToMessages(records);
     const binding = readConversationBinding(conversation);
-    if (conversation.sessionId !== originalSessionId || !binding || normalizeDshHistoryHome(binding.home) !== normalizeDshHistoryHome(reader.home)
+    if (conversation.sessionId !== originalSessionId || !binding || normalizeDshHome(binding.home) !== normalizeDshHome(reader.home)
       || binding.preset !== reader.preset || conversation.messages !== originalMessages || conversation.messages.length !== originalMessageCount) {
       throw new Error('DeepSeek conversation changed while loading history.');
     }

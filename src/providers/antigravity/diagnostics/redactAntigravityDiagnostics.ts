@@ -48,7 +48,9 @@ export interface AntigravityDiagnosticsInput {
   pluginVersion?: string | null;
   /** Already-resolved CLI path, or null when resolution failed. */
   resolvedCliPath?: string | null;
-}function readBoundedText(value: unknown, fallback: string): string {
+}
+
+function readBoundedText(value: unknown, fallback: string): string {
   const text = readNonEmptyString(value);
   return text ? redactAntigravityText(text).slice(0, MAX_TEXT_LENGTH) : fallback;
 }

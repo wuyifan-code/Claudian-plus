@@ -5,6 +5,7 @@ import {
 } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { DEFAULT_REASONING_VALUE } from '../../core/providers/reasoning';
+import { ensureProviderProjectionMap } from '../../core/providers/settingsProjection';
 import type { HostnameCliPaths } from '../../core/types/settings';
 import {
   getHostnameKey,
@@ -71,25 +72,6 @@ function omitCurrentHost<T>(entries: Record<string, T>, hostnameKey: string): Re
   const next = { ...entries };
   delete next[hostnameKey];
   delete next[getLegacyHostnameKey()];
-  return next;
-}
-
-type CodexProjectionKey =
-  | 'savedProviderEffort'
-  | 'savedProviderModel'
-  | 'savedProviderServiceTier';
-
-function ensureCodexProjectionMap(
-  settings: Record<string, unknown>,
-  key: CodexProjectionKey,
-): Record<string, string> {
-  const current = settings[key];
-  if (current && typeof current === 'object' && !Array.isArray(current)) {
-    return current as Record<string, string>;
-  }
-
-  const next: Record<string, string> = {};
-  settings[key] = next;
   return next;
 }
 
@@ -311,9 +293,9 @@ function retargetRemovedCodexSelections(
     : undefined;
   const nextSavedModel = maybeRetarget(savedCodexModel);
   if (nextSavedModel) {
-    ensureCodexProjectionMap(settings, 'savedProviderModel').codex = nextSavedModel;
-    ensureCodexProjectionMap(settings, 'savedProviderEffort').codex = getCodexDefaultReasoningEffort(fallbackModel);
-    ensureCodexProjectionMap(settings, 'savedProviderServiceTier').codex = fallbackServiceTier;
+    ensureProviderProjectionMap(settings, 'savedProviderModel').codex = nextSavedModel;
+    ensureProviderProjectionMap(settings, 'savedProviderEffort').codex = getCodexDefaultReasoningEffort(fallbackModel);
+    ensureProviderProjectionMap(settings, 'savedProviderServiceTier').codex = fallbackServiceTier;
   }
 
   const nextTopLevelModel = maybeRetarget(settings.model);

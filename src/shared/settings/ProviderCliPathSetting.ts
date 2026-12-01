@@ -127,7 +127,11 @@ export function renderProviderCliPathSetting(
   cliPathSetting.addButton((button) => button
     .setButtonText(t('settings.cliPath.autoDetect'))
     .onClick(async () => {
+      const generation = cliPathRunner.nextGeneration();
       const detected = await detectCliPath(binaryName, getEnvPath());
+      if (!cliPathRunner.isLatest(generation)) {
+        return;
+      }
       if (!detected) {
         validationEl.setText(t('settings.cliPath.notOnPath'));
         validationEl.toggleClass('claudian-plus-hidden', false);

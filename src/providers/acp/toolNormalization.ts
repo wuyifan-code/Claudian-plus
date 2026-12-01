@@ -1,5 +1,6 @@
 import type { SDKToolUseResult } from '../../core/types/diff';
 import type { AskUserAnswers, AskUserQuestionItem } from '../../core/types/tools';
+import { isRecord } from '../../utils/guards';
 import {
   AcpToolStreamAdapter,
   type AcpToolStreamPresentationAdapter,
@@ -94,10 +95,6 @@ export function createAcpToolNormalization<TKey extends string = string>(
     return result;
   })();
 
-  function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
-  }
-
   function isKnownToolName(value: unknown): value is TKey {
     if (typeof value !== 'string') {
       return false;
@@ -178,7 +175,7 @@ export function createAcpToolNormalization<TKey extends string = string>(
         const label = option.trim();
         return label ? [{ description: '', label }] : [];
       }
-      if (!isPlainObject(option)) {
+      if (!isRecord(option)) {
         return [];
       }
       const label = typeof option.label === 'string' ? option.label.trim() : '';
@@ -200,7 +197,7 @@ export function createAcpToolNormalization<TKey extends string = string>(
       return [];
     }
     return value.map((item, index) => {
-      const record = isPlainObject(item) ? item : {};
+      const record = isRecord(item) ? item : {};
       const question =
         firstTrimmedString(record.question) ?? `Question ${index + 1}`;
       const header = firstTrimmedString(record.header) ?? `Q${index + 1}`;
@@ -237,7 +234,7 @@ export function createAcpToolNormalization<TKey extends string = string>(
       return [];
     }
     return value.flatMap((item) => {
-      if (!isPlainObject(item)) {
+      if (!isRecord(item)) {
         return [];
       }
       const content = firstTrimmedString(
@@ -295,16 +292,16 @@ export function createAcpToolNormalization<TKey extends string = string>(
   }
 
   function extractToolMetadata(rawOutput: unknown): Record<string, unknown> | null {
-    if (!isPlainObject(rawOutput)) {
+    if (!isRecord(rawOutput)) {
       return null;
     }
-    return isPlainObject(rawOutput.metadata) ? rawOutput.metadata : null;
+    return isRecord(rawOutput.metadata) ? rawOutput.metadata : null;
   }
 
   function normalizeWebSearchInput(
     input: Record<string, unknown>,
   ): Record<string, unknown> {
-    const action = isPlainObject(input.action) ? input.action : {};
+    const action = isRecord(input.action) ? input.action : {};
     const queries = normalizeStringArray(action.queries ?? input.queries);
     const query = firstNonEmptyString(action.query, input.query, queries[0]);
     const url = firstNonEmptyString(action.url, input.url);

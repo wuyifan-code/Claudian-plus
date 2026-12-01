@@ -95,7 +95,7 @@ export function createEffortSlider(
         if (root.getAttribute('data-apex') === 'true') {
           matrix.ensure();
         }
-      });
+      }, root.ownerDocument?.defaultView ?? null);
     }
   };
 
@@ -208,7 +208,7 @@ export function createEffortSlider(
           writeAtRest(label);
         }
       }, SWAP_FALLBACK_MS);
-    });
+    }, root.ownerDocument?.defaultView ?? null);
   };
 
   const localTravel = (clientX: number): number => {
