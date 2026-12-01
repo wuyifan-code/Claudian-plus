@@ -1,24 +1,33 @@
-import { createHash } from 'node:crypto';
-import * as path from 'node:path';
-
 import type { VaultFileAdapter } from '../storage/VaultFileAdapter';
 import type {
   AgentSkillDocument,
+  AgentSkillFilesLike,
   AgentSkillInput,
   AgentSkillListResult,
 } from './AgentSkill';
+import { serializeAgentSkillMarkdown } from './AgentSkillCodec';
 import {
-  AgentSkillCodecError,
-  parseAgentSkillMarkdown,
-  serializeAgentSkillMarkdown,
-} from './AgentSkillCodec';
-import { AgentSkillValidationError, validateAgentSkillInput, validateAgentSkillName } from './validateAgentSkill';
+  AGENT_SKILLS_ROOT,
+  getAgentSkillFilePath,
+  getAgentSkillPackagePath,
+  HOME_AGENTS_SKILL_SOURCE,
+  parseAgentSkillDocument,
+  readAgentSkillPackage,
+  scanAgentSkillSources,
+  VAULT_AGENTS_SKILL_SOURCE,
+} from './agentSkillScanner';
+import {
+  AgentSkillValidationError,
+  validateAgentSkillInput,
+  validateAgentSkillName,
+} from './validateAgentSkill';
 
-export const AGENT_SKILLS_ROOT = '.agents/skills';
-const SKILL_FILENAME = 'SKILL.md';
+export { AGENT_SKILLS_ROOT } from './agentSkillScanner';
 
 /** Filesystem surface needed to scan the home-level skill root. */
-export type HomeSkillFiles = Pick<VaultFileAdapter, 'exists' | 'listFolders' | 'read'>;
+export type HomeSkillFiles = AgentSkillFilesLike;
+
+const REPOSITORY_SOURCES = [VAULT_AGENTS_SKILL_SOURCE, HOME_AGENTS_SKILL_SOURCE] as const;
 
 export class AgentSkillRepositoryError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -41,16 +50,12 @@ export class AgentSkillRevisionConflictError extends AgentSkillRepositoryError {
   }
 }
 
-function digest(content: string): string {
-  return createHash('sha256').update(content, 'utf8').digest('hex');
-}
-
 function packagePath(name: string): string {
-  return `${AGENT_SKILLS_ROOT}/${name}`;
+  return getAgentSkillPackagePath(AGENT_SKILLS_ROOT, name);
 }
 
 function skillFilePath(name: string): string {
-  return `${packagePath(name)}/${SKILL_FILENAME}`;
+  return getAgentSkillFilePath(AGENT_SKILLS_ROOT, name);
 }
 
 export class AgentSkillRepository {
@@ -62,60 +67,15 @@ export class AgentSkillRepository {
   ) {}
 
   async list(): Promise<AgentSkillListResult> {
-    const skills: AgentSkillDocument[] = [];
-    const diagnostics: AgentSkillListResult['diagnostics'] = [];
-    const seenNames = new Set<string>();
-
-    if (await this.files.exists(AGENT_SKILLS_ROOT)) {
-      const listing = await this.files.listFolders(AGENT_SKILLS_ROOT);
-      const directPackages = listing
-        .filter(folder => path.posix.dirname(folder) === AGENT_SKILLS_ROOT)
-        .sort((left, right) => left.localeCompare(right));
-
-      for (const directoryPath of directPackages) {
-        const folderName = path.posix.basename(directoryPath);
-        try {
-          const document = await this.readDocument(folderName);
-          if (seenNames.has(document.name)) continue;
-          seenNames.add(document.name);
-          skills.push(document);
-        } catch (error) {
-          diagnostics.push({
-            directoryPath,
-            message: error instanceof Error ? error.message : 'Could not read skill package',
-          });
-        }
-      }
-    }
-
-    if (this.homeFiles && await this.homeFiles.exists(AGENT_SKILLS_ROOT)) {
-      const listing = await this.homeFiles.listFolders(AGENT_SKILLS_ROOT);
-      const directPackages = listing
-        .filter(folder => path.posix.dirname(folder) === AGENT_SKILLS_ROOT)
-        .sort((left, right) => left.localeCompare(right));
-
-      for (const directoryPath of directPackages) {
-        const folderName = path.posix.basename(directoryPath);
-        try {
-          const document = await this.readHomeDocument(folderName);
-          if (seenNames.has(document.name)) continue;
-          seenNames.add(document.name);
-          skills.push(document);
-        } catch (error) {
-          diagnostics.push({
-            directoryPath,
-            message: error instanceof Error ? error.message : 'Could not read skill package',
-          });
-        }
-      }
-    }
-
-    skills.sort((left, right) => left.name.localeCompare(right.name));
-    diagnostics.sort((left, right) => (
-      left.directoryPath.localeCompare(right.directoryPath)
-      || left.message.localeCompare(right.message)
-    ));
-    return { skills, diagnostics };
+    const { documents, diagnostics } = await scanAgentSkillSources(
+      this.files,
+      this.homeFiles ?? null,
+      REPOSITORY_SOURCES,
+    );
+    return {
+      skills: documents,
+      diagnostics,
+    };
   }
 
   async create(input: AgentSkillInput): Promise<AgentSkillDocument> {
@@ -130,7 +90,7 @@ export class AgentSkillRepository {
       const filePath = skillFilePath(input.name);
       const content = serializeAgentSkillMarkdown({}, input);
       await this.files.write(filePath, content);
-      return this.documentFromRaw(input.name, content);
+      return parseAgentSkillDocument(VAULT_AGENTS_SKILL_SOURCE, input.name, content);
     });
   }
 
@@ -142,14 +102,14 @@ export class AgentSkillRepository {
     this.assertValidName(previousName);
     validateAgentSkillInput(input);
     return this.withMutation(async () => {
-      const current = await this.readDocumentWithRaw(previousName);
-      if (current.skill.revision !== expectedRevision) {
+      const current = await this.readVaultDocument(previousName);
+      if (current.revision !== expectedRevision) {
         throw new AgentSkillRevisionConflictError(previousName);
       }
-      const content = serializeAgentSkillMarkdown(current.skill.frontmatter, input);
+      const content = serializeAgentSkillMarkdown(current.frontmatter, input);
       if (previousName === input.name) {
-        await this.files.write(current.skill.filePath, content);
-        return this.documentFromRaw(input.name, content);
+        await this.files.write(current.filePath, content);
+        return parseAgentSkillDocument(VAULT_AGENTS_SKILL_SOURCE, input.name, content);
       }
 
       const oldDirectory = packagePath(previousName);
@@ -171,14 +131,14 @@ export class AgentSkillRepository {
         }
         throw error;
       }
-      return this.documentFromRaw(input.name, content);
+      return parseAgentSkillDocument(VAULT_AGENTS_SKILL_SOURCE, input.name, content);
     });
   }
 
   async trash(name: string, expectedRevision: string): Promise<void> {
     this.assertValidName(name);
     await this.withMutation(async () => {
-      const current = await this.readDocument(name);
+      const current = await this.readVaultDocument(name);
       if (current.revision !== expectedRevision) {
         throw new AgentSkillRevisionConflictError(name);
       }
@@ -191,79 +151,22 @@ export class AgentSkillRepository {
     if (error) throw new AgentSkillValidationError('name', error);
   }
 
-  private async readDocument(name: string): Promise<AgentSkillDocument> {
-    return (await this.readDocumentWithRaw(name)).skill;
-  }
-
-  /**
-   * Read a home-level skill package by its folder name. Home skills commonly
-   * live in versioned folders (e.g. `a-stock-analysis-1.0.0`) whose frontmatter
-   * `name` differs from the folder name; the frontmatter name is the identity.
-   */
-  private async readHomeDocument(folderName: string): Promise<AgentSkillDocument> {
-    const directoryPath = `${AGENT_SKILLS_ROOT}/${folderName}`;
-    const filePath = `${directoryPath}/${SKILL_FILENAME}`;
-    if (!(await this.homeFiles!.exists(filePath))) {
-      throw new AgentSkillCodecError(`Skill package "${folderName}" is missing ${SKILL_FILENAME}`);
-    }
-    const raw = await this.homeFiles!.read(filePath);
-    return this.homeDocumentFromRaw(folderName, raw);
-  }
-
-  private homeDocumentFromRaw(folderName: string, raw: string): AgentSkillDocument {
-    let parsed;
-    try {
-      parsed = parseAgentSkillMarkdown(raw, folderName, { strictDirectoryName: false });
-    } catch (error) {
-      if (error instanceof AgentSkillCodecError) throw error;
-      throw new AgentSkillCodecError('Could not parse SKILL.md', { cause: error });
-    }
-    return {
-      ...parsed,
-      directoryPath: `${AGENT_SKILLS_ROOT}/${folderName}`,
-      filePath: `${AGENT_SKILLS_ROOT}/${folderName}/${SKILL_FILENAME}`,
-      revision: digest(raw),
-      scope: 'home',
-    };
-  }
-
-  private async readDocumentWithRaw(name: string): Promise<{
-    skill: AgentSkillDocument;
-    raw: string;
-  }> {
+  private async readVaultDocument(name: string): Promise<AgentSkillDocument> {
     this.assertValidName(name);
     const directoryPath = packagePath(name);
-    const filePath = skillFilePath(name);
     if (!(await this.files.exists(directoryPath))) {
       throw new AgentSkillRepositoryError(`Skill package "${name}" does not exist`);
     }
-    if (!(await this.files.exists(filePath))) {
-      throw new AgentSkillCodecError(`Skill package "${name}" is missing SKILL.md`);
-    }
-    const raw = await this.files.read(filePath);
-    return { skill: this.documentFromRaw(name, raw), raw };
-  }
-
-  private documentFromRaw(name: string, raw: string): AgentSkillDocument {
-    let parsed;
-    try {
-      parsed = parseAgentSkillMarkdown(raw, name);
-    } catch (error) {
-      if (error instanceof AgentSkillCodecError) throw error;
-      throw new AgentSkillCodecError('Could not parse SKILL.md', { cause: error });
-    }
-    return {
-      ...parsed,
-      directoryPath: packagePath(name),
-      filePath: skillFilePath(name),
-      revision: digest(raw),
-      scope: 'vault',
-    };
+    const { skill } = await readAgentSkillPackage(this.files, VAULT_AGENTS_SKILL_SOURCE, name);
+    return skill;
   }
 
   private withMutation<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.mutationQueue.then(operation, operation);
-    this.mutationQueue = result.then(() => undefined, () => undefined);
-    return result;
+    const run = this.mutationQueue.then(operation, operation);
+    this.mutationQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 }

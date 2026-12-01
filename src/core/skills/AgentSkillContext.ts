@@ -1,4 +1,4 @@
-import type { AgentSkillSummary } from './AgentSkillRegistry';
+import type { AgentSkillSummary } from './AgentSkill';
 
 export type AgentRole =
   | 'chat'
