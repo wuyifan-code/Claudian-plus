@@ -26,6 +26,11 @@ export interface ProviderCommandEntry {
   displayPrefix: string;
   insertPrefix: string;
   /**
+   * Optional provider-owned storage or source label shown in workspace
+   * resource listings so feature code never hardcodes provider storage paths.
+   */
+  sourceLabel?: string;
+  /**
    * Opaque provider-owned persistence token used to preserve storage location
    * across edits, renames, and deletes in shared settings UIs.
    */

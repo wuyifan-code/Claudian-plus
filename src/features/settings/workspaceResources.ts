@@ -42,13 +42,11 @@ export interface WorkspaceResourceLoadOptions {
 }
 
 function fallbackCommandSource(entry: ProviderCommandEntry): string {
+  if (entry.sourceLabel) {
+    return entry.sourceLabel;
+  }
   if (entry.scope === 'runtime' || entry.source === 'sdk' || entry.source === 'builtin') {
     return 'Provider runtime';
-  }
-  if (entry.providerId === 'claude') {
-    return entry.kind === 'skill'
-      ? `.claude/skills/${entry.name}/SKILL.md`
-      : `.claude/commands/${entry.name}.md`;
   }
   return 'Provider native storage';
 }

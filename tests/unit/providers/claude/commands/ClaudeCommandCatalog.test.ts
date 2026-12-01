@@ -393,4 +393,24 @@ Deploy`,
       expect(config.commandPrefix).toBe('/');
     });
   });
+
+  describe('sourceLabel', () => {
+    it('attaches Claude vault paths to vault commands and skills but omits them for SDK commands', async () => {
+      const adapter = createMockAdapter({
+        '.claude/commands/review.md': 'Review code',
+        '.claude/skills/deploy/SKILL.md': '---\ndescription: Deploy\n---\nDeploy',
+      });
+      const catalog = new ClaudeCommandCatalog(new SlashCommandStorage(adapter), new SkillStorage(adapter));
+
+      const vaultEntries = await catalog.listVaultEntries();
+      expect(vaultEntries.find(e => e.name === 'review')?.sourceLabel).toBe('.claude/commands/review.md');
+      expect(vaultEntries.find(e => e.name === 'deploy')?.sourceLabel).toBe('.claude/skills/deploy/SKILL.md');
+
+      catalog.setRuntimeCommands([
+        { id: 'sdk:commit', name: 'commit', description: 'Commit', content: '', source: 'sdk' },
+      ]);
+      const sdkEntries = await catalog.listDropdownEntries({ includeBuiltIns: false });
+      expect(sdkEntries.find(e => e.name === 'commit')?.sourceLabel).toBeUndefined();
+    });
+  });
 });

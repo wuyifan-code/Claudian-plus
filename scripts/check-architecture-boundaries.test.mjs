@@ -293,6 +293,24 @@ test('persisted settings changes use the coordinator boundary', () => {
   assert.deepEqual(matches.sort(), []);
 });
 
+test('features and shared UI do not hardcode concrete provider IDs', () => {
+  const providerIds = new Set(['antigravity', 'claude', 'codex', 'dsh', 'kimi', 'opencode', 'pi']);
+  const violations = [];
+  for (const [file, content] of graph.rawContents.entries()) {
+    if (!file.startsWith('src/features/') && !file.startsWith('src/shared/')) continue;
+    const sf = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    function visit(node) {
+      if (ts.isStringLiteral(node) && providerIds.has(node.text)) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        violations.push(`${file}:${line} (${node.text})`);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(sf);
+  }
+  assert.deepEqual(violations, []);
+});
+
 test('no source module statically imports an externalized package at load time', () => {
   // The build externalizes @modelcontextprotocol/sdk (bundling it costs ~835 KB and
   // would blow the bundle ceiling, and the installed plugin folder ships only

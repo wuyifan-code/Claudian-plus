@@ -175,6 +175,19 @@ describe('loadWorkspaceResources', () => {
     expect(rows[0].providerIds).toEqual(['codex', 'pi']);
   });
 
+  it('prefers provider-supplied sourceLabel over generic storage fallback', async () => {
+    ProviderWorkspaceRegistry.setServices('claude', {
+      commandCatalog: makeCatalog([
+        makeEntry('claude', 'review', 'command', { sourceLabel: '.claude/commands/review.md' }),
+      ]),
+    });
+
+    const rows = await loadWorkspaceResources(['claude'], 'commands');
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].source).toBe('.claude/commands/review.md');
+  });
+
   it('returns an empty list when providers have no workspace services', async () => {
     const rows = await loadWorkspaceResources(['codex'], 'mcp');
     expect(rows).toEqual([]);

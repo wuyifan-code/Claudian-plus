@@ -22,7 +22,6 @@
     "src/providers/opencode/ui/OpencodeAgentSettings.ts": 14,
     "src/providers/pi/ui/ObsidianPiExtensionUiRenderer.ts": 1,
     "src/providers/pi/ui/PiSettingsTab.ts": 1,
-    "src/shared/modals/FileViewerModal.ts": 4,
     "src/shared/settings/AgentSkillSettings.ts": 10,
     "src/shared/settings/EnvSnippetManager.ts": 6,
     "src/shared/settings/McpServerModal.ts": 4,
@@ -35,8 +34,7 @@
     "src/features/settings/ClaudianPlusSettings.ts": 2,
     "src/features/settings/WorkspaceResourcesSettings.ts": 2,
     "src/main.ts": 9,
-    "src/providers/claude/runtime/ClaudeChatRuntime.ts": 3,
-    "src/shared/modals/FileViewerModal.ts": 1
+    "src/providers/claude/runtime/ClaudeChatRuntime.ts": 3
   },
   "localeText": {
     "src/features/chat/actions/ActionableOutputController.ts": 13,

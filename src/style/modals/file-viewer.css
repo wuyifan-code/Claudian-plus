@@ -1,37 +1,8 @@
-/* File Viewer Modal Styles */
+/* File Viewer / Global Memory Modal Styles */
 
 .claudian-plus-file-viewer-modal {
   width: min(800px, 90vw);
   max-width: 900px;
-}
-
-.claudian-plus-file-viewer-tabs {
-  display: flex;
-  gap: var(--claudian-plus-space-sm);
-  margin-bottom: var(--claudian-plus-space-md);
-  border-bottom: 1px solid var(--background-modifier-border);
-  padding-bottom: var(--claudian-plus-space-sm);
-}
-
-.claudian-plus-file-viewer-tab-btn {
-  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-md);
-  border-radius: var(--claudian-plus-radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  border: none;
-  cursor: pointer;
-  font-size: var(--claudian-plus-font-caption);
-}
-
-.claudian-plus-file-viewer-tab-btn:hover {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
-}
-
-.claudian-plus-file-viewer-tab-btn.active {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-  font-weight: 500;
 }
 
 .claudian-plus-file-viewer-path {

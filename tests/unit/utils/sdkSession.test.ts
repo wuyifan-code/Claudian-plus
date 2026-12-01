@@ -3,6 +3,7 @@ import * as fsPromises from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
+import { extractToolResultContent } from '@/core/tools/toolResultContent';
 import {
   collectAsyncSubagentResults,
   deleteSDKSession,
@@ -21,7 +22,6 @@ import {
   type SDKNativeMessage,
   sdkSessionExists,
 } from '@/providers/claude/history/ClaudeHistoryStore';
-import { extractToolResultContent } from '@/providers/claude/sdk/toolResultContent';
 
 // Mock fs, fs/promises, and os modules
 jest.mock('fs', () => ({

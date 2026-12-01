@@ -11,7 +11,7 @@ import type {
   PiExtensionUiSetStatusRequest,
   PiExtensionUiSetTitleRequest,
   PiExtensionUiSetWidgetRequest,
-} from './PiExtensionUiRenderer';
+} from '../runtime/PiExtensionUiBridge';
 
 export class ObsidianPiExtensionUiRenderer implements PiExtensionUiRenderer {
   constructor(private readonly app: App) {}

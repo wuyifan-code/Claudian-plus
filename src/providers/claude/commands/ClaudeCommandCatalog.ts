@@ -31,6 +31,13 @@ function slashCommandToEntry(cmd: SlashCommand): ProviderCommandEntry {
     isDeletable: cmd.source !== 'sdk',
     displayPrefix: '/',
     insertPrefix: '/',
+    ...(cmd.source !== 'sdk'
+      ? {
+          sourceLabel: skill
+            ? `.claude/skills/${cmd.name}/SKILL.md`
+            : `.claude/commands/${cmd.name}.md`,
+        }
+      : {}),
   };
 }
 
