@@ -108,6 +108,12 @@
   margin-top: var(--claudian-plus-space-lg);
 }
 
+.claudian-plus-settings-card .claudian-plus-env-snippets-container {
+  margin-top: 0;
+  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
 .claudian-plus-snippet-header {
   display: flex;
   justify-content: space-between;
@@ -117,6 +123,11 @@
   padding: 0 var(--claudian-plus-space-md);
 }
 
+.claudian-plus-settings-card .claudian-plus-snippet-header {
+  margin-top: 0;
+  padding: 0;
+}
+
 .claudian-plus-snippet-label {
   font-size: var(--claudian-plus-font-body);
   color: var(--text-muted);
@@ -124,11 +135,14 @@
 }
 
 .claudian-plus-snippet-empty {
-  padding: var(--claudian-plus-space-xl);
+  padding: var(--claudian-plus-space-xl) var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
-  background: var(--background-secondary);
-  border-radius: var(--claudian-plus-radius-sm);
+  font-size: var(--claudian-plus-font-caption);
+  line-height: 1.5;
+  background: var(--background-primary);
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--claudian-plus-radius-md);
   margin-top: var(--claudian-plus-space-sm);
 }
 

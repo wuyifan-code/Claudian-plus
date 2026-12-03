@@ -15,7 +15,7 @@
 }
 
 .claudian-plus-agent-skills-diagnostics {
-  margin-top: var(--claudian-plus-space-md);
+  margin-bottom: var(--claudian-plus-space-md);
   border: 1px solid rgba(var(--claudian-plus-warning-rgb), 0.28);
   border-radius: var(--claudian-plus-radius-md);
   background: rgba(var(--claudian-plus-warning-rgb), 0.08);

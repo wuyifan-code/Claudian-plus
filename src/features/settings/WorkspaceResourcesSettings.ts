@@ -242,6 +242,10 @@ export class WorkspaceResourcesSettings {
     const rows = this.rowCache.get(this.activeSection) ?? [];
     this.contentEl.empty();
 
+    if (this.activeSection === 'skills' && this.skillDiagnostics.length > 0) {
+      this.renderDiagnostics();
+    }
+
     const filtered = filterWorkspaceResourceRows(rows, this.searchQuery);
     if (filtered.length === 0) {
       const query = this.searchQuery.trim();
@@ -257,10 +261,6 @@ export class WorkspaceResourcesSettings {
       for (const row of filtered) {
         this.renderRow(list, row);
       }
-    }
-
-    if (this.activeSection === 'skills' && this.skillDiagnostics.length > 0) {
-      this.renderDiagnostics();
     }
   }
 

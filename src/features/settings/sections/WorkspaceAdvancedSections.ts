@@ -266,12 +266,11 @@ export function renderWorkspaceSettingsCategory(
   });
 
   // Shared Environment Section
-  const envCard = ctx.createCard(container);
+  const envCard = ctx.createCard(container, t('settings.environment'));
   renderEnvironmentSettingsSection({
     container: envCard,
     plugin: ctx.plugin.providerHost,
     scope: 'shared',
-    heading: t('settings.environment'),
     name: t('settings.sharedEnvironment.name'),
     desc: t('settings.sharedEnvironment.desc'),
     placeholder: t('settings.sharedEnvironment.placeholder'),
