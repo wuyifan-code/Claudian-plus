@@ -113,7 +113,6 @@ async function loadSharedSkillResources(
   const supportedProviderIds = providerIds.filter(providerId => (
     ProviderRegistry.getCapabilities(providerId).supportsSharedAgentSkills === true
   ));
-  if (supportedProviderIds.length === 0) return [];
 
   try {
     const { skills } = await loadSharedSkills();

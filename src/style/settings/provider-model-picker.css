@@ -341,8 +341,9 @@
 }
 
 .claudian-plus-provider-model-picker-row-badge--unavailable {
-  background: var(--background-modifier-error);
-  color: var(--text-on-accent);
+  background: rgba(var(--claudian-plus-error-rgb), 0.12);
+  border: 1px solid rgba(var(--claudian-plus-error-rgb), 0.28);
+  color: var(--text-error);
 }
 
 .claudian-plus-provider-model-picker-row-meta {

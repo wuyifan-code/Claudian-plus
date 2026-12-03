@@ -238,4 +238,16 @@ describe('ClaudianPlusSettingTab Shell', () => {
       maxChars: 6000,
     });
   });
+
+  it('renders agents-skills manager without wrapping it in an outer settings card', () => {
+    plugin.settings.settingsLastCategory = 'agents-skills';
+    const container = createMockEl();
+    Object.defineProperty(tab, 'containerEl', { value: container });
+
+    tab.display();
+
+    const manager = container.querySelector('.claudian-plus-wr-manager');
+    expect(manager).not.toBeNull();
+    expect(container.querySelector('.claudian-plus-settings-card .claudian-plus-wr-manager')).toBeNull();
+  });
 });

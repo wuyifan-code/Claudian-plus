@@ -35,23 +35,8 @@
   letter-spacing: -0.01em;
 }
 
-/* Setting items inside an explicit .claudian-plus-settings-card */
-.claudian-plus-settings-card .setting-item:not(.setting-item-heading) {
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  background: transparent !important;
-  margin: 0 !important;
-  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg) !important;
-}
-
-.claudian-plus-settings-card .setting-item:not(.setting-item-heading):not(:last-child) {
-  border-bottom: 1px solid var(--background-modifier-border) !important;
-}
-
-.claudian-plus-settings-card .setting-item:not(.setting-item-heading):hover {
-  background: var(--background-modifier-hover) !important;
-}
+/* Setting items inside an explicit .claudian-plus-settings-card are flattened
+   into flush hairline-divided rows (overrides standalone card rules below). */
 
 .claudian-plus-settings-feature-guide-copy {
   color: var(--text-muted);
@@ -205,6 +190,39 @@ body.obsidian-app .claudian-plus-settings .setting-item:not(.setting-item-headin
   border-bottom: none !important;
   border-bottom-left-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+/* Explicit .claudian-plus-settings-card: flatten inner setting-items so we never
+   render a bordered card inside a bordered card across all 7 settings tabs. */
+body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading),
+.claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading) {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  margin: 0 !important;
+  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg) !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading):hover,
+.claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading):hover {
+  border: none !important;
+  background: color-mix(in srgb, var(--background-modifier-hover) 55%, transparent) !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading) + .setting-item:not(.setting-item-heading),
+.claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading) + .setting-item:not(.setting-item-heading) {
+  border-top: 1px solid var(--background-modifier-border) !important;
+  border-bottom: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading):has(+ .setting-item:not(.setting-item-heading)),
+.claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading):has(+ .setting-item:not(.setting-item-heading)) {
+  border-bottom: none !important;
+  border-radius: 0 !important;
   margin-bottom: 0 !important;
 }
 
@@ -512,11 +530,12 @@ body.obsidian-app .claudian-plus-settings .setting-item:not(.setting-item-headin
   padding: var(--claudian-plus-space-xl) var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
-  background: var(--background-secondary-alt, var(--background-secondary));
-  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  border: 1px dashed var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-md);
-  margin-top: var(--claudian-plus-space-sm);
-  font-size: var(--claudian-plus-font-body);
+  margin-top: 0;
+  font-size: var(--claudian-plus-font-caption);
+  line-height: 1.5;
 }
 
 .claudian-plus-sp-list {

@@ -47,6 +47,6 @@
 }
 
 .claudian-plus-image-modal-close:hover {
-  background: var(--background-modifier-error);
-  color: var(--text-on-accent);
+  background: var(--claudian-plus-error);
+  color: var(--claudian-plus-text-on-accent);
 }

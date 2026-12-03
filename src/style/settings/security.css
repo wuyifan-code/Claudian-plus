@@ -29,8 +29,9 @@
   color: var(--text-muted);
   background: var(--background-secondary);
   border: 1px dashed var(--background-modifier-border);
-  border-radius: var(--claudian-plus-radius-sm);
+  border-radius: var(--claudian-plus-radius-md);
   font-size: var(--claudian-plus-font-caption);
+  line-height: 1.5;
   margin-bottom: var(--claudian-plus-space-lg);
 }
 

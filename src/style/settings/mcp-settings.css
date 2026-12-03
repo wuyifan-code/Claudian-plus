@@ -70,12 +70,14 @@
 }
 
 .claudian-plus-mcp-empty {
-  padding: var(--claudian-plus-space-lg);
+  padding: var(--claudian-plus-space-xl) var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
-  font-size: var(--claudian-plus-font-body);
+  font-size: var(--claudian-plus-font-caption);
+  line-height: 1.5;
   background: var(--background-secondary);
-  border-radius: var(--claudian-plus-radius-sm);
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--claudian-plus-radius-md);
 }
 
 .claudian-plus-mcp-list {

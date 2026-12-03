@@ -228,18 +228,38 @@ button.claudian-plus-settings-subnav-item {
   background: var(--background-primary);
 }
 
+body.obsidian-app .claudian-plus-settings button.claudian-plus-settings-search-result-item,
 .claudian-plus-settings-search-result-item {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: auto !important;
   gap: var(--claudian-plus-space-2xs);
-  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm) !important;
+  margin: 0 !important;
+  border: 0 !important;
   border-radius: var(--claudian-plus-radius-xs);
-  background: transparent;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left;
   cursor: pointer;
 }
 
+body.obsidian-app .claudian-plus-settings button.claudian-plus-settings-search-result-item:hover,
 .claudian-plus-settings-search-result-item:hover {
-  background: var(--background-modifier-hover);
+  background: var(--background-modifier-hover) !important;
+}
+
+body.obsidian-app .claudian-plus-settings button.claudian-plus-settings-search-result-item:focus-visible,
+.claudian-plus-settings-search-result-item:focus-visible {
+  outline: none;
+  box-shadow: inset var(--claudian-plus-shadow-focus-strong) !important;
+}
+
+.claudian-plus-settings-search-empty {
+  padding: var(--claudian-plus-space-sm);
+  text-align: center;
 }
 
 .claudian-plus-settings-search-result-name {

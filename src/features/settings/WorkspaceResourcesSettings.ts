@@ -56,6 +56,7 @@ export class WorkspaceResourcesSettings {
 
   private readonly rootEl: HTMLDivElement;
   private readonly subTabButtons = new Map<WorkspaceResourceSection, HTMLButtonElement>();
+  private readonly subTabCountEls = new Map<WorkspaceResourceSection, HTMLSpanElement>();
   private readonly searchInput: HTMLInputElement;
   private readonly createButton: HTMLButtonElement;
   private readonly contentEl: HTMLDivElement;
@@ -71,8 +72,16 @@ export class WorkspaceResourcesSettings {
     for (const section of SECTIONS) {
       const button = subTabs.createEl('button', {
         cls: 'claudian-plus-wr-subtab',
+        attr: { type: 'button' },
+      });
+      button.createSpan({
+        cls: 'claudian-plus-wr-subtab-label',
         text: t(sectionCopyKey('tabs.' + section)),
       });
+      const countEl = button.createSpan({
+        cls: 'claudian-plus-wr-subtab-count claudian-plus-hidden',
+      });
+      this.subTabCountEls.set(section, countEl);
       button.addEventListener('click', () => {
         if (this.activeSection === section) return;
         this.activeSection = section;
@@ -82,7 +91,10 @@ export class WorkspaceResourcesSettings {
     }
 
     const toolbar = this.rootEl.createDiv({ cls: 'claudian-plus-wr-toolbar' });
-    this.searchInput = toolbar.createEl('input', {
+    const searchWrap = toolbar.createDiv({ cls: 'claudian-plus-wr-search-wrap' });
+    const searchIcon = searchWrap.createSpan({ cls: 'claudian-plus-wr-search-icon' });
+    setIcon(searchIcon, 'search');
+    this.searchInput = searchWrap.createEl('input', {
       cls: 'claudian-plus-wr-search',
       attr: {
         type: 'search',
@@ -94,8 +106,9 @@ export class WorkspaceResourcesSettings {
       this.renderRows();
     });
     this.createButton = toolbar.createEl('button', {
-      cls: 'claudian-plus-wr-create',
+      cls: 'claudian-plus-wr-create mod-cta',
       text: t('settings.workspaceResources.create'),
+      attr: { type: 'button' },
     });
     this.createButton.addEventListener('click', () => this.openCreateModal());
 
@@ -109,6 +122,7 @@ export class WorkspaceResourcesSettings {
   }
 
   dispose(): void {
+    this.renderGeneration++;
     this.unsubscribe();
   }
 
@@ -131,6 +145,28 @@ export class WorkspaceResourcesSettings {
     }));
     if (generation !== this.renderGeneration) return;
     await this.renderSection();
+    void this.prefetchTabCounts(this.renderGeneration);
+  }
+
+  private async prefetchTabCounts(generation: number): Promise<void> {
+    await Promise.all(SECTIONS.map(async (section) => {
+      if (this.rowCache.has(section)) return;
+      try {
+        const rows = await this.loadSectionRows(section);
+        if (generation !== this.renderGeneration) return;
+        this.rowCache.set(section, rows);
+        this.updateTabCount(section, rows.length);
+      } catch {
+        // Defer error reporting until the user opens the tab.
+      }
+    }));
+  }
+
+  private updateTabCount(section: WorkspaceResourceSection, count: number): void {
+    const badge = this.subTabCountEls.get(section);
+    if (!badge) return;
+    badge.setText(String(count));
+    badge.toggleClass('claudian-plus-hidden', count <= 0);
   }
 
   private invalidateSection(section: WorkspaceResourceSection): void {
@@ -161,6 +197,7 @@ export class WorkspaceResourcesSettings {
       if (generation !== this.renderGeneration) return;
       this.rowCache.set(this.activeSection, rows);
     }
+    this.updateTabCount(this.activeSection, rows.length);
     this.renderRows();
   }
 
@@ -215,7 +252,8 @@ export class WorkspaceResourcesSettings {
           : t(sectionCopyKey('empty.' + this.activeSection)),
       });
     } else {
-      const list = this.contentEl.createDiv({ cls: 'claudian-plus-sp-list' });
+      const listCard = this.contentEl.createDiv({ cls: 'claudian-plus-wr-list-card' });
+      const list = listCard.createDiv({ cls: 'claudian-plus-sp-list claudian-plus-wr-list' });
       for (const row of filtered) {
         this.renderRow(list, row);
       }
@@ -227,9 +265,9 @@ export class WorkspaceResourcesSettings {
   }
 
   private renderRow(list: HTMLElement, row: WorkspaceResourceRow): void {
-    const item = list.createDiv({ cls: 'claudian-plus-sp-item' });
+    const item = list.createDiv({ cls: 'claudian-plus-sp-item claudian-plus-wr-item' });
     const info = item.createDiv({ cls: 'claudian-plus-sp-info' });
-    const header = info.createDiv({ cls: 'claudian-plus-sp-item-header' });
+    const header = info.createDiv({ cls: 'claudian-plus-sp-item-header claudian-plus-wr-item-header' });
     header.createSpan({ cls: 'claudian-plus-sp-item-name', text: row.name });
 
     for (const providerId of row.providerIds) {
@@ -254,9 +292,17 @@ export class WorkspaceResourcesSettings {
     });
 
     if (row.description) {
-      info.createDiv({ cls: 'claudian-plus-sp-item-desc', text: row.description });
+      info.createDiv({
+        cls: 'claudian-plus-sp-item-desc claudian-plus-wr-item-desc',
+        text: row.description,
+        attr: { title: row.description },
+      });
     }
-    info.createDiv({ cls: 'claudian-plus-wr-item-source', text: row.source });
+    info.createDiv({
+      cls: 'claudian-plus-wr-item-source',
+      text: row.source,
+      attr: { title: row.source },
+    });
 
     if (sharedDoc && sharedDoc.scope !== 'home') {
       this.renderSkillActions(item, sharedDoc);
@@ -296,15 +342,40 @@ export class WorkspaceResourcesSettings {
   }
 
   private renderDiagnostics(): void {
-    const diagnostics = this.contentEl.createDiv({ cls: 'claudian-plus-agent-skills-diagnostics' });
-    diagnostics.createDiv({
-      cls: 'claudian-plus-agent-skills-diagnostics-title',
-      text: t('settings.agentSkills.diagnosticsTitle'),
+    const diagnostics = this.contentEl.createEl('details', {
+      cls: 'claudian-plus-agent-skills-diagnostics',
     });
+    const summary = diagnostics.createEl('summary', {
+      cls: 'claudian-plus-agent-skills-diagnostics-summary',
+    });
+    const iconEl = summary.createSpan({
+      cls: 'claudian-plus-agent-skills-diagnostics-icon',
+      attr: { 'aria-hidden': 'true' },
+    });
+    setIcon(iconEl, 'alert-triangle');
+    summary.createSpan({
+      cls: 'claudian-plus-agent-skills-diagnostics-title',
+      text: t('settings.agentSkills.diagnosticsSummary', {
+        count: String(this.skillDiagnostics.length),
+      }),
+    });
+    const chevronEl = summary.createSpan({
+      cls: 'claudian-plus-agent-skills-diagnostics-chevron',
+      attr: { 'aria-hidden': 'true' },
+    });
+    setIcon(chevronEl, 'chevron-right');
+
+    const list = diagnostics.createDiv({ cls: 'claudian-plus-agent-skills-diagnostics-list' });
     for (const diagnostic of this.skillDiagnostics) {
-      const item = diagnostics.createDiv({ cls: 'claudian-plus-agent-skills-diagnostic' });
-      item.createEl('code', { text: diagnostic.directoryPath });
-      item.createSpan({ text: diagnostic.message });
+      const item = list.createDiv({ cls: 'claudian-plus-agent-skills-diagnostic' });
+      item.createEl('code', {
+        cls: 'claudian-plus-agent-skills-diagnostic-path',
+        text: diagnostic.directoryPath,
+      });
+      item.createSpan({
+        cls: 'claudian-plus-agent-skills-diagnostic-message',
+        text: diagnostic.message,
+      });
     }
   }
 

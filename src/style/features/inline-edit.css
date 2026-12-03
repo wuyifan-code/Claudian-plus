@@ -105,12 +105,12 @@
 }
 
 .claudian-plus-diff-insert {
-  background-color: var(--background-modifier-success);
+  background-color: rgba(var(--claudian-plus-success-rgb), 0.14);
   color: var(--text-success);
 }
 
 .claudian-plus-diff-delete {
-  background-color: var(--background-modifier-error);
+  background-color: rgba(var(--claudian-plus-error-rgb), 0.14);
   color: var(--text-error);
   text-decoration: line-through;
 }

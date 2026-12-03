@@ -553,7 +553,8 @@
         "title": "Delete Shared Skill",
         "description": "The entire skill folder, including scripts, references, and assets, will be moved to trash.",
         "confirm": "Move to trash"
-      }
+      },
+      "diagnosticsSummary": "{count} 件のスキルフォルダを読み込めませんでした"
     },
     "workspaceResources": {
       "cardTitle": "ワークスペース リソース",
@@ -857,6 +858,10 @@
       "disclosure": "{name} のインストール詳細を切り替え",
       "enabled": "有効",
       "disabled": "無効"
+    },
+    "search": {
+      "placeholder": "設定を検索…",
+      "empty": "一致する設定が見つかりません"
     }
   }
 }

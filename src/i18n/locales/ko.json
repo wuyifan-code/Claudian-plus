@@ -553,7 +553,8 @@
         "title": "Delete Shared Skill",
         "description": "The entire skill folder, including scripts, references, and assets, will be moved to trash.",
         "confirm": "Move to trash"
-      }
+      },
+      "diagnosticsSummary": "불러올 수 없는 스킬 폴더 {count}개"
     },
     "workspaceResources": {
       "cardTitle": "워크스페이스 리소스",
@@ -857,6 +858,10 @@
       "disclosure": "{name} 설치 세부 정보 토글",
       "enabled": "활성화됨",
       "disabled": "비활성화됨"
+    },
+    "search": {
+      "placeholder": "설정 검색…",
+      "empty": "일치하는 설정이 없습니다"
     }
   }
 }

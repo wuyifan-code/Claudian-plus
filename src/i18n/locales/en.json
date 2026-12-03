@@ -577,7 +577,8 @@
         "title": "Delete Shared Skill",
         "description": "The entire skill folder, including scripts, references, and assets, will be moved to trash.",
         "confirm": "Move to trash"
-      }
+      },
+      "diagnosticsSummary": "{count} skill folders could not be loaded"
     },
     "workspaceResources": {
       "cardTitle": "Workspace resources",
@@ -857,6 +858,10 @@
       "disclosure": "Toggle {name} installation details",
       "enabled": "Enabled",
       "disabled": "Disabled"
+    },
+    "search": {
+      "placeholder": "Search settings...",
+      "empty": "No matching settings"
     }
   }
 }

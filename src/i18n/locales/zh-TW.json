@@ -577,7 +577,8 @@
         "title": "刪除共享技能",
         "description": "整個技能資料夾（包括指令碼、引用和資源）將被移至垃圾桶。",
         "confirm": "移至垃圾桶"
-      }
+      },
+      "diagnosticsSummary": "發現 {count} 個無法載入的技能目錄"
     },
     "workspaceResources": {
       "cardTitle": "工作區資源",
@@ -857,6 +858,10 @@
       "disclosure": "展開或收合 {name} 安裝詳情",
       "enabled": "已啟用",
       "disabled": "未啟用"
+    },
+    "search": {
+      "placeholder": "搜尋設定…",
+      "empty": "找不到符合的設定項目"
     }
   }
 }

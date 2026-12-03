@@ -577,7 +577,8 @@
         "title": "删除共享技能",
         "description": "整个技能文件夹（包括脚本、引用和资源）将被移至回收站。",
         "confirm": "移至回收站"
-      }
+      },
+      "diagnosticsSummary": "发现 {count} 个未能加载的技能目录"
     },
     "workspaceResources": {
       "cardTitle": "工作区资源",
@@ -857,6 +858,10 @@
       "disclosure": "展开或收起 {name} 安装详情",
       "enabled": "已启用",
       "disabled": "未启用"
+    },
+    "search": {
+      "placeholder": "搜索设置…",
+      "empty": "未找到匹配的设置项"
     }
   }
 }

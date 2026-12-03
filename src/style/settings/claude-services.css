@@ -57,11 +57,13 @@
 }
 
 .claudian-plus-settings-empty-state {
-  padding: var(--claudian-plus-space-md);
+  padding: var(--claudian-plus-space-xl) var(--claudian-plus-space-lg);
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--claudian-plus-radius-md);
-  color: var(--text-faint);
-  font-size: var(--claudian-plus-font-body);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--claudian-plus-font-caption);
+  line-height: 1.5;
   text-align: center;
 }
 

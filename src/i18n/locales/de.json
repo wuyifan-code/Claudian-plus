@@ -553,7 +553,8 @@
         "title": "Delete Shared Skill",
         "description": "The entire skill folder, including scripts, references, and assets, will be moved to trash.",
         "confirm": "Move to trash"
-      }
+      },
+      "diagnosticsSummary": "{count} Skill-Ordner konnten nicht geladen werden"
     },
     "workspaceResources": {
       "cardTitle": "Arbeitsbereich-Ressourcen",
@@ -857,6 +858,10 @@
       "disclosure": "Installationsdetails für {name} umschalten",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert"
+    },
+    "search": {
+      "placeholder": "Einstellungen durchsuchen…",
+      "empty": "Keine passenden Einstellungen"
     }
   }
 }

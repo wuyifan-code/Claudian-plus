@@ -553,7 +553,8 @@
         "title": "Delete Shared Skill",
         "description": "The entire skill folder, including scripts, references, and assets, will be moved to trash.",
         "confirm": "Move to trash"
-      }
+      },
+      "diagnosticsSummary": "Не удалось загрузить {count} папок навыков"
     },
     "workspaceResources": {
       "cardTitle": "Ресурсы рабочего пространства",
@@ -857,6 +858,10 @@
       "disclosure": "Переключить сведения об установке {name}",
       "enabled": "Включено",
       "disabled": "Отключено"
+    },
+    "search": {
+      "placeholder": "Поиск настроек…",
+      "empty": "Подходящие настройки не найдены"
     }
   }
 }

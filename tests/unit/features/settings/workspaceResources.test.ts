@@ -110,6 +110,18 @@ describe('loadWorkspaceResources', () => {
     expect(sharedRow?.providerIds).toEqual(['codex']);
   });
 
+  it('still surfaces shared skills even when enabled providers do not declare shared-skill support', async () => {
+    const rows = await loadWorkspaceResources(['antigravity', 'dsh'], 'skills', {
+      loadSharedSkills: jest.fn().mockResolvedValue(makeSharedSkills()),
+    });
+
+    const sharedRow = rows.find(row => row.name === 'shared-skill');
+    expect(sharedRow).toBeDefined();
+    expect(sharedRow?.description).toBe('shared skill description');
+    expect(sharedRow?.providerIds).toEqual([]);
+    expect(sharedRow?.status).toBe('available');
+  });
+
   it('marks non-editable catalog commands as readonly', async () => {
     ProviderWorkspaceRegistry.setServices('codex', {
       commandCatalog: makeCatalog([

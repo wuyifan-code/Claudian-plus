@@ -170,7 +170,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
     this.searchInputEl = searchWrapper.createEl('input', {
       type: 'text',
       cls: 'claudian-plus-settings-search-input',
-      placeholder: 'Search settings...',
+      placeholder: t('settings.search.placeholder'),
     });
 
     // Horizontal category bar container
@@ -321,14 +321,15 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
     if (results.length === 0) {
       this.searchResultsContainerEl?.createDiv({
         cls: 'claudian-plus-settings-search-result-crumb claudian-plus-settings-search-empty',
-        text: 'No matching settings',
+        text: t('settings.search.empty'),
       });
       return;
     }
 
     for (const res of results) {
-      const row = this.searchResultsContainerEl?.createDiv({
+      const row = this.searchResultsContainerEl?.createEl('button', {
         cls: 'claudian-plus-settings-search-result-item',
+        attr: { type: 'button' },
       });
       if (!row) continue;
 
@@ -508,8 +509,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
 
   // --- Category: Agents & Skills ---
   private renderAgentsSkillsCategory(container: HTMLElement): void {
-    const card = this.createCard(container);
-    this.activeWorkspaceResources = new WorkspaceResourcesSettings(card, {
+    this.activeWorkspaceResources = new WorkspaceResourcesSettings(container, {
       app: this.app,
       plugin: this.plugin,
       coordinator: this.agentSkillCoordinator,
