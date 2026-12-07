@@ -1,9 +1,8 @@
 {
-  "version": "3.2.7",
+  "version": "3.2.8",
   "notices": {
     "src/app/storage/SharedStorageService.ts": 1,
-    "src/features/settings/WorkspaceResourcesSettings.ts": 5,
-    "src/main.ts": 24,
+    "src/main.ts": 12,
     "src/providers/antigravity/ui/AntigravitySettingsTab.ts": 2,
     "src/providers/claude/plugins/PluginManager.ts": 1,
     "src/providers/claude/runtime/ClaudeChatRuntime.ts": 5,
@@ -30,22 +29,19 @@
   },
   "rawLiterals": {
     "src/app/storage/SharedStorageService.ts": 1,
-    "src/features/settings/WorkspaceResourcesSettings.ts": 2,
-    "src/main.ts": 9,
+    "src/main.ts": 5,
     "src/providers/claude/runtime/ClaudeChatRuntime.ts": 3
   },
   "localeText": {
     "src/features/chat/actions/ActionableOutputController.ts": 13,
     "src/features/chat/actions/DiffReviewModal.ts": 3,
-    "src/features/chat/actions/FloatingSelectionToolbar.ts": 11,
-    "src/features/chat/ClaudianPlusView.ts": 7,
+    "src/features/chat/actions/FloatingSelectionToolbar.ts": 9,
     "src/features/chat/controllers/ambientIndicator.ts": 13,
     "src/features/chat/controllers/ConversationController.ts": 3,
     "src/features/chat/QuickAgentInputModal.ts": 8,
-    "src/features/chat/rendering/MessageRenderer.ts": 29,
+    "src/features/chat/rendering/MessageRenderer.ts": 15,
     "src/features/chat/ui/TurnNavigator.ts": 4,
     "src/features/inline-edit/InlineEditModal.ts": 10,
-    "src/features/settings/WorkspaceResourcesSettings.ts": 10,
     "src/i18n/i18n.ts": 1,
     "src/main.ts": 1,
     "src/providers/antigravity/ui/AntigravitySettingsTab.ts": 24,

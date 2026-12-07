@@ -32,7 +32,7 @@ The plugin is in a 14-release UX polish program: no new feature surface, no majo
 - **Contract:** [`docs/ux/contract.md`](docs/ux/contract.md) — 10 rules every UI change must satisfy.
 - **Roadmap:** [`docs/ux/roadmap.md`](docs/ux/roadmap.md) — per-version scope, schedule, acceptance.
 - **Baseline:** [`docs/ux/baseline.md`](docs/ux/baseline.md) — ratchet limits; counts may only decrease.
-- **Current release:** [`docs/ux/releases/3.2.8.md`](docs/ux/releases/3.2.8.md) (not started) — 3.2.7 shipped 2026-11-06.
+- **Current release:** [`docs/ux/releases/3.2.9.md`](docs/ux/releases/3.2.9.md) (not started; deferred from 3.2.8) — 3.2.8 shipped 2026-12-07.
 
 Before changing UI, read the contract and the current release card. Work outside that version's theme goes to `docs/ux/backlog.md`, not into the same change.
 

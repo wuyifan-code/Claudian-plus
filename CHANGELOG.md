@@ -6,6 +6,29 @@ English | [简体中文](CHANGELOG_ZH.md)
 
 Releases before 3.0.2 live in the git tags and the Releases page.
 
+## [3.2.8] - 2026-12-07
+
+### Added
+
+- Unified **CLI installation status cards** across all seven provider settings tabs (Codex, Claude, Antigravity, DeepSeek Harness, Kimi, OpenCode, and Pi): live probing status (`checking` / `found` / `missing`), version badge, source label (`auto` / `custom`), resolved path, inline enablement toggle, re-detect action, and expandable CLI path editor.
+- Windows drive and UNC path recognition (`isWindowsDriveOrUncPath`) with unified CLI path normalization (`normalizeCliPathInput`) across locators and resolvers.
+- AST-driven architecture boundary and duplication enforcement in `scripts/check-architecture-boundaries.test.mjs` covering zero runtime and type-level circular dependencies, layer isolation, canonical guard and primitive ownership, no hardcoded provider IDs in `features`/`shared`, and dynamic-only `@modelcontextprotocol/sdk` imports.
+
+### Changed
+
+- Replaced the context capacity range slider in the chat input toolbar with an accessible segmented pill radio group (`Default` plus capacity presets) with keyboard navigation (`Arrow`, `Home`, `End`, `Escape`).
+- Migrated `ClaudianPlusSettings` copy to 10-locale i18n and split the settings tab into cohesive section modules (`GeneralSettingsSection`, `AppearanceSettingsSection`, `MemorySettingsSection`, `WorkspaceAdvancedSections`, and `settingsSearchCatalog`).
+- Polished settings and workspace resource layouts: unified settings card containers, collapsible Skills diagnostics moved above the skill list, softer non-solid error fills, dropdown chevron padding, card dividers, and aligned range slider scale labels.
+- Consolidated core and provider internals: decoupled `main.ts` from concrete providers via startup reconciler hooks, resolved hint-less `ConversationRepository.create()` from configured provider defaults, unified `AgentSkillRepository` and `AgentSkillRegistry` onto `agentSkillScanner`, unified native Obsidian tool validation and execution across Bridge, Claude MCP, and Codex tools, centralized runtime record guards in `src/utils/guards.ts`, and deduplicated shared stream, path, canvas, markdown fence, animation frame, and ACP helpers.
+
+### Fixed
+
+- Startup ordering of `deviceSettingsKey` in `main.ts`: wired the persisted runtime-state store before provider settings migrations invoke `getHostnameKey()`, preventing a throwaway UUID from dropping saved per-device CLI paths.
+- DSH Desktop detection (`DshDesktopInstall`) now handles Electron ASAR `INVALID_PACKAGE` stat errors and validates the resources directory before probing `app.asar`.
+- DSH reasoning effort (`preferredThinkingByModel`) is now persisted per model and isolated from other providers during projection.
+- DSH launch and early turn error correlation: removed the invalid `{{cwd}}` persona template variable from `DshLaunch` and tracked `agent/inbox/spliced` (`next-turn`) RPC IDs in `DshStreamNormalizer` so turns that abort before `user/message` still correlate cleanly.
+- Fixed shared Skills visibility when filtering workspace resources and tightened UX ratchet ceilings (`notices` outside `FeedbackBus` 159 → 126, `rawLiterals` 18 → 9, `localeText` 471 → 429).
+
 ## [3.2.7] - 2026-11-09
 
 ### Added

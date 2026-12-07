@@ -20,7 +20,7 @@
 
 Claudian Plus 把编码 Agent 装进 Obsidian 侧边栏。默认使用 Codex，Claude、Kimi、OpenCode、Pi、Antigravity 与 DeepSeek Harness 接入同一套会话模型。一次对话结束后，它的结论被蒸馏进笔记库里的 `.claudian-plus/memory.md`——一份你可以随时打开、修改、删除的纯 Markdown 文件。
 
-**3.2.7** — 失败从一闪而过的浮层变成可回看、可操作的条目；头部「窗口 chip」让每个任务窗口可切换、可关闭。三档沙箱（只读 / 工作区 / 完全权限）在每个 provider 上都有实际动作，聊天字号由插件自带，CLI 路径可直接敲命令名并有「自动检测」，OpenCode 不再因 `--cwd` 参数启动即退。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
+**3.2.8** — 为全部七个 provider 设置页统一接入实时 CLI 安装状态卡片，将上下文容量选择器改造成支持键盘导航的分段胶囊栏，完成设置页 10 语言 i18n 与卡片排版打磨，修复 `deviceSettingsKey` 启动顺序及 DSH ASAR 探测 / 按模型推理强度 / 早退回合关联问题，并落地零循环依赖的 AST 架构门禁。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
 
 ---
 

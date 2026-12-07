@@ -6,6 +6,29 @@ Claudian Plus 的发布历史，自 3.0.2 起。[Releases 页面](https://github
 
 3.0.2 之前的历史保留在 git tag 与 Releases 页面。
 
+## [3.2.8] - 2026-12-07
+
+### 新增
+
+- 7 个 provider 设置页（Codex、Claude、Antigravity、DeepSeek Harness、Kimi、OpenCode、Pi）统一接入 **CLI 安装状态卡片**：实时显示探测状态（检测中 / 已找到 / 未找到）、版本徽标、解析来源（自动 / 自定义）、解析后的可执行路径、行内启用开关、重新检测按钮以及可折叠路径编辑器。
+- 新增 Windows 盘符与 UNC 路径识别（`isWindowsDriveOrUncPath`）及统一 CLI 路径归一化（`normalizeCliPathInput`）。
+- 在 `scripts/check-architecture-boundaries.test.mjs` 中落地基于 TypeScript AST 的架构边界与重复代码门禁：零运行时循环依赖、零类型级循环依赖、跨层级单向隔离、规范 runtime guard 与核心/工具原语唯一归属校验、`features`/`shared` 禁止硬编码 provider ID，以及 `@modelcontextprotocol/sdk` 动态导入检查。
+
+### 变更
+
+- 聊天输入工具栏的上下文容量滑块替换为分段式胶囊单选组（`Default` 与各预设容量），支持 `Arrow` / `Home` / `End` / `Escape` 键盘导航。
+- `ClaudianPlusSettings` 文案全量迁入 10 语言 i18n，并将设置页拆分为内聚的区块模块（`GeneralSettingsSection`、`AppearanceSettingsSection`、`MemorySettingsSection`、`WorkspaceAdvancedSections`、`settingsSearchCatalog`）。
+- 设置页与工作区资源 UI 打磨：统一设置卡片容器、Skills 诊断区改为可折叠 `<details>` 并移至列表上方、取消实心错误底色、修复下拉框箭头内边距、分隔线与滑块刻度对齐。
+- 核心与 provider 内核收敛：`main.ts` 通过启动 reconciler 钩子与具体 provider 解耦；无提示的 `ConversationRepository.create()` 改由已配置默认 provider 解析；`AgentSkillRepository` 与 `AgentSkillRegistry` 统一到 `agentSkillScanner` 内核；原生 Obsidian 工具校验与执行统一收拢到共享内核；运行时对象守卫集中至 `src/utils/guards.ts`；并合并流队列、路径、Canvas、Markdown 围栏、动画帧与 ACP 辅助实现。
+
+### 修复
+
+- 修复 `main.ts` 启动时 `deviceSettingsKey` 的初始化顺序：在 provider 设置迁移读取 `getHostnameKey()` 之前先行接入持久化 runtime-state 存储，避免启动阶段生成临时 UUID 导致已保存的按设备 CLI 路径丢失。
+- 修复 DSH Desktop 探测（`DshDesktopInstall`）：先校验 resources 目录存在，并兼容 Electron patched ASAR 抛出的 `INVALID_PACKAGE` / `"Invalid package"` 探测异常。
+- 修复 DSH 推理强度配置：按模型持久化 `preferredThinkingByModel`，并与其它 provider 的投影配置隔离。
+- 修复 DSH 启动与早退回合关联：从 `DshLaunch` 中移除无效的 `{{cwd}}` 人格模板变量，并在 `DshStreamNormalizer` 中追踪 `agent/inbox/spliced`（`next-turn`）RPC ID，确保在 `user/message` 之前中止的错误仍能正确关联到对应回合。
+- 修复 Skills 视图在加载共享技能时的可见性问题，并进一步收紧 UX 棘轮基线（除 `FeedbackBus` 兜底外 `notices` 159 → 126、`rawLiterals` 18 → 9、`localeText` 471 → 429）。
+
 ## [3.2.7] - 2026-11-09
 
 ### 新增
