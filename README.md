@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme-hero.svg" alt="Claudian Plus — a local-first agent workspace for Obsidian. Your notes remember. Now your AI does too." width="100%">
+  <img src="docs/assets/readme-hero.svg" alt="Claudian Plus — Local-first multi-agent workspace for Obsidian. Seven coding agents in one sidebar, native Obsidian DOM UI, three-tier sandbox, zero telemetry, and a global MEMORY.md file capped at 200 lines and 6,000 characters." width="100%">
 </p>
 
 <p align="center">
@@ -18,204 +18,174 @@
   <img src="https://img.shields.io/badge/telemetry-none-262626?style=flat-square" alt="No telemetry">
 </p>
 
-Claudian Plus embeds provider-backed coding agents in your Obsidian sidebar. Codex is the default; Claude, Kimi, OpenCode, Pi, Antigravity and DeepSeek Harness run through the same conversation model. When a session ends, its decisions are distilled into `.claudian-plus/memory.md` — plain Markdown inside your vault that you can read, edit or delete.
+**Claudian Plus** embeds seven local coding agents into your Obsidian desktop sidebar — **Codex** by default, alongside **Claude Code**, **Antigravity (Gemini)**, **DeepSeek Harness**, **Kimi**, **OpenCode**, and **Pi** — all sharing one session model, one interactive UI renderer, and one local-first security boundary.
 
-**3.2.8** — Adds unified CLI installation status cards across all seven provider settings tabs, switches the context capacity picker to a keyboard-accessible segmented pill bar, completes 10-locale settings i18n and UI polish, fixes `deviceSettingsKey` startup ordering and DSH ASAR/per-model reasoning/early-turn correlation issues, and enforces zero-cycle AST architecture gates. [Changelog](CHANGELOG.md) · [All releases](https://github.com/wuyifan-code/Claudian-plus/releases)
-
----
-
-## 01 / What it does
-
-<div align="center">
-  <a href="docs/assets/claudian-plus-demo.mp4">
-    <img src="docs/assets/claudian-plus-demo.gif" alt="Claudian Plus animated overview: vault context, local memory, and multiple agent providers" width="100%" style="border-radius: 8px; border: 1px solid #E6DFD5;">
-  </a>
-  <p><em>30-second overview. Click for the 720p video.</em></p>
-</div>
-
-- **Context arrives as references.** `@note`, `@folder` and drag-and-drop resolve against the vault you already have open.
-- **Memory sits in a file.** `memory.md` is in your file list, next to your notes.
-- **A session survives a provider switch.** Each provider keeps its own history, so one conversation can move between Codex, Claude, Kimi, OpenCode, Antigravity and DeepSeek Harness.
-- **Nothing fails silently.** A failure becomes a log entry with a reason and a next step, not a toast that vanishes; it also stays under the turn that produced it.
-- **Windows and conversations are separate.** A window chip in the header lists every open window for switching and closing, and closing one keeps its conversation with a one-click reopen.
-
-| What you need | A typical AI extension | Claudian Plus |
-| :--- | :--- | :--- |
-| **Continuity across sessions** | Erased when the window closes | Distilled into `memory.md` and injected into later prompts |
-| **Provider choice** | One vendor's model | Codex by default, plus six more over the same session |
-| **Data sovereignty** | Sessions indexed on someone else's server | Prompts, sessions and memory stay under `.claudian-plus/` |
+> **Latest (`3.2.8`)**: Unified CLI installation status cards across all seven providers, keyboard-accessible segmented context capacity bar, 10-locale settings modularization, `deviceSettingsKey` startup ordering and DSH Desktop ASAR/reasoning/turn-correlation fixes, and AST-enforced zero-cycle architecture gates. [Changelog](CHANGELOG.md) · [All releases](https://github.com/wuyifan-code/Claudian-plus/releases)
 
 ---
 
-## 02 / Generated answers
+## Quick Start (3 Minutes)
 
-An agent can answer with a fenced ` ```claudian-ui ` program that renders as native Obsidian DOM. No iframe, no `innerHTML`, and replay is byte-for-byte on every provider.
+1. **Install the plugin** (Obsidian **1.11.4+**, desktop only):
+   - Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/wuyifan-code/Claudian-plus/releases/latest).
+   - Place all three files inside `<your-vault>/.obsidian/plugins/claudian-plus/`.
+   - Open **Settings → Community plugins**, reload the list, and enable **Claudian Plus**.
+2. **Verify a CLI engine**:
+   - Open **Settings → Claudian Plus** and pick a provider tab (**Codex** and **Claude Code** are enabled by default; the other five are opt-in).
+   - Each provider card probes your environment automatically (`checking` / `found` / `missing`), displays its version and resolution source (`auto` / `custom`), and accepts bare command names (e.g. `codex`, `claude`) or explicit paths with a one-click **Detect** button.
+3. **Choose a safety tier & send your first turn**:
+   - Open the Claudian Plus sidebar, confirm the **Sandbox** tier on the composer toolbar (`read-only` / `workspace` / `full access`), reference notes with `@note` or `@folder`, and send your prompt.
 
-- **54 components** across layout, text, data, inputs, structure, learning and Obsidian-native widgets — plus 24 pure `@functions` and 8 actions (`@Set`, `@Reset`, `@Toggle`, `@ToAssistant`, `@OpenUrl`, `@Copy`, `@OpenNote`, `@InsertToNote`).
-- **`Form` submits once.** Every bound field arrives as exactly one assistant turn; `Quiz` and `Checklist` grade and track progress locally, without a model round-trip.
-- **State persists.** Slider positions, selections and checkboxes survive a reload and a history replay — 16 KiB per block, 64 KiB per session.
-- **A program can live in a note.** A `claudian-ui` or `openui` fence in a Markdown note renders as the same interface, and the block keeps a private state store, so note widgets never reach conversation state. Programs above 200,000 characters stay plain code.
-- **Embeds do not move the note.** The space a block will occupy is reserved from a layout prediction before the block builds, and the chat toolbar gains an **Insert into note** action.
-- **`@InsertToNote` is off by default.** When enabled, each use still shows a preview and asks for confirmation before writing at the cursor.
-- **Nothing disappears silently.** A program the renderer cannot handle degrades to text, and a fence missing the tag gets a content-sniffing fallback.
+<details>
+<summary>Build from source (Node.js 24)</summary>
 
----
-
-## 03 / Long sessions
-
-- **One rail tick per question.** The navigator is virtualized and keyed by message id, so ticks keep their position while the answer below them streams. Hover scales a peak: 2.6× on the hovered tick, 1.7× and 1.25× on its neighbours.
-- **Tool runs fold into one line.** Every contiguous reasoning-and-tool run becomes a single `Execution details` row with tool count, names, failures and thinking time.
-- **Transcript padding is yours.** Settings → Appearance has independent left and right sliders, 0–80 px in steps of 4, applied live.
-- **Streaming does not re-parse the answer.** Closed blocks render once and keep their DOM; a plain-prose tail grows by appending text instead of being re-parsed, and only a delta that adds a visual line moves the scroll.
-- **The stop button is a 28px circle** with a `Stop generation (Esc)` tooltip, in the corner where your eye already is.
-
----
-
-## 04 / How memory works
-
-<p align="center">
-  <img src="docs/assets/memory-pipeline.svg" alt="Memory lifecycle: a turn ends and the gate opens after three exchanges; an auxiliary query distills the transcript under a 6,000 character input cap; new rules are staged for review; approved memory is injected into later prompts within a 1,500 character budget." width="100%">
-</p>
-
-- **Gated on real usage.** Distillation is evaluated when a turn completes, and only once a session has at least **3 exchanges**. An hourly check consolidates older logs, and startup consolidates anything accumulated while Obsidian was closed.
-- **Input is capped.** The transcript handed to the auxiliary query is truncated at **6,000 characters**, so cost stays bounded on long sessions.
-- **Nothing is written silently.** Extracted preferences and decisions surface as a notice and wait in Settings for you to accept.
-- **Output is capped.** Approved memory is injected within a **1,500 character** budget by default, adjustable in Settings → Memory & Consciousness.
-- **You can pull the plug.** `Open memory file` shows exactly what was distilled, and the file is plain Markdown.
-
-> **Memory is opt-in.** `memoryEnabled` defaults to on, but the switches that send a transcript to an auxiliary query default to **off** on new installations, because distilled memory contains personal context.
-
----
-
-## 05 / Providers
-
-Three layers, one direction of dependency: vault context feeds a provider-neutral core, which dispatches to provider adaptors. Feature code depends on core contracts, never on provider internals.
-
-<p align="center">
-  <img src="docs/assets/architecture-diagram.svg" alt="Three layers: vault context, a provider-neutral core runtime holding Dreaming V3, the session bus and the vault guard, and provider adaptors with Codex as the default." width="100%">
-</p>
-
-| Provider | Access | Transport | Detail |
-| :--- | :--- | :--- | :--- |
-| **Codex CLI** | Enabled by default | `codex app-server` | Default model `gpt-5.6-sol`, native streaming |
-| **Claude Code** | Enabled by default | Claude Agent SDK | Thinking-chain folding, permission modes, project history |
-| **Antigravity (Gemini)** | Opt in | `agy` CLI | Registry proxy detection, multi-model, thinking budget |
-| **DeepSeek Harness** | Opt in | HTTP Remote + WebSocket mux | Needs Node.js on `PATH`; Desktop build unsupported |
-| **Kimi** | Opt in | ACP | Model and command discovery, per-tool approval, image attachments |
-| **OpenCode** | Opt in | ACP | Runs as a sandboxed sidecar process |
-| **Pi** | Opt in | RPC | Node built-ins plus a bundled TypeBox, so it survives missing tool dependencies |
-
-**DeepSeek Harness** is a first-class provider, implemented directly against the official Harness contracts. Sessions bind to the harness's own history, models come from the native catalog and are refreshed from the settings tab, and every tab in one vault shares a single process. It stays off until you send a turn, so rendering its settings never starts a process. Setup and the exact capability boundary are in [`src/providers/dsh/README.md`](src/providers/dsh/README.md).
-
-Capabilities differ per provider and are declared explicitly, because the codebase is written so no feature can silently assume parity.
-
----
-
-## 06 / Installation
-
-### Method 1: Install from a release (recommended)
-
-1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/wuyifan-code/Claudian-plus/releases/latest).
-2. Create `.obsidian/plugins/claudian-plus/` inside your vault.
-3. Copy the three files into that folder.
-4. In Obsidian, open **Settings → Community plugins**, refresh the installed list, and toggle **Claudian Plus** on.
-
-> **Requirements:** Obsidian **1.11.4 or later**, desktop only. Claudian Plus talks to local agent CLI processes and needs filesystem access.
-
-### Method 2: Build from source
-
-Requires **Node.js 24** and at least one provider CLI: [Codex](https://github.com/openai/codex), [Claude Code](https://claude.ai/claude-code), [Antigravity](https://github.com/google/antigravity), [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [Kimi](https://github.com/MoonshotAI/kimi-cli), [OpenCode](https://opencode.ai/) or [Pi](https://github.com/badlogic/pi-mono).
+Requires **Node.js 24** (`>=24 <25`) and at least one supported agent CLI ([Codex](https://github.com/openai/codex), [Claude Code](https://claude.ai/claude-code), [Antigravity](https://github.com/google/antigravity), [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [Kimi](https://github.com/MoonshotAI/kimi-cli), [OpenCode](https://opencode.ai/), or [Pi](https://github.com/badlogic/pi-mono)).
 
 ```bash
 git clone https://github.com/wuyifan-code/Claudian-plus.git && cd Claudian-plus
 npm ci && npm run typecheck && npm run build
 ```
 
-Set `OBSIDIAN_VAULT` in `.env.local` and `npm run build` copies the output straight into your vault. Full script list is in [09 / Development](#09--development).
+Configure `OBSIDIAN_VAULT` in `.env.local` (or place the checkout under `<vault>/.dev/claudian-enhanced`) and `npm run build` automatically copies `main.js`, `styles.css`, and `manifest.json` into `.obsidian/plugins/claudian-plus/`.
+
+</details>
 
 ---
 
-## 07 / Commands
+## 01 / Architecture & Multi-Provider Workspace
 
-| Command | Purpose |
-| :--- | :--- |
-| `Open chat view` | Open the Claudian Plus sidebar workspace |
-| `Quick agent input` | Send a targeted instruction using the current editor selection |
-| `New tab` | Open a new session tab |
-| `New session (in current tab)` | Start a new conversation in the active tab |
-| `Close current tab` | Close the active session tab |
-| `Inline edit with AI` | Edit selected text in place |
-| `Summarize current note` | Produce a structured summary of the active note |
-| `Suggest tags for current note` | Suggest tags from the note's content |
-| `Create MOC for topic` | Generate a Map of Content note for a topic |
-| `Open memory file` | Open the Markdown file distilled by Dreaming V3 |
-| `Cleanup expired short-term memories` | Remove expired short-term memory entries |
-| `Dream: consolidate memories` | Run a memory consolidation pass now |
-| `Scan vault knowledge` | Rebuild the local knowledge index |
-| `Undo last canvas write` | Revert the most recent approved Canvas modification |
-| `Check provider CLI health` | Inspect provider CLIs for missing binaries, outdated versions or configuration errors |
-| `Copy startup diagnostics` | Copy startup diagnostics for filing an issue |
+<p align="center">
+  <img src="docs/assets/architecture-diagram.svg" alt="Three layers with AST-enforced one-way dependencies: Vault & UI surface feeds a Provider-neutral core (Global MEMORY.md, Session & Feedback Bus, Tool & Sandbox kernel), which dispatches to Codex, Claude Code, Antigravity, DeepSeek Harness, Kimi, OpenCode, and Pi." width="100%">
+</p>
+
+| What matters | Typical AI plugin | Claudian Plus |
+| :--- | :--- | :--- |
+| **Provider lock-in** | One vendor or API wrapper | Seven local CLI/SDK/ACP/RPC agents over one session model |
+| **Sandboxing** | Single on/off auto-approve toggle | Three-tier sandbox (`read-only` / `workspace` / `full access`) enforced per provider |
+| **Failure handling** | Disappearing toast notifications | Persistent turn errors, header activity drawer, retry actions, redacted diagnostics |
+| **Rich output** | Plain Markdown or sandboxed iframes | 54 native Obsidian DOM widgets rendered in chat and directly inside notes |
+| **Data ownership** | Cloud-indexed histories | Settings, sessions, and `MEMORY.md` stay as local files under your control |
+
+### Supported Providers
+
+Capabilities are declared explicitly per provider (`ProviderCapabilities`) and surfaced directly in the UI — features never silently assume provider parity.
+
+| Provider | Default | Transport | Highlighted Capabilities |
+| :--- | :--- | :--- | :--- |
+| **Codex CLI** | Enabled | `codex app-server` | Default model `gpt-5.6-sol`, native Windows/WSL target, plan mode, fork, turn steering, shared skills, images |
+| **Claude Code** | Enabled | Claude Agent SDK | Thinking-chain folding, plan mode, rewind, fork, slash commands, MCP tools, images |
+| **Antigravity (Gemini)** | Opt-in | `agy` CLI / ACP | CLI model catalog (`agy models` / `agy acp`), per-model reasoning effort |
+| **DeepSeek Harness** | Opt-in | HTTP Remote + WebSocket mux | Native npm CLI (Node.js on `PATH`) or Desktop Electron runtime, native catalog, per-model reasoning, native history ([guide](src/providers/dsh/README.md)) |
+| **Kimi** | Opt-in | ACP | Model/command discovery, per-tool approval, MCP tools, image attachments |
+| **OpenCode** | Opt-in | ACP (isolated sidecar) | Plan mode, command discovery, shared skills, image attachments |
+| **Pi** | Opt-in | RPC (bundled TypeBox) | Zero external runtime dependency beyond Node built-ins, fork, turn steering, shared skills, images |
 
 ---
 
-## 08 / Privacy and storage
+## 02 / Native Generative Interfaces (`claudian-ui`)
 
-Everything the plugin knows lives inside your vault:
+Agents can respond with a fenced ` ```claudian-ui ` (or `openui`) program that renders as **native Obsidian DOM** — no `iframe`, no `innerHTML`, colors constrained to theme tokens or hex literals, and deterministic replay across all seven providers.
+
+- **54 widgets across 7 groups**: layout (`Col`, `Row`, `Box`, `Grid`, `Card`, `Divider`, `Spacer`), text & markdown (`Title`, `Text`, `Caption`, `Badge`, `Code`, `Quote`, `List`, `ListItem`, `Link`, `Icon`, `Markdown`, `Math`, `Progress`), data (`Table`, `Chart`, `Sparkline`, `Diagram`), interactive inputs (`Button`, `Input`, `Slider`, `Select`, `Checkbox`, `SegmentedControl`, `ChoiceCards`, `RadioGroup`, `Switch`, `TextArea`, `NumberStepper`, `DatePicker`, `IconButton`, `Pressable`, `Form`), structure (`Tabs`, `Accordion`, `Steps`, `Timeline`, `Callout`, `Stat`, `Reveal`), learning (`Flashcard`, `Quiz`, `Checklist`), and Obsidian-native blocks (`NoteLink`, `NoteCard`, `Mermaid`, `Image`, `Tag`).
+- **Local reactivity & actions**: **24 pure `@functions`** (plus `@Each`) and **8 actions** (`@Set`, `@Reset`, `@Toggle`, `@ToAssistant`, `@OpenUrl`, `@Copy`, `@OpenNote`, `@InsertToNote`). `Form` packs bound values into one turn; `Quiz` and `Checklist` grade locally without spending tokens.
+- **Persistent widget state**: Selections, sliders, and checkboxes survive reloads and history replay (**16 KiB** per block, **64 KiB** per session).
+- **Embeddable inside Markdown notes**: Click **Insert into note** on any chat widget block (or render `claudian-ui` / `openui` fences directly in notes, up to **200,000** chars). Embedded note widgets keep a private `MarkdownRenderChild`-scoped state store, reserve layout height before mounting via vendored [Pretext](NOTICE) text measurement, and gate `@InsertToNote` behind explicit preview confirmation (off by default).
+
+---
+
+## 03 / Reliability, Multi-Window & Long Sessions
+
+- **Windows & conversations stay distinct**: Opening a second chat window reveals a header **window chip + popover** to switch windows, close individual tabs, right-click to close others or rename, and reopen recently closed conversations in one click. Hitting the tab limit opens a "close one first" picker instead of dropping your request.
+- **Zero silent failures**: Errors render directly under the failing turn until your next prompt and collect in the header bell **activity log** (`Open activity log`), with 5-second deduplication (`×N`), actionable buttons (**Retry** / **Open Settings**), and redacted **Copy diagnostics** (strips absolute paths, `sk-` keys, Bearer headers, and named secrets).
+- **Ergonomics for 1,000-turn sessions**:
+  - Virtualized question-rail navigator keyed by message ID (hover peak scaling: `2.6×` / `1.7×` / `1.25×`).
+  - Contiguous thinking and tool runs fold into a single `Execution details` row.
+  - Closed-block DOM caching + `streamingPlainTextFastPath` so streaming appends plain prose without re-parsing the full message every frame.
+  - Segmented **context capacity** pill bar + hover usage card, plugin-owned chat font size (*Follow theme* or `13–20 px`), and independent left/right transcript padding sliders (`0–80 px`).
+
+---
+
+## 04 / Global Memory, Vault Context & Canvas
+
+- **Global Markdown memory (`~/.claudian-plus/MEMORY.md`)**: Kept as plain Markdown in your home directory (with `.bak` backup), bounded by **200 lines** (adjustable `50–400` in **Settings → Memory**) and **6,000 characters**.
+- **Zero extra distillation calls**: Models update memory by emitting fenced `claudian-memory` directives (`add` / `replace` / `remove`) at the end of a turn — automatically applied with an instant **Undo** action, and always viewable, editable, or clearable in **Settings → Memory**.
+- **Vault & Canvas integration**:
+  - Mention `@note` / `@folder`, drag files into the context tray, or share active-note ambient context (`32,000`-char default cap).
+  - Run editor commands to summarize notes, suggest tags, generate topic MOCs, or perform inline AI edits (`Inline edit with AI`).
+  - Right-click Obsidian Canvas nodes to analyze selections, expand outlines, find related/neighbor notes, and undo the last Canvas write (`Undo last canvas write`).
+
+---
+
+## 05 / Privacy, Storage & Commands
+
+### Local Storage Layout
 
 ```text
 <your-vault>/
 ├── .claudian-plus/
-│   ├── claudian-plus-settings.json    # Shared settings + provider configs
-│   ├── memory.md                      # Distilled memory injected into prompts
-│   └── sessions/*.meta.json           # Session metadata
-├── .claudian/                         # Legacy Claudian data, read-only migration
-└── .obsidian/plugins/claudian-plus/   # main.js, manifest.json, styles.css
+│   ├── claudian-plus-settings.json    # Shared settings & per-provider configs
+│   ├── sessions/*.meta.json           # Session metadata & persisted widget UI state
+│   └── archived-legacy/               # Non-destructive archive of migrated .claudian/.claude data
+└── .obsidian/plugins/claudian-plus/   # main.js, manifest.json, styles.css, data.json
+
+~/.claudian-plus/
+├── MEMORY.md                          # Global plain-Markdown memory (max 200 lines / 6,000 chars)
+└── MEMORY.md.bak                      # Automatic backup before memory mutations
 ```
 
-- **No telemetry.** There is zero analytics code under `src/`. Data leaves your machine only through the provider CLIs you configure.
-- **Migration and updates are non-destructive.** An existing `.claudian/` directory is detected and copied, with the originals left intact; provider settings are merged, so an upgrade keeps your existing config.
+- **Zero telemetry**: No analytics or tracking code exists under `src/`. Data only leaves your machine through the CLI/agent engines you configure.
+- **Non-destructive upgrades**: Legacy `.claudian/` and `.claude/` plugin configs are migrated by copy and archived into `.claudian-plus/archived-legacy/`, and provider settings merge rather than clobber existing keys.
+
+### Obsidian Commands
+
+All 13 built-in commands register without default hotkeys so they never conflict with your existing Obsidian bindings:
+
+| Command | Purpose |
+| :--- | :--- |
+| `Open chat view` | Open or focus the Claudian Plus workspace pane |
+| `Open activity log` | Open the panel's feedback and diagnostic history drawer |
+| `New tab` | Open a new task window |
+| `New session (in current tab)` | Start a fresh conversation inside the active window |
+| `Close current tab` | Close the active task window (conversation remains saved) |
+| `Quick agent input` | Send a prompt from anywhere using the active editor selection |
+| `Inline edit with AI` | Edit selected Markdown text in place |
+| `Summarize current note` | Generate a structured summary of the active note |
+| `Suggest tags for current note` | Suggest relevant tags from the active note's content |
+| `Create MOC for topic` | Generate a Map of Content note for a chosen topic |
+| `Undo last canvas write` | Revert the latest approved Canvas modification |
+| `Check provider CLI health` | Inspect enabled provider CLIs for availability and diagnostics |
+| `Copy startup diagnostics` | Copy startup timing breakdown for troubleshooting |
 
 ---
 
-## 09 / Development
+## 06 / Development, Upstream & Community
 
 ```bash
-npm run dev                  # Build CSS + start esbuild in watch mode
-npm run typecheck            # TypeScript type check
-npm run lint                 # ESLint checks
-npm run test                 # Unit and integration tests
-npm run test:watch           # Re-run tests on change
-npm run test:coverage        # Coverage report
-npm run test:architecture    # Architecture boundary enforcement
-npm run check:performance    # Bundle size and startup performance check
+npm run dev                  # Build CSS + esbuild watch mode
+npm run typecheck            # TypeScript strict check
+npm run lint                 # ESLint (Obsidian + TypeScript rules)
+npm run test                 # 450 Jest suites + architecture/release/compliance checks
+npm run test:architecture    # AST import-graph & zero-cycle boundary gate
+npm run check:performance    # Production bundle budget & cold evaluation check
 ```
 
----
+### Upstream & Contributors
 
-## 10 / Upstream projects
-
-Claudian Plus is built on two upstream open-source projects.
+Claudian Plus stands on two upstream open-source projects:
 
 | Project | Author | License | Contribution |
 | :--- | :--- | :--- | :--- |
-| **[Claudian](https://github.com/YishenTu/claudian)** | [Yishen Tu](https://github.com/YishenTu) | MIT | Obsidian agent workspace, provider abstraction, session architecture |
+| **[Claudian](https://github.com/YishenTu/claudian)** | [Yishen Tu](https://github.com/YishenTu) | MIT | Obsidian agent workspace, provider abstraction, session model |
 | **[Codian](https://github.com/BCS1037/codian)** | [BCS1037 / BCS](https://github.com/BCS1037) | AGPL-3.0 | Live Composer, file browser actions, skills management, provider settings |
 
 *Original and Claudian-derived code is **MIT**; Codian-derived code retains **AGPL-3.0** obligations. See [LICENSE](LICENSE) and [NOTICE](NOTICE).*
 
-Community contributors, credited where the fix landed:
-
 | Contributor | Reported in | Contribution |
 | :--- | :--- | :--- |
-| **[Mofusigil](https://github.com/Mofusigil)** | [PR #5](https://github.com/wuyifan-code/Claudian-plus/pull/5) | Traced the Codex fork failure to `thread/rollback` being rejected on paginated threads, and verified the inclusive `lastTurnId` boundary against `thread_processor.rs`. Shipped in 3.1.0 as `5ac19e8e`. |
-| **[miemiecaigou](https://github.com/miemiecaigou)** | [#9](https://github.com/wuyifan-code/Claudian-plus/issues/9), [#10](https://github.com/wuyifan-code/Claudian-plus/issues/10), [#11](https://github.com/wuyifan-code/Claudian-plus/issues/11), [#12](https://github.com/wuyifan-code/Claudian-plus/issues/12), [#13](https://github.com/wuyifan-code/Claudian-plus/issues/13) | Located the caret-colour specificity conflict, the duplicate-tab and split-block causes of the scrambled history layout, the cold-start console window, and the Antigravity usage-window normalisation path. |
-
----
-
-## 11 / Community
+| **[Mofusigil](https://github.com/Mofusigil)** | [PR #5](https://github.com/wuyifan-code/Claudian-plus/pull/5) | Traced Codex fork failures to `thread/rollback` on paginated threads and verified inclusive `lastTurnId` boundaries (`3.1.0`, `5ac19e8e`) |
+| **[miemiecaigou](https://github.com/miemiecaigou)** | [#9](https://github.com/wuyifan-code/Claudian-plus/issues/9)–[#13](https://github.com/wuyifan-code/Claudian-plus/issues/13) | Identified caret-color specificity conflicts, duplicate-tab and split-block history layout issues, cold-start console flash, and Antigravity usage normalization |
 
 > **在递归中遇见更深的自己** (Discovering a deeper self within recursion)
 
-- **Issues and feature ideas:** [GitHub Issues](https://github.com/wuyifan-code/Claudian-plus/issues)
-- **WeChat Official Account:** 「递归识海」
-- **Articles and updates:** [Follow 递归识海](https://mp.weixin.qq.com/s/m2AVQl2PdXERGmIrx4jiuA)
+- **Issues & ideas:** [GitHub Issues](https://github.com/wuyifan-code/Claudian-plus/issues)
+- **WeChat Official Account:** 「递归识海」 · [Follow 递归识海](https://mp.weixin.qq.com/s/m2AVQl2PdXERGmIrx4jiuA)

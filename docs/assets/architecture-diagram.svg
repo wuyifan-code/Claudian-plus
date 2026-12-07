@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="100%" height="100%" role="img" aria-labelledby="cpArchTitle cpArchDesc">
   <title id="cpArchTitle">Claudian Plus system boundaries</title>
-  <desc id="cpArchDesc">Three layers with a single dependency direction: vault context flows into a provider-neutral core runtime, which dispatches to provider adaptors. Vault context covers note and folder references, canvas and link graph, and frontmatter properties. The core runtime holds Dreaming V3, the session bus, and the vault write guard. Providers covers Codex as the default, Claude Code, and the opt-in Kimi, OpenCode, Pi, Antigravity and DeepSeek Harness adaptors.</desc>
+  <desc id="cpArchDesc">Three layers enforced by AST import-graph checks: Vault context (@note, @folder, Canvas, frontmatter properties) feeds a provider-neutral core runtime (Global MEMORY.md via claudian-memory fences, Session Bus &amp; Feedback Bus, Obsidian Tool Kernel &amp; Diff Guard), which dispatches through capabilities to Codex, Claude Code, Antigravity, DeepSeek Harness, Kimi, OpenCode, and Pi.</desc>
   <defs>
     <style>
       .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans", sans-serif; }
@@ -12,24 +12,24 @@
 
   <!-- Header -->
   <text x="64" y="56" class="mono" font-size="18" font-weight="600" fill="#C85023" letter-spacing="1.1">SYSTEM BOUNDARIES</text>
-  <text x="64" y="92" class="sans" font-size="28" font-weight="700" fill="#1C1B19" letter-spacing="-0.4">Three layers, one dependency direction</text>
-  <text x="1136" y="56" class="mono" font-size="18" font-weight="600" fill="#8C857B" text-anchor="end">AGENTS.md</text>
+  <text x="64" y="92" class="sans" font-size="28" font-weight="700" fill="#1C1B19" letter-spacing="-0.4">Three layers, AST-enforced one-way dependencies</text>
+  <text x="1136" y="56" class="mono" font-size="18" font-weight="600" fill="#8C857B" text-anchor="end">ZERO CYCLES</text>
 
-  <!-- Layer 01: Vault context -->
+  <!-- Layer 01: Vault & UI -->
   <g transform="translate(64, 124)">
     <rect x="0" y="0" width="341" height="288" rx="10" fill="#F4EFE6" stroke="#E2DBD0" stroke-width="1" />
     <text x="20" y="32" class="mono" font-size="18" font-weight="600" fill="#C85023">01</text>
-    <text x="20" y="64" class="sans" font-size="20" font-weight="700" fill="#1C1B19">Vault context</text>
+    <text x="20" y="64" class="sans" font-size="20" font-weight="700" fill="#1C1B19">Vault &amp; UI surface</text>
     <line x1="20" y1="82" x2="321" y2="82" stroke="#E2DBD0" stroke-width="1" />
 
     <text x="20" y="112" class="mono" font-size="18" font-weight="600" fill="#1C1B19">@note · @folder</text>
-    <text x="20" y="136" class="sans" font-size="18" fill="#736D64">Notes, folders, drag-and-drop</text>
+    <text x="20" y="136" class="sans" font-size="18" fill="#736D64">Ambient pane, drag-and-drop</text>
 
     <text x="20" y="174" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Canvas &amp; graph</text>
-    <text x="20" y="198" class="sans" font-size="18" fill="#736D64">Neighbour suggestions from links</text>
+    <text x="20" y="198" class="sans" font-size="18" fill="#736D64">Link neighbors &amp; properties</text>
 
-    <text x="20" y="236" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Properties</text>
-    <text x="20" y="260" class="sans" font-size="18" fill="#736D64">Frontmatter queries, no plugins</text>
+    <text x="20" y="236" class="mono" font-size="18" font-weight="600" fill="#1C1B19">claudian-ui DOM</text>
+    <text x="20" y="260" class="sans" font-size="18" fill="#736D64">54 widgets in chat &amp; notes</text>
   </g>
 
   <!-- Dependency arrow 1 -->
@@ -42,17 +42,17 @@
   <g transform="translate(429, 124)">
     <rect x="0" y="0" width="341" height="288" rx="10" fill="#F4EFE6" stroke="#D9D0C3" stroke-width="1.4" />
     <text x="20" y="32" class="mono" font-size="18" font-weight="600" fill="#9C3A16">02</text>
-    <text x="20" y="64" class="sans" font-size="20" font-weight="700" fill="#1C1B19">Core runtime</text>
+    <text x="20" y="64" class="sans" font-size="20" font-weight="700" fill="#1C1B19">Provider-neutral core</text>
     <line x1="20" y1="82" x2="321" y2="82" stroke="#E2DBD0" stroke-width="1" />
 
-    <text x="20" y="112" class="mono" font-size="18" font-weight="700" fill="#9C3A16">Dreaming V3</text>
-    <text x="20" y="136" class="sans" font-size="18" fill="#736D64">Transcripts distilled into memory</text>
+    <text x="20" y="112" class="mono" font-size="18" font-weight="700" fill="#9C3A16">Global MEMORY.md</text>
+    <text x="20" y="136" class="sans" font-size="18" fill="#736D64">claudian-memory fences + undo</text>
 
-    <text x="20" y="174" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Session bus</text>
-    <text x="20" y="198" class="sans" font-size="18" fill="#736D64">Search, restore, fork and rewind</text>
+    <text x="20" y="174" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Session &amp; Feedback</text>
+    <text x="20" y="198" class="sans" font-size="18" fill="#736D64">Window chip, activity log, retry</text>
 
-    <text x="20" y="236" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Vault guard</text>
-    <text x="20" y="260" class="sans" font-size="18" fill="#736D64">Diff preview and in-session undo</text>
+    <text x="20" y="236" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Tool &amp; Sandbox kernel</text>
+    <text x="20" y="260" class="sans" font-size="18" fill="#736D64">3-tier sandbox, CLI status cards</text>
   </g>
 
   <!-- Dependency arrow 2 -->
@@ -68,13 +68,13 @@
     <text x="20" y="64" class="sans" font-size="20" font-weight="700" fill="#1C1B19">Providers</text>
     <line x1="20" y1="82" x2="321" y2="82" stroke="#E2DBD0" stroke-width="1" />
 
-    <text x="20" y="112" class="mono" font-size="18" font-weight="700" fill="#9C3A16">Codex</text>
-    <text x="20" y="136" class="sans" font-size="18" fill="#736D64">Default provider, gpt-5.6-sol</text>
+    <text x="20" y="112" class="mono" font-size="18" font-weight="700" fill="#9C3A16">Codex CLI</text>
+    <text x="20" y="136" class="sans" font-size="18" fill="#736D64">Default · app-server · gpt-5.6-sol</text>
 
     <text x="20" y="174" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Claude Code</text>
-    <text x="20" y="198" class="sans" font-size="18" fill="#736D64">Thinking chains, session replay</text>
+    <text x="20" y="198" class="sans" font-size="18" fill="#736D64">Agent SDK · rewind · fork · MCP</text>
 
-    <text x="20" y="236" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Opt-in providers</text>
+    <text x="20" y="236" class="mono" font-size="18" font-weight="600" fill="#1C1B19">Opt-in engines</text>
     <text x="20" y="258" class="sans" font-size="18" fill="#736D64">Kimi, OpenCode, Pi, Antigravity,</text>
     <text x="20" y="280" class="sans" font-size="18" fill="#736D64">DeepSeek Harness</text>
   </g>
