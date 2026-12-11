@@ -24,6 +24,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Obsidian Community Review Lint
+        run: npm run lint:review
+
   typecheck:
     runs-on: ubuntu-latest
     steps:

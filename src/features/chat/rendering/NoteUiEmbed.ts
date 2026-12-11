@@ -28,7 +28,7 @@ import {
   noteUiBlockKeyPrefix,
   UI_EMBED_LANGUAGES,
 } from './ui/noteFence';
-import { loadNoteUiState, saveNoteUiState } from './ui/noteUiStatePersistence';
+import { loadNoteUiState, NoteUiStatePersistence } from './ui/noteUiStatePersistence';
 import { parseUiProgramCached } from './ui/parser';
 import { collectUiProgramText, reserveEmbedHeight } from './ui/reservation';
 import { UiStateStore } from './ui/stateStore';
@@ -120,8 +120,9 @@ export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
   const store = new UiStateStore();
   /** Refcount the shared state while a note block is mounted in any pane. */
   const persistedBlocks = new Map<string, number>();
+  const persistence = new NoteUiStatePersistence(app, (key) => store.scopeEntries(key));
   const stopSaving = store.subscribe((key) => {
-    if (persistedBlocks.has(key)) saveNoteUiState(app, key, store.scopeEntries(key));
+    if (persistedBlocks.has(key)) persistence.schedule(key);
   });
   const retainState = (key: string): void => {
     const count = persistedBlocks.get(key) ?? 0;
@@ -138,6 +139,7 @@ export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
     if (count > 1) {
       persistedBlocks.set(key, count - 1);
     } else {
+      persistence.flushKey(key);
       persistedBlocks.delete(key);
       store.clearScope(key);
     }
@@ -321,6 +323,7 @@ export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
 
   return {
     dispose: (): void => {
+      persistence.dispose();
       stopSaving();
       persistedBlocks.clear();
       for (const container of [...mounted.keys()]) disposeUiBlock(container);

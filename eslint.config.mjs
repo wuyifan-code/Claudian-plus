@@ -13,37 +13,52 @@ const jestRecommended = jestPlugin.configs['flat/recommended'];
 const tsconfigRootDir = dirname(fileURLToPath(import.meta.url));
 const obsidianRuleSeverity = 'warn';
 
+const obsidianReviewErrors = {
+  'obsidianmd/detach-leaves': 'error',
+  'obsidianmd/no-forbidden-elements': 'error',
+  'obsidianmd/no-plugin-as-component': 'error',
+  'obsidianmd/no-sample-code': 'error',
+  'obsidianmd/no-static-styles-assignment': 'error',
+  'obsidianmd/no-unsupported-api': 'error',
+  'obsidianmd/no-view-references-in-plugin': 'error',
+  'obsidianmd/platform': 'error',
+  'obsidianmd/regex-lookbehind': 'error',
+  'obsidianmd/sample-names': 'error',
+  'obsidianmd/settings-tab/no-manual-html-headings': 'error',
+  'obsidianmd/settings-tab/no-problematic-settings-headings': 'error',
+};
+
+const obsidianBaseErrors = {
+  'obsidianmd/detach-leaves': 'error',
+  'obsidianmd/no-forbidden-elements': 'error',
+  'obsidianmd/no-sample-code': 'error',
+  'obsidianmd/no-static-styles-assignment': 'error',
+  'obsidianmd/platform': 'error',
+  'obsidianmd/regex-lookbehind': 'error',
+  'obsidianmd/sample-names': 'error',
+  'obsidianmd/settings-tab/no-manual-html-headings': 'error',
+  'obsidianmd/settings-tab/no-problematic-settings-headings': 'error',
+  'no-eval': 'error',
+  'no-implied-eval': 'error',
+};
+
 const stagedObsidianRules = {
   'obsidianmd/commands/no-command-in-command-id': obsidianRuleSeverity,
   'obsidianmd/commands/no-command-in-command-name': obsidianRuleSeverity,
   'obsidianmd/commands/no-default-hotkeys': obsidianRuleSeverity,
   'obsidianmd/commands/no-plugin-id-in-command-id': obsidianRuleSeverity,
   'obsidianmd/commands/no-plugin-name-in-command-name': obsidianRuleSeverity,
-  'obsidianmd/detach-leaves': obsidianRuleSeverity,
   'obsidianmd/editor-drop-paste': obsidianRuleSeverity,
   'obsidianmd/hardcoded-config-path': obsidianRuleSeverity,
-  'obsidianmd/no-forbidden-elements': obsidianRuleSeverity,
   'obsidianmd/no-global-this': obsidianRuleSeverity,
-  'obsidianmd/no-plugin-as-component': obsidianRuleSeverity,
-  'obsidianmd/no-sample-code': obsidianRuleSeverity,
-  // The community review runs this rule at error level; keep local CI equal so
-  // a release cannot ship a flagged static style assignment.
-  'obsidianmd/no-static-styles-assignment': 'error',
   'obsidianmd/no-tfile-tfolder-cast': obsidianRuleSeverity,
-  'obsidianmd/no-unsupported-api': obsidianRuleSeverity,
-  'obsidianmd/no-view-references-in-plugin': obsidianRuleSeverity,
   'obsidianmd/object-assign': obsidianRuleSeverity,
-  'obsidianmd/platform': obsidianRuleSeverity,
   'obsidianmd/prefer-abstract-input-suggest': obsidianRuleSeverity,
   'obsidianmd/prefer-active-doc': obsidianRuleSeverity,
   'obsidianmd/prefer-file-manager-trash-file': obsidianRuleSeverity,
   'obsidianmd/prefer-get-language': obsidianRuleSeverity,
   'obsidianmd/prefer-instanceof': obsidianRuleSeverity,
   'obsidianmd/prefer-window-timers': obsidianRuleSeverity,
-  'obsidianmd/regex-lookbehind': obsidianRuleSeverity,
-  'obsidianmd/sample-names': obsidianRuleSeverity,
-  'obsidianmd/settings-tab/no-manual-html-headings': obsidianRuleSeverity,
-  'obsidianmd/settings-tab/no-problematic-settings-headings': obsidianRuleSeverity,
   'obsidianmd/ui/sentence-case': [
     obsidianRuleSeverity,
     {
@@ -55,6 +70,7 @@ const stagedObsidianRules = {
     },
   ],
   'obsidianmd/vault/iterate': obsidianRuleSeverity,
+  ...obsidianReviewErrors,
 };
 
 export default defineConfig([
@@ -64,8 +80,6 @@ export default defineConfig([
       'node_modules/**',
       'coverage/**',
       'main.js',
-      // Vendored engine code, copied as-is; see src/utils/textLayout/NOTICE.md.
-      'src/utils/textLayout/vendor/**',
     ],
   },
   js.configs.recommended,
@@ -116,18 +130,48 @@ export default defineConfig([
     rules: {
       ...stagedObsidianRules,
       'obsidianmd/prefer-create-el': 'error',
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      '@typescript-eslint/no-base-to-string': 'error',
       '@typescript-eslint/no-duplicate-type-constituents': 'error',
       '@typescript-eslint/no-redundant-type-constituents': 'error',
       '@typescript-eslint/no-floating-promises': [
         'error',
         { checkThenables: true, ignoreVoid: true, ignoreIIFE: true },
       ],
+      '@typescript-eslint/no-implied-eval': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/no-unsafe-argument': 'error',
       '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      '@typescript-eslint/restrict-template-expressions': 'error',
       '@typescript-eslint/unbound-method': 'error',
+    },
+  },
+  {
+    files: ['src/utils/textLayout/vendor/*.js'],
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
+    languageOptions: {
+      globals: {
+        OffscreenCanvas: 'readonly',
+        activeDocument: 'readonly',
+        createEl: 'readonly',
+        createSpan: 'readonly',
+        document: 'readonly',
+        performance: 'readonly',
+      },
+    },
+    plugins: {
+      obsidianmd,
+    },
+    rules: {
+      ...obsidianBaseErrors,
     },
   },
   {

@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Vendored from Pretext (via obsidian-pretext by wuyifan-code, MIT).
 // See ../NOTICE.md for provenance and local changes.
-// Local changes: TypeScript file extension, extensionless ESM specifiers, and
+// Local changes: extensionless ESM specifiers and
 // review-driven replacements of browser sniffing and direct style assignment.
 
 import { Platform } from 'obsidian';

@@ -4,6 +4,10 @@ const baseConfig = {
   testEnvironment: 'node',
   transform: {
     '^.+\\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.jest.json' }],
+    '[/\\\\]src[/\\\\]utils[/\\\\]textLayout[/\\\\]vendor[/\\\\].*\\.js$': [
+      'ts-jest',
+      { tsconfig: 'tsconfig.jest.json' },
+    ],
   },
   roots: ['<rootDir>/src', '<rootDir>/tests'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],

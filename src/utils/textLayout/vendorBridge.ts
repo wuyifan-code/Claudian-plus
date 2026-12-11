@@ -1,7 +1,7 @@
 /**
  * The single boundary between this plugin and the vendored Pretext code.
  *
- * The vendored files carry `@ts-nocheck`, so their exports are untyped.
+ * The vendored files remain plain JavaScript modules without type annotations.
  * Concentrating the calls here keeps one typed surface for the rest of the
  * plugin and one place to adapt if a future Pretext version changes its API.
  */

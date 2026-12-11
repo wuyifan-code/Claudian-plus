@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Vendored from Pretext (via obsidian-pretext by wuyifan-code, MIT).
 // See ../NOTICE.md for provenance and local changes.
-// Local changes: TypeScript file extension and extensionless ESM specifiers.
+// Local changes: extensionless ESM specifiers.
 
 const collapsibleWhitespaceRunRe = /[ \t\n\r\f]+/g;
 const needsWhitespaceNormalizationRe = /[\t\n\r\f]| {2,}|^ | $/;

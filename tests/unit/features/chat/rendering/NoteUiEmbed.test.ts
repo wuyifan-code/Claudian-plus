@@ -10,6 +10,7 @@ import {
   registerNoteUiEmbed,
 } from '@/features/chat/rendering/NoteUiEmbed';
 import { MAX_UI_EMBED_CHARS } from '@/features/chat/rendering/ui/noteFence';
+import { UI_STATE_FLUSH_DEBOUNCE_MS } from '@/features/chat/rendering/ui/uiStatePersistence';
 import {
   pruneDetachedUiBlocks,
   uiBlockSubscriptionCount,
@@ -215,6 +216,64 @@ describe('registerNoteUiEmbed', () => {
       .map((slider) => slider.value);
     expect(values).toEqual(['7', '9']);
     restarted.handle.dispose();
+  });
+
+  it('debounces rapid text edits into a single localStorage write', () => {
+    jest.useFakeTimers();
+    try {
+      const program = [
+        'root = Col([Input($name, "Name")])',
+        '$name = ""',
+      ].join('\n');
+      const storage = new Map<string, string>();
+      const harness = install({}, storage);
+      const el = mount(harness, program, createCtx('Notes/embed.md', 2).ctx);
+      const input = el.querySelector<HTMLInputElement>('input')!;
+
+      for (const value of ['a', 'ab', 'abc']) {
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+
+      expect(harness.app.saveLocalStorage).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(UI_STATE_FLUSH_DEBOUNCE_MS - 1);
+      expect(harness.app.saveLocalStorage).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(1);
+      expect(harness.app.saveLocalStorage).toHaveBeenCalledTimes(1);
+
+      harness.handle.dispose();
+
+      const restarted = install({}, storage);
+      const restored = mount(restarted, program, createCtx('Notes/embed.md', 2).ctx);
+      expect(restored.querySelector<HTMLInputElement>('input')!.value).toBe('abc');
+      restarted.handle.dispose();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('flushes pending debounced edits when the last note section unloads', () => {
+    jest.useFakeTimers();
+    try {
+      const storage = new Map<string, string>();
+      const first = install({}, storage);
+      const { ctx, added } = createCtx('Notes/embed.md', 2);
+      const el = mount(first, BUDGET, ctx);
+      setPeople(el, '8');
+
+      expect(first.app.saveLocalStorage).not.toHaveBeenCalled();
+      added[0]!.unload();
+      expect(first.app.saveLocalStorage).toHaveBeenCalledTimes(1);
+      first.handle.dispose();
+
+      const restarted = install({}, storage);
+      expect(getSlider(mount(restarted, BUDGET, createCtx('Notes/embed.md', 2).ctx)).value).toBe('8');
+      restarted.handle.dispose();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('bridges @ToAssistant to the chat composer', () => {

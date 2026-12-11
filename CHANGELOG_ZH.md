@@ -6,17 +6,21 @@ Claudian Plus 的发布历史，自 3.0.2 起。[Releases 页面](https://github
 
 3.0.2 之前的历史保留在 git tag 与 Releases 页面。
 
-## [3.2.9] - 2026-12-09
+## [3.2.9] - 2026-12-11
+
+### 新增
+
+- **笔记内嵌交互组件跨重启状态恢复**：嵌入在 Markdown 笔记中的 `claudian-ui` / `openui` 围栏现支持通过 Obsidian 库级本地存储（`claudian-plus:note-ui-state:v1`，按笔记路径、围栏行号与程序哈希建键，最多保留最近修改的 64 个交互块，单块上限 16 KiB）恢复控件值。同一笔记在多个分栏打开时通过 `UiBlockOptions.stateKey` 共享实时状态，写入采用 `500 ms` 防抖并在块卸载/插件退出前刷盘，`@Reset` 与重置按钮会同步清理持久记录（PR #16）。
 
 ### 修复
 
 - **Obsidian 社区目录自动审查阻断项**：移除 `src/core/context/types.ts` 中被禁止的 `eslint-disable-next-line obsidianmd/prefer-active-doc` 指令，保留 `'document'` 接口键名以避免规则在 TypeScript 接口签名上误报。
-- 清理 `3.2.8` 审查扫描报告中的代码告警：`AntigravitySettingsTab` 刷新诊断前先 `await resolveCliPathForDiagnostics()`（避免异步解析器显示 `[object Promise]`）；`CodexChatRuntime.query()` 补全 `await this.cleanupActiveInputBundles()`；清理 `ClaudeObsidianMcp` 与 `CodexObsidianTools` 中的 `Promise<unknown> | unknown` 冗余联合类型；在 `DshRemoteClient`、`evaluate.ts` 与 `codexToolNormalization.ts` 中消除 `no-base-to-string` 隐患；并将 `src/utils/textLayout/vendor/measurement.ts` 中的 `document.createElement` 改为 Obsidian `createEl('canvas')` / `createSpan()` 与 `activeDocument`。
+- 清理 `3.2.8` 审查扫描报告中的代码告警与 vendored 模块报错：`AntigravitySettingsTab` 刷新诊断前先 `await resolveCliPathForDiagnostics()`；`CodexChatRuntime.query()` 补全 `await this.cleanupActiveInputBundles()`；清理 `ClaudeObsidianMcp` 与 `CodexObsidianTools` 中的 `Promise<unknown> | unknown` 冗余联合类型；在 `DshRemoteClient`、`evaluate.ts` 与 `codexToolNormalization.ts` 中消除 `no-base-to-string` 隐患；将 `src/utils/textLayout/vendor/*.js` 恢复为纯 JS 模块并移除 `@ts-nocheck` 与外部 `unicorn/no-new-array` 禁用注释（`measurement.js` 使用 `createEl('canvas')` / `createSpan()` 与 `activeDocument`），使官方 `eslint-plugin-obsidianmd` 全库扫描保持 0 error。
 - **Linux CI（`ubuntu-latest`）测试稳定性**：在 `package.json` `devDependencies` 显式补全 `jest-environment-jsdom`；在 `DshDesktopInstall.ts` 解析 `.cmd`/`.ps1` 启动器相对路径前统一归一化反斜杠；将 `syncVault.test.ts` 临时目录构建改为 `mkdtempSync` 避免同毫秒碰撞。
 
 ### 变更
 
-- 在 `eslint.config.mjs`、`scripts/check-eslint-config.test.mjs` 与 `scripts/check-review-compliance.test.mjs` 中补齐本地守卫门禁：禁止在 `src/**/*.ts` 禁用社区限制规则，并强制拦截未使用禁用注释、浮动 Promise 与冗余联合类型。
+- 对齐社区审查标准加固门禁：在 `eslint.config.mjs` 移除对 `vendor` 的 ESLint 忽略，将 12 条核心 `obsidianmd/*` 规则与类型检查 `no-unsafe-*` 升级为 `error`；新增 `npm run lint:review`（`scripts/check-obsidian-review.mjs`）直接运行官方 `recommendedWithLocalesEn` 检查，并在 `.github/workflows/ci.yml` 与 `.github/workflows/release.yml` 补齐发布前全量门禁。
 - 在 `README.md` 与 `README_ZH.md` 中补充了外部链接域名（`github.com`、`mp.weixin.qq.com`）的显式披露说明。
 
 ### 安全

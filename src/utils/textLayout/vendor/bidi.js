@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Vendored from Pretext (via obsidian-pretext by wuyifan-code, MIT).
 // See ../NOTICE.md for provenance and local changes.
-// Local changes: TypeScript file extension and extensionless ESM specifiers.
+// Local changes: extensionless ESM specifiers.
 
 // Simplified bidi metadata helper for the rich prepareWithSegments() path,
 // forked from pdf.js via Sebastian's text-layout. It classifies characters
@@ -68,7 +67,6 @@ function computeBidiLevels(str) {
     const len = str.length;
     if (len === 0)
         return null;
-    // eslint-disable-next-line unicorn/no-new-array -- Preallocate a dense array whose length is known, then fill it by index.
     const types = new Array(len);
     let numBidi = 0;
     for (let i = 0; i < len; i++) {

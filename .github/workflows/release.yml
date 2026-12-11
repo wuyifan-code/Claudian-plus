@@ -32,6 +32,9 @@ jobs:
       - name: Validate release version
         run: node scripts/check-release-version.mjs "${{ github.ref_name }}"
 
+      - name: Pre-release quality and community-review gates
+        run: npm run typecheck && npm run lint && npm run lint:review && npm run test
+
       - name: Build
         run: npm run build && npm run check:performance
 

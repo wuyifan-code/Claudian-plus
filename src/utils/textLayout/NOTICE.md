@@ -12,16 +12,16 @@
 
 Local changes, applied when copying:
 
-1. File extension `.js` → `.ts`.
-2. ESM specifiers rewritten from `'./x.js'` to `'./x'`.
-3. `// @ts-nocheck` header; the code is vendored as-is and is not re-typed.
-   `eslint.config.mjs` ignores `src/utils/textLayout/vendor/**`.
-4. One header comment naming this notice.
-5. Community-directory review compliance: `measurement.ts` uses Obsidian's
+1. ESM specifiers rewritten from `'./x.js'` to `'./x'`.
+2. Kept as `.js` modules (no `// @ts-nocheck` `.ts` wrapper) so type-aware
+   community-review ESLint rules do not flag untyped internals as `any`, and
+   `eslint.config.mjs` lints `src/utils/textLayout/vendor/*.js` directly.
+3. One header comment naming this notice.
+4. Community-directory review compliance: `measurement.js` uses Obsidian's
    `Platform.isSafari` instead of `navigator.userAgent`, uses `activeDocument`,
    creates offscreen DOM elements via `createEl`/`createSpan`, and sets styles
-   through `setCssProps`; `bidi.ts` documents its lint directive. Behaviour on
-   every Obsidian target is unchanged.
+   through `setCssProps`; `bidi.js` removes the external `unicorn/no-new-array`
+   suppression comment. Behaviour on every Obsidian target is unchanged.
 
 Do not edit vendored files for other reasons. Adapt instead in
 `../vendorBridge.ts`, which is the only module that calls into them and the

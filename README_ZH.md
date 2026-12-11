@@ -20,7 +20,7 @@
 
 **Claudian Plus** 把七家本地编码 Agent 装进 Obsidian 桌面端侧边栏——默认使用 **Codex**，同时支持 **Claude Code**、**Antigravity (Gemini)**、**DeepSeek Harness**、**Kimi**、**OpenCode** 与 **Pi**，共用同一套会话模型、原生交互界面渲染器与本地优先的安全边界。
 
-> **最新版本（`3.2.9`）**：消除 `3.2.8` Obsidian 社区目录自动审核阻断项与相关代码告警；修复 Linux CI 测试失败（补全 `jest-environment-jsdom` 依赖、POSIX 下 `.cmd` 路径解析及 `syncVault` 临时目录隔离）并升级 `@hono/node-server`（`>=2.1.6`）；继承 `3.2.8` 全部七家 CLI 状态卡、分段容量控制、10 语设置重构与零循环 AST 架构门禁。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
+> **最新版本（`3.2.9`）**：消除 `3.2.8` Obsidian 社区目录自动审核阻断项与相关代码告警（并补齐官方 `recommendedWithLocalesEn` 同等级全库门禁与发版闸门），新增笔记内嵌交互控件跨重启本地状态恢复，修复 Linux CI 测试失败（`jest-environment-jsdom` 依赖、POSIX 下 `.cmd` 路径解析及 `syncVault` 临时目录隔离）并升级 `@hono/node-server`（`>=2.1.6`）；继承 `3.2.8` 全部七家 CLI 状态卡、分段容量控制、10 语设置重构与零循环 AST 架构门禁。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
 
 ---
 

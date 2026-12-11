@@ -20,7 +20,7 @@
 
 **Claudian Plus** embeds seven local coding agents into your Obsidian desktop sidebar — **Codex** by default, alongside **Claude Code**, **Antigravity (Gemini)**, **DeepSeek Harness**, **Kimi**, **OpenCode**, and **Pi** — all sharing one session model, one interactive UI renderer, and one local-first security boundary.
 
-> **Latest (`3.2.9`)**: Clears the `3.2.8` Obsidian Community Directory automated review blocker and warnings, fixes Linux CI test failures (`jest-environment-jsdom` + POSIX `.cmd` shim resolution + `syncVault` fixture isolation), upgrades `@hono/node-server` (`>=2.1.6`), and ships unified CLI status cards, segmented context bar, 10-locale settings, and AST-enforced zero-cycle architecture from `3.2.8`. [Changelog](CHANGELOG.md) · [All releases](https://github.com/wuyifan-code/Claudian-plus/releases)
+> **Latest (`3.2.9`)**: Clears the `3.2.8` Obsidian Community Directory automated review blocker and warnings (plus full `recommendedWithLocalesEn` error parity and release gates), adds vault-local embedded note widget state restoration across Obsidian restarts, fixes Linux CI test failures (`jest-environment-jsdom` + POSIX `.cmd` shim resolution + `syncVault` fixture isolation), and upgrades `@hono/node-server` (`>=2.1.6`), building on `3.2.8`'s unified CLI status cards, segmented context bar, 10-locale settings, and AST-enforced zero-cycle architecture. [Changelog](CHANGELOG.md) · [All releases](https://github.com/wuyifan-code/Claudian-plus/releases)
 
 ---
 
