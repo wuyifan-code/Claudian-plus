@@ -6,6 +6,23 @@ English | [简体中文](CHANGELOG_ZH.md)
 
 Releases before 3.0.2 live in the git tags and the Releases page.
 
+## [3.2.9] - 2026-12-09
+
+### Fixed
+
+- **Obsidian community directory automated review blocker**: removed the prohibited `eslint-disable-next-line obsidianmd/prefer-active-doc` directive in `src/core/context/types.ts` and kept the `AmbientContextSnapshot` `'document'` key literal so `obsidianmd/prefer-active-doc` never misfires on the TypeScript interface property signature.
+- Resolved `3.2.8` review warnings across source modules: awaited `resolveCliPathForDiagnostics()` before rendering `AntigravitySettingsTab` diagnostics (fixing a potential `[object Promise]` render and `@typescript-eslint/no-base-to-string` / `restrict-template-expressions` errors), awaited `cleanupActiveInputBundles()` in `CodexChatRuntime.query()` (`@typescript-eslint/no-floating-promises`), removed redundant `Promise<unknown> | unknown` unions in `ClaudeObsidianMcp` and `CodexObsidianTools`, decoded `RawData` safely in `DshRemoteClient`, used safe stringification in `evaluate.ts` and `codexToolNormalization.ts`, and updated `src/utils/textLayout/vendor/measurement.ts` to use Obsidian's `createEl('canvas')` / `createSpan()` helpers and `activeDocument`.
+- **Cross-platform CI stability (`ubuntu-latest`)**: declared `jest-environment-jsdom` in `package.json` `devDependencies` (fixing clean `npm ci` runs), normalized backslashes when resolving Windows `.cmd`/`.ps1` desktop launcher shims in `DshDesktopInstall.ts`, and switched `syncVault.test.ts` temporary fixtures from `Date.now()` to `mkdtempSync`.
+
+### Changed
+
+- Hardened `eslint.config.mjs`, `scripts/check-eslint-config.test.mjs`, and `scripts/check-review-compliance.test.mjs` to reject forbidden `eslint-disable` directives, unused disable directives, floating promises, and redundant type constituents locally before release.
+- Added explicit external link disclosure (`github.com`, `mp.weixin.qq.com`) to `README.md` and `README_ZH.md`.
+
+### Security
+
+- Updated `@hono/node-server` via `package.json` `overrides` to `>=2.1.6` (`2.1.11`) to resolve advisory `GHSA-jpvv-r467-5p4w`.
+
 ## [3.2.8] - 2026-12-07
 
 ### Added

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 580" width="1200" height="580" role="img" aria-labelledby="arch-title arch-desc">
-  <title id="arch-title">Claudian Plus v3.2.8 — Layered Architecture Blueprint</title>
+  <title id="arch-title">Claudian Plus v3.2.9 — Layered Architecture Blueprint</title>
   <desc id="arch-desc">Four-tier architectural schematic of Claudian Plus: Surface (Sidebar Chat, Inline Edit, 54 DOM Widgets, 13 Commands), Core Contracts (ProviderRegistry, Session Bus, 3-Tier Sandbox, Feedback Bus), Provider Adaptors (Codex CLI Default, Claude Code Enabled, and 5 Opt-in Adaptors), and Local Persistence (~/.claudian-plus/MEMORY.md, Vault Sessions, Zero Cloud Telemetry).</desc>
 
   <defs>

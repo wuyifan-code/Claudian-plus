@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 580" width="1200" height="580" role="img" aria-labelledby="arch-zh-title arch-zh-desc">
-  <title id="arch-zh-title">Claudian Plus v3.2.8 — 四层插件架构蓝图</title>
-  <desc id="arch-zh-desc">Claudian Plus v3.2.8 分层建筑排版架构图：界面宿主层（侧边栏对话、行内编辑、54 个交互组件、13 个命令）、核心契约层（ProviderRegistry、Session 总线、三档沙盒、Feedback 总线）、引擎适配层（Codex CLI 默认、Claude Code 已启用及 5 项按需适配器）与本地持久化层（MEMORY.md、会话元数据、零云端遥测）。</desc>
+  <title id="arch-zh-title">Claudian Plus v3.2.9 — 四层插件架构蓝图</title>
+  <desc id="arch-zh-desc">Claudian Plus v3.2.9 分层建筑排版架构图：界面宿主层（侧边栏对话、行内编辑、54 个交互组件、13 个命令）、核心契约层（ProviderRegistry、Session 总线、三档沙盒、Feedback 总线）、引擎适配层（Codex CLI 默认、Claude Code 已启用及 5 项按需适配器）与本地持久化层（MEMORY.md、会话元数据、零云端遥测）。</desc>
 
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">

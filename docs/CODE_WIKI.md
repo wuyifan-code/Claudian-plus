@@ -1,7 +1,7 @@
 # Claudian Plus Code Wiki
 
 > 本文档对 Claudian Plus 仓库进行结构化梳理，覆盖整体架构、模块职责、关键类型/类/函数、依赖关系以及构建运行方式。
-> 仓库版本：`3.2.8`（见 [package.json](../package.json) / [manifest.json](../manifest.json)）。
+> 仓库版本：`3.2.9`（见 [package.json](../package.json) / [manifest.json](../manifest.json)）。
 
 ---
 
@@ -201,7 +201,7 @@ export function registerBuiltInProviders(): void {
 - 契约：[`docs/ux/contract.md`](ux/contract.md)
 - 路线图：[`docs/ux/roadmap.md`](ux/roadmap.md)
 - 基线：[`docs/ux/baseline.md`](ux/baseline.md)
-- 当前版本卡：[`docs/ux/releases/3.2.9.md`](ux/releases/3.2.9.md)（上一版 [`3.2.8.md`](ux/releases/3.2.8.md) 已于 2026-12-07 发布）
+- 当前版本卡：[`docs/ux/releases/3.2.10.md`](ux/releases/3.2.10.md)（上一版 [`3.2.9.md`](ux/releases/3.2.9.md) 已于 2026-12-09 发布）
 
 ---
 

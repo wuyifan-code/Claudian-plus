@@ -20,7 +20,7 @@
 
 **Claudian Plus** embeds seven local coding agents into your Obsidian desktop sidebar — **Codex** by default, alongside **Claude Code**, **Antigravity (Gemini)**, **DeepSeek Harness**, **Kimi**, **OpenCode**, and **Pi** — all sharing one session model, one interactive UI renderer, and one local-first security boundary.
 
-> **Latest (`3.2.8`)**: Unified CLI installation status cards across all seven providers, keyboard-accessible segmented context capacity bar, 10-locale settings modularization, `deviceSettingsKey` startup ordering and DSH Desktop ASAR/reasoning/turn-correlation fixes, and AST-enforced zero-cycle architecture gates. [Changelog](CHANGELOG.md) · [All releases](https://github.com/wuyifan-code/Claudian-plus/releases)
+> **Latest (`3.2.9`)**: Clears the `3.2.8` Obsidian Community Directory automated review blocker and warnings, fixes Linux CI test failures (`jest-environment-jsdom` + POSIX `.cmd` shim resolution + `syncVault` fixture isolation), upgrades `@hono/node-server` (`>=2.1.6`), and ships unified CLI status cards, segmented context bar, 10-locale settings, and AST-enforced zero-cycle architecture from `3.2.8`. [Changelog](CHANGELOG.md) · [All releases](https://github.com/wuyifan-code/Claudian-plus/releases)
 
 ---
 
@@ -134,6 +134,7 @@ Agents can respond with a fenced ` ```claudian-ui ` (or `openui`) program that r
 ```
 
 - **Zero telemetry**: No analytics or tracking code exists under `src/`. Data only leaves your machine through the CLI/agent engines you configure.
+- **External links disclosure**: The plugin issues no background HTTP calls to third-party servers. Optional reference links shown in Settings (`github.com`, `mp.weixin.qq.com`) open in your browser only when explicitly clicked.
 - **Non-destructive upgrades**: Legacy `.claudian/` and `.claude/` plugin configs are migrated by copy and archived into `.claudian-plus/archived-legacy/`, and provider settings merge rather than clobber existing keys.
 
 ### Obsidian Commands

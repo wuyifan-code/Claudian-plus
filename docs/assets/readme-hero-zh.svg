@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-labelledby="hero-zh-title hero-zh-desc">
-  <title id="hero-zh-title">Claudian Plus v3.2.8 — Obsidian 多引擎本地工作台</title>
-  <desc id="hero-zh-desc">Claudian Plus v3.2.8 暖白纸感建筑排版总览：默认 Codex CLI（gpt-5.6-sol）与已启用 Claude Code，另支持 Antigravity、DeepSeek Harness、Kimi、OpenCode、Pi 五项按需引擎；内置 54 个交互组件、三档本地沙盒、~/.claudian-plus/MEMORY.md 全局记忆、13 个命令、450 个测试套件与零云端遥测。</desc>
+  <title id="hero-zh-title">Claudian Plus v3.2.9 — Obsidian 多引擎本地工作台</title>
+  <desc id="hero-zh-desc">Claudian Plus v3.2.9 暖白纸感建筑排版总览：默认 Codex CLI（gpt-5.6-sol）与已启用 Claude Code，另支持 Antigravity、DeepSeek Harness、Kimi、OpenCode、Pi 五项按需引擎；内置 54 个交互组件、三档本地沙盒、~/.claudian-plus/MEMORY.md 全局记忆、13 个命令、450 个测试套件与零云端遥测。</desc>
 
   <rect width="1200" height="540" rx="14" fill="#FBFBF9"/>
 
@@ -49,7 +49,7 @@
   <text x="80" y="70" font-family="'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif" font-size="18" font-weight="600" letter-spacing="1.5" fill="#7A766E">OBSIDIAN 桌面端  ·  本地优先多引擎工作台</text>
 
   <rect x="866" y="44" width="278" height="38" rx="6" fill="#F6F4EF" stroke="#DFDCD4" stroke-width="1"/>
-  <text x="886" y="69" font-family="'Cascadia Mono', Consolas, 'SF Mono', monospace" font-size="18" font-weight="700" fill="#C96442">v3.2.8</text>
+  <text x="886" y="69" font-family="'Cascadia Mono', Consolas, 'SF Mono', monospace" font-size="18" font-weight="700" fill="#C96442">v3.2.9</text>
   <line x1="970" y1="53" x2="970" y2="73" stroke="#D8D4CA" stroke-width="1"/>
   <text x="990" y="69" font-family="'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif" font-size="18" font-weight="600" fill="#5C5A55">零云端遥测</text>
 

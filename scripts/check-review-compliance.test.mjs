@@ -1,9 +1,37 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import test from 'node:test';
 
-const vendorDir = join(process.cwd(), 'src', 'utils', 'textLayout', 'vendor');
+const srcDir = join(process.cwd(), 'src');
+const vendorDir = join(srcDir, 'utils', 'textLayout', 'vendor');
+
+const RESTRICTED_DISABLE_PATTERNS = [
+  /(?:^|[\s,])obsidianmd\//,
+  /(?:^|[\s,])no-console(?=$|[\s,])/,
+  /(?:^|[\s,])no-restricted-globals(?=$|[\s,])/,
+  /(?:^|[\s,])@typescript-eslint\/no-restricted-imports(?=$|[\s,])/,
+  /(?:^|[\s,])no-alert(?=$|[\s,])/,
+  /(?:^|[\s,])@typescript-eslint\/no-deprecated(?=$|[\s,])/,
+  /(?:^|[\s,])@typescript-eslint\/no-explicit-any(?=$|[\s,])/,
+  /(?:^|[\s,])@microsoft\/sdl\/no-document-write(?=$|[\s,])/,
+  /(?:^|[\s,])no-eval(?=$|[\s,])/,
+  /(?:^|[\s,])@microsoft\/sdl\/no-inner-html(?=$|[\s,])/,
+];
+
+function walkTsFiles(dir) {
+  const entries = readdirSync(dir);
+  const files = [];
+  for (const name of entries) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      files.push(...walkTsFiles(full));
+    } else if (name.endsWith('.ts')) {
+      files.push({ rel: relative(process.cwd(), full), source: readFileSync(full, 'utf8') });
+    }
+  }
+  return files;
+}
 
 function vendorSources() {
   return readdirSync(vendorDir)
@@ -11,12 +39,41 @@ function vendorSources() {
     .map((name) => ({ name, source: readFileSync(join(vendorDir, name), 'utf8') }));
 }
 
+test('source files do not disable Obsidian-restricted ESLint rules', () => {
+  for (const { rel, source } of walkTsFiles(srcDir)) {
+    const lines = source.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const match = lines[i].match(/eslint-disable(?:-next-line|-line)?(?:\s+(.+?))?\s*(?:\*\/\s*)?$/);
+      if (!match || !lines[i].includes('eslint-disable')) continue;
+      const body = (match[1] ?? '').replace(/\s*\*\/\s*$/, '').replace(/\s+--\s+.*$/, '').trim();
+      assert.ok(body.length > 0, `${rel}:${i + 1} uses an unlimited eslint-disable directive`);
+      for (const pattern of RESTRICTED_DISABLE_PATTERNS) {
+        assert.doesNotMatch(
+          body,
+          pattern,
+          `${rel}:${i + 1} disables an Obsidian community-review restricted rule (${body})`,
+        );
+      }
+    }
+  }
+});
+
 test('vendored layout code does not sniff the browser with navigator', () => {
   for (const { name, source } of vendorSources()) {
     assert.doesNotMatch(
       source,
       /\bnavigator\s*\.\s*(?:userAgent|vendor)\b/,
       `${name} must use Obsidian's Platform API instead of navigator`,
+    );
+  }
+});
+
+test('vendored layout code uses Obsidian DOM helpers instead of document.createElement', () => {
+  for (const { name, source } of vendorSources()) {
+    assert.doesNotMatch(
+      source,
+      /\bdocument\s*\.\s*createElement\s*\(/,
+      `${name} must use createEl/createSpan helpers instead of document.createElement`,
     );
   }
 });

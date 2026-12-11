@@ -88,7 +88,7 @@ async function inspectRoot(root: string, platform: NodeJS.Platform): Promise<Dsh
 function rootFromShim(text: string, shimPath: string): string | null {
   const match = text.match(/"?([^"\r\n]*DeepSeek Harness\.exe)"?/i);
   if (!match) return null;
-  const relative = match[1].replace(/%~dp0[\\/]?/gi, '').replace(/\$PSScriptRoot[\\/]?/gi, '');
+  const relative = match[1].replace(/%~dp0[\\/]?/gi, '').replace(/\$PSScriptRoot[\\/]?/gi, '').replace(/\\/g, '/');
   const executable = resolve(dirname(shimPath), relative);
   return dirname(executable);
 }

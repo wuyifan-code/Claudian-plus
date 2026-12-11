@@ -20,8 +20,8 @@ export function getMeasureContext() {
         measureContext = new OffscreenCanvas(1, 1).getContext('2d');
         return measureContext;
     }
-    if (typeof document !== 'undefined') {
-        measureContext = document.createElement('canvas').getContext('2d');
+    if (typeof createEl === 'function') {
+        measureContext = createEl('canvas').getContext('2d');
         return measureContext;
     }
     throw new Error('Text measurement requires OffscreenCanvas or a DOM canvas context.');
@@ -93,10 +93,14 @@ function getEmojiCorrection(font, fontSize) {
     ctx.font = font;
     const canvasW = ctx.measureText('\u{1F600}').width;
     correction = 0;
+    const hostDocument = typeof activeDocument !== 'undefined'
+        ? activeDocument
+        : (typeof document !== 'undefined' ? document : null);
     if (canvasW > fontSize + 0.5 &&
-        typeof document !== 'undefined' &&
-        document.body !== null) {
-        const span = document.createElement('span');
+        hostDocument !== null &&
+        hostDocument.body !== null &&
+        typeof createSpan === 'function') {
+        const span = createSpan();
         span.setCssProps({
             font,
             display: 'inline-block',
@@ -104,9 +108,9 @@ function getEmojiCorrection(font, fontSize) {
             position: 'absolute',
         });
         span.textContent = '\u{1F600}';
-        document.body.appendChild(span);
+        hostDocument.body.appendChild(span);
         const domW = span.getBoundingClientRect().width;
-        document.body.removeChild(span);
+        hostDocument.body.removeChild(span);
         if (canvasW - domW > 0.5) {
             correction = canvasW - domW;
         }

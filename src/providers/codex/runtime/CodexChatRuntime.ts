@@ -360,7 +360,7 @@ export class CodexChatRuntime implements ChatRuntime {
     await this.ensureReady();
 
     this.canceled = false;
-    this.cleanupActiveInputBundles();
+    await this.cleanupActiveInputBundles();
     this.chunkBuffer = [];
     this.chunkResolve = null;
     this.currentQueryThreadId = null;

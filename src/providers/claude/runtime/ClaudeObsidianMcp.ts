@@ -28,7 +28,7 @@ function errorResult(error: unknown) {
   };
 }
 
-async function runTool(execute: () => Promise<unknown> | unknown) {
+async function runTool(execute: () => unknown) {
   try {
     return result(await execute());
   } catch (error) {

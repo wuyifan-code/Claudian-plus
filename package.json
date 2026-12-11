@@ -1,6 +1,6 @@
 {
   "name": "claudian-plus",
-  "version": "3.2.8",
+  "version": "3.2.9",
   "description": "Claudian Plus - a Codex-first AI workspace with consciousness mechanism embedded in Obsidian",
   "main": "main.js",
   "engines": {
@@ -58,6 +58,7 @@
     "eslint-plugin-obsidianmd": "^0.4.1",
     "eslint-plugin-simple-import-sort": "^12.1.1",
     "jest": "^30.3.0",
+    "jest-environment-jsdom": "^30.3.0",
     "obsidian": "latest",
     "ts-jest": "^29.4.9",
     "typescript": "^6.0.2"
@@ -72,6 +73,7 @@
   },
   "overrides": {
     "@babel/core": "7.29.7",
+    "@hono/node-server": "^2.1.6",
     "hono": "4.13.14",
     "js-yaml": "4.2.0"
   }

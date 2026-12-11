@@ -1,11 +1,19 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
 import { ARTIFACTS, defaultTarget, syncVault } from '../../../scripts/sync-vault.js';
 
+const createdDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  createdDirs.push(dir);
+  return dir;
+}
+
 function makeFixture(): { repoRoot: string; target: string } {
-  const base = join(tmpdir(), `claudian-sync-vault-${process.pid}-${Date.now()}`);
+  const base = makeTempDir('claudian-sync-vault-');
   const repoRoot = join(base, 'vault', '.dev', 'claudian-enhanced');
   const target = join(base, 'vault', '.obsidian', 'plugins', 'claudian-plus');
   mkdirSync(repoRoot, { recursive: true });
@@ -20,6 +28,12 @@ function makeFixture(): { repoRoot: string; target: string } {
 }
 
 describe('sync-vault', () => {
+  afterEach(() => {
+    while (createdDirs.length > 0) {
+      const dir = createdDirs.pop();
+      if (dir) rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it('copies build artifacts over the previous install', () => {
     const { repoRoot, target } = makeFixture();
     const result = syncVault({ root: repoRoot, target });
@@ -42,7 +56,7 @@ describe('sync-vault', () => {
   });
 
   it('skips silently when the default vault install is absent', () => {
-    const base = join(tmpdir(), `claudian-sync-vault-skip-${process.pid}-${Date.now()}`);
+    const base = makeTempDir('claudian-sync-vault-skip-');
     const repoRoot = join(base, 'other-vault', '.dev', 'claudian-enhanced');
     mkdirSync(repoRoot, { recursive: true });
     for (const name of ARTIFACTS) {

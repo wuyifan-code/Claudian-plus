@@ -730,12 +730,16 @@ export function stringifyCodexToolOutput(value: unknown): string {
     if (textParts.length > 0) return textParts.join('');
   }
 
-  try {
-    const result = JSON.stringify(value);
-    return typeof result === 'string' ? result : String(value);
-  } catch {
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
     return String(value);
   }
+  try {
+    const result = JSON.stringify(value);
+    if (typeof result === 'string') return result;
+  } catch {
+    // Fall through cleanly on non-JSON-serializable values.
+  }
+  return typeof value === 'symbol' ? value.toString() : Object.prototype.toString.call(value);
 }
 
 export function extractCodexExecCellId(output: string): string | undefined {

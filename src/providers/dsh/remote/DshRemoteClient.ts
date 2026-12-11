@@ -2,9 +2,17 @@ import { randomUUID } from 'node:crypto';
 import type { ClientRequest } from 'node:http';
 import { request } from 'node:http';
 
+import type { RawData } from 'ws';
 import WebSocket from 'ws';
 
 import { isRecord } from '../../../utils/guards';
+
+function rawDataToString(data: RawData): string {
+  if (typeof data === 'string') return data;
+  if (Buffer.isBuffer(data)) return data.toString('utf8');
+  if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
+  return new TextDecoder().decode(data);
+}
 
 export interface DshRemoteClientOptions {
   requestTimeoutMs?: number;
@@ -92,7 +100,7 @@ export class DshRemoteClient {
       this.cancelConnecting = fail;
       signal?.addEventListener('abort', aborted, { once: true });
       socket.once('open', () => { if (settled) return; settled = true; cleanup(); resolve(); });
-      socket.on('message', (data, isBinary) => this.receive(data.toString(), isBinary));
+      socket.on('message', (data, isBinary) => this.receive(rawDataToString(data), isBinary));
       socket.on('error', () => {
         fail(new Error('DSH Remote connection failed'));
         this.lost(socket);

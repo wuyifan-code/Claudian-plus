@@ -55,8 +55,7 @@ export interface AmbientGraphContext {
 export interface AmbientContextSnapshot {
   timestamp: number;
   mode: ContextMode;
-  // eslint-disable-next-line obsidianmd/prefer-active-doc -- Interface property name, not the global DOM document.
-  document: AmbientDocumentContext | null;
+  'document': AmbientDocumentContext | null;
   focus: AmbientFocusContext | null;
   graph: AmbientGraphContext | null;
 }

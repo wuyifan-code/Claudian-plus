@@ -140,11 +140,11 @@ const FUNCTIONS: Record<string, (args: unknown[]) => unknown> = {
     return `${amount} ${amount === 1 ? singular : plural}`;
   },
   '@Join': (args) => asList(args[0]).map((item) => String(item)).join(typeof args[1] === 'string' ? args[1] : ', '),
-  '@Split': (args) => String(args[0] ?? '').split(typeof args[1] === 'string' ? args[1] : ','),
+  '@Split': (args) => toDisplayText(args[0]).split(typeof args[1] === 'string' ? args[1] : ','),
   '@Contains': (args) => {
     const haystack = args[0];
     if (Array.isArray(haystack)) return haystack.includes(args[1]);
-    if (typeof haystack === 'string') return haystack.includes(String(args[1] ?? ''));
+    if (typeof haystack === 'string') return haystack.includes(toDisplayText(args[1]));
     return false;
   },
   '@Range': (args) => {
@@ -155,8 +155,8 @@ const FUNCTIONS: Record<string, (args: unknown[]) => unknown> = {
     for (let value = start; value < end; value += step) result.push(value);
     return result;
   },
-  '@Upper': (args) => String(args[0] ?? '').toUpperCase(),
-  '@Lower': (args) => String(args[0] ?? '').toLowerCase(),
+  '@Upper': (args) => toDisplayText(args[0]).toUpperCase(),
+  '@Lower': (args) => toDisplayText(args[0]).toLowerCase(),
   '@Sort': (args) => {
     const field = typeof args[1] === 'string' ? args[1] : '';
     const direction = args[2] === 'desc' ? -1 : 1;
@@ -186,7 +186,7 @@ const FUNCTIONS: Record<string, (args: unknown[]) => unknown> = {
         case '<=':
           return compare(actual, expected) <= 0;
         case 'contains':
-          return Array.isArray(actual) ? actual.includes(expected) : String(actual ?? '').includes(String(expected ?? ''));
+          return Array.isArray(actual) ? actual.includes(expected) : toDisplayText(actual).includes(toDisplayText(expected));
         default:
           return actual === expected;
       }
@@ -326,7 +326,7 @@ export function evaluate(expr: UiExpr, scope: EvaluationScope): unknown {
       const right = evaluate(expr.right, scope);
       switch (expr.operator) {
         case '+':
-          if (typeof left === 'string' || typeof right === 'string') return `${left ?? ''}${right ?? ''}`;
+          if (typeof left === 'string' || typeof right === 'string') return `${toDisplayText(left)}${toDisplayText(right)}`;
           return asNumber(left) + asNumber(right);
         case '-':
           return asNumber(left) - asNumber(right);

@@ -101,6 +101,9 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.ts'],
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
     languageOptions: {
       parserOptions: {
         project: './tsconfig.json',
@@ -114,6 +117,11 @@ export default defineConfig([
       ...stagedObsidianRules,
       'obsidianmd/prefer-create-el': 'error',
       '@typescript-eslint/no-duplicate-type-constituents': 'error',
+      '@typescript-eslint/no-redundant-type-constituents': 'error',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { checkThenables: true, ignoreVoid: true, ignoreIIFE: true },
+      ],
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/only-throw-error': 'error',
       '@typescript-eslint/no-unsafe-argument': 'error',

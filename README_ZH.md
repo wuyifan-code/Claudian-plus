@@ -20,7 +20,7 @@
 
 **Claudian Plus** 把七家本地编码 Agent 装进 Obsidian 桌面端侧边栏——默认使用 **Codex**，同时支持 **Claude Code**、**Antigravity (Gemini)**、**DeepSeek Harness**、**Kimi**、**OpenCode** 与 **Pi**，共用同一套会话模型、原生交互界面渲染器与本地优先的安全边界。
 
-> **最新版本（`3.2.8`）**：全部七家 Provider 设置页统一接入实时 CLI 安装状态卡片；上下文容量升级为可键盘导航的分段胶囊栏；完成设置页 10 语言模块化重构；修复 `deviceSettingsKey` 启动顺序与 DSH Desktop ASAR / 按模型推理 / 早退回合关联问题；并落地零循环依赖的 AST 架构门禁。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
+> **最新版本（`3.2.9`）**：消除 `3.2.8` Obsidian 社区目录自动审核阻断项与相关代码告警；修复 Linux CI 测试失败（补全 `jest-environment-jsdom` 依赖、POSIX 下 `.cmd` 路径解析及 `syncVault` 临时目录隔离）并升级 `@hono/node-server`（`>=2.1.6`）；继承 `3.2.8` 全部七家 CLI 状态卡、分段容量控制、10 语设置重构与零循环 AST 架构门禁。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
 
 ---
 
@@ -134,6 +134,7 @@ Agent 可以用 ` ```claudian-ui `（或 `openui`）围栏输出交互界面，�
 ```
 
 - **零遥测**：`src/` 下没有任何埋点或上报代码；离开本机的数据仅经由你主动配置的 Agent CLI 发出。
+- **外部域名与链接说明**：插件自身不会在后台向第三方站点发起 HTTP 请求；设置页中的说明与项目链接（`github.com`、`mp.weixin.qq.com`）仅在你主动点击时在浏览器中打开。
 - **无损迁移与合并写盘**：旧版 `.claudian/` 与 `.claude/` 数据采用复制迁移并归档到 `.claudian-plus/archived-legacy/`；Provider 配置写入采用合并更新，不会覆盖你原有的工具配置。
 
 ### Obsidian 内置命令

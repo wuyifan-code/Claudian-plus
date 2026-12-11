@@ -552,6 +552,19 @@ describe('AntigravitySettingsTab', () => {
     expect(diagnosticsText).toContain('never launched');
   });
 
+  it('awaits promise-returning CLI resolvers instead of rendering [object Promise] in diagnostics', async () => {
+    const settings = createDefaultSettingsBag();
+    render(settings);
+
+    mockResolveFromSettings.mockResolvedValue('C:\\agy\\agy.EXE');
+    await findSetting('Refresh diagnostics').buttonComponents[0].onClickCallback?.();
+    await flushPromises();
+
+    const diagnosticsText = findDiagnosticsParagraphs().join('\n');
+    expect(diagnosticsText).toContain('C:\\agy\\agy.EXE');
+    expect(diagnosticsText).not.toContain('[object Promise]');
+  });
+
   it('shows that no startup failure has been recorded yet', () => {
     render(createDefaultSettingsBag());
 

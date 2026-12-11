@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-labelledby="hero-title hero-desc">
-  <title id="hero-title">Claudian Plus v3.2.8 — Multi-Agent Workspace for Obsidian</title>
-  <desc id="hero-desc">Editorial architectural overview of Claudian Plus v3.2.8 for Obsidian Desktop: Codex CLI default engine (gpt-5.6-sol), Claude Code enabled, and five opt-in runtimes (Antigravity, DeepSeek Harness, Kimi, OpenCode, Pi), paired with 54 DOM widgets, a 3-tier local sandbox, ~/.claudian-plus/MEMORY.md persistence, 13 commands, 450 test suites, and zero cloud telemetry.</desc>
+  <title id="hero-title">Claudian Plus v3.2.9 — Multi-Agent Workspace for Obsidian</title>
+  <desc id="hero-desc">Editorial architectural overview of Claudian Plus v3.2.9 for Obsidian Desktop: Codex CLI default engine (gpt-5.6-sol), Claude Code enabled, and five opt-in runtimes (Antigravity, DeepSeek Harness, Kimi, OpenCode, Pi), paired with 54 DOM widgets, a 3-tier local sandbox, ~/.claudian-plus/MEMORY.md persistence, 13 commands, 450 test suites, and zero cloud telemetry.</desc>
 
   <rect width="1200" height="540" rx="14" fill="#FBFBF9"/>
 
@@ -49,7 +49,7 @@
   <text x="80" y="70" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="600" letter-spacing="2" fill="#7A766E">OBSIDIAN DESKTOP  ·  LOCAL-FIRST WORKBENCH</text>
 
   <rect x="854" y="44" width="290" height="38" rx="6" fill="#F6F4EF" stroke="#DFDCD4" stroke-width="1"/>
-  <text x="874" y="69" font-family="'Cascadia Mono', Consolas, 'SF Mono', monospace" font-size="18" font-weight="700" fill="#C96442">v3.2.8</text>
+  <text x="874" y="69" font-family="'Cascadia Mono', Consolas, 'SF Mono', monospace" font-size="18" font-weight="700" fill="#C96442">v3.2.9</text>
   <line x1="956" y1="53" x2="956" y2="73" stroke="#D8D4CA" stroke-width="1"/>
   <text x="974" y="69" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="600" fill="#5C5A55">0 KB Telemetry</text>
 

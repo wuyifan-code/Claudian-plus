@@ -6,6 +6,23 @@ Claudian Plus 的发布历史，自 3.0.2 起。[Releases 页面](https://github
 
 3.0.2 之前的历史保留在 git tag 与 Releases 页面。
 
+## [3.2.9] - 2026-12-09
+
+### 修复
+
+- **Obsidian 社区目录自动审查阻断项**：移除 `src/core/context/types.ts` 中被禁止的 `eslint-disable-next-line obsidianmd/prefer-active-doc` 指令，保留 `'document'` 接口键名以避免规则在 TypeScript 接口签名上误报。
+- 清理 `3.2.8` 审查扫描报告中的代码告警：`AntigravitySettingsTab` 刷新诊断前先 `await resolveCliPathForDiagnostics()`（避免异步解析器显示 `[object Promise]`）；`CodexChatRuntime.query()` 补全 `await this.cleanupActiveInputBundles()`；清理 `ClaudeObsidianMcp` 与 `CodexObsidianTools` 中的 `Promise<unknown> | unknown` 冗余联合类型；在 `DshRemoteClient`、`evaluate.ts` 与 `codexToolNormalization.ts` 中消除 `no-base-to-string` 隐患；并将 `src/utils/textLayout/vendor/measurement.ts` 中的 `document.createElement` 改为 Obsidian `createEl('canvas')` / `createSpan()` 与 `activeDocument`。
+- **Linux CI（`ubuntu-latest`）测试稳定性**：在 `package.json` `devDependencies` 显式补全 `jest-environment-jsdom`；在 `DshDesktopInstall.ts` 解析 `.cmd`/`.ps1` 启动器相对路径前统一归一化反斜杠；将 `syncVault.test.ts` 临时目录构建改为 `mkdtempSync` 避免同毫秒碰撞。
+
+### 变更
+
+- 在 `eslint.config.mjs`、`scripts/check-eslint-config.test.mjs` 与 `scripts/check-review-compliance.test.mjs` 中补齐本地守卫门禁：禁止在 `src/**/*.ts` 禁用社区限制规则，并强制拦截未使用禁用注释、浮动 Promise 与冗余联合类型。
+- 在 `README.md` 与 `README_ZH.md` 中补充了外部链接域名（`github.com`、`mp.weixin.qq.com`）的显式披露说明。
+
+### 安全
+
+- 通过 `package.json` `overrides` 将 `@hono/node-server` 升级至 `>=2.1.6`（实装 `2.1.11`），修复 `GHSA-jpvv-r467-5p4w` 通告。
+
 ## [3.2.8] - 2026-12-07
 
 ### 新增

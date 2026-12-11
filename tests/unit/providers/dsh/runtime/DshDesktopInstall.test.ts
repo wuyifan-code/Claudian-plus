@@ -43,6 +43,7 @@ describe('DeepSeek Harness Desktop installation discovery', () => {
     expect(await inspectDshDesktopInstall(root)).toEqual(expected);
     expect(await inspectDshDesktopInstall(executable)).toEqual(expected);
     expect(await inspectDshDesktopInstall(join(root, 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd'))).toEqual(expected);
+    expect(await inspectDshDesktopInstall(join(root, 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd'), 'linux')).toEqual(expected);
     expect(await inspectDshDesktopInstall(expected.runtimeDir)).toEqual(expected);
   });
 

@@ -18,9 +18,10 @@ Local changes, applied when copying:
    `eslint.config.mjs` ignores `src/utils/textLayout/vendor/**`.
 4. One header comment naming this notice.
 5. Community-directory review compliance: `measurement.ts` uses Obsidian's
-   `Platform.isSafari` instead of `navigator.userAgent`, and the emoji probe
-   sets its styles through `setCssProps`; `bidi.ts` documents its lint
-   directive. Behaviour on every Obsidian target is unchanged.
+   `Platform.isSafari` instead of `navigator.userAgent`, uses `activeDocument`,
+   creates offscreen DOM elements via `createEl`/`createSpan`, and sets styles
+   through `setCssProps`; `bidi.ts` documents its lint directive. Behaviour on
+   every Obsidian target is unchanged.
 
 Do not edit vendored files for other reasons. Adapt instead in
 `../vendorBridge.ts`, which is the only module that calls into them and the

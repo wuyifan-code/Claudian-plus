@@ -173,13 +173,10 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
     new Setting(container).setName(localeText('诊断', 'Diagnostics')).setHeading();
 
     const diagnosticsEl = container.createDiv({ cls: 'claudian-plus-sp-settings-desc' });
-    const renderDiagnostics = (includeResolution: boolean): void => {
+    const renderDiagnostics = (includeResolution: boolean, resolvedPath: string | null = null): void => {
       diagnosticsEl.empty();
       const current = getAntigravityProviderSettings(settingsBag);
       const configuredPath = current.cliPathsByHost[hostnameKey] || '';
-      const resolvedPath = includeResolution
-        ? (workspace?.cliResolver?.resolveFromSettings(settingsBag) ?? null)
-        : null;
       const resolvedLabel = !includeResolution
         ? localeText('尚未检查', 'not checked yet')
         : (resolvedPath ?? localeText('未找到 agy', 'agy not found'));
@@ -218,7 +215,8 @@ export const antigravitySettingsTabRenderer: ProviderSettingsTabRenderer = {
             await context.plugin.mutateSettings((settings) => {
               requestAntigravityDiagnosticsRefresh(settings);
             });
-            renderDiagnostics(true);
+            const resolvedPath = await resolveCliPathForDiagnostics(workspace, settingsBag);
+            renderDiagnostics(true, resolvedPath);
           })
       );
 

@@ -49,7 +49,7 @@ function registration(
   name: string,
   description: string,
   inputSchema: unknown,
-  execute: (args: Record<string, unknown>) => Promise<unknown> | unknown,
+  execute: (args: Record<string, unknown>) => unknown,
 ): CodexDynamicToolRegistration {
   return {
     includeInThreadStart: true,
