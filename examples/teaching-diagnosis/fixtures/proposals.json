@@ -1,0 +1,40 @@
+{
+  "findings": [
+    {
+      "id": "align-metric",
+      "criterionId": "fair-comparison",
+      "diagnosis": "初答把舒适度当成了节能的直接证据。可以先让学生区分两项指标各自回答的问题。",
+      "question": "如果只能再看一张表，你会找哪两个字段来判断甲和乙谁更省电？",
+      "evidence": [
+        {
+          "submissionId": "s01-initial",
+          "quote": "甲的舒适度评分是 4.6 分，乙只有 4.1 分，所以甲更省电。"
+        }
+      ]
+    },
+    {
+      "id": "change-conditions",
+      "criterionId": "boundary",
+      "diagnosis": "初答承认运行天数变化，却没有解释这一变化为什么不影响节能判断。",
+      "question": "如果两间教室开放天数不同，你会怎么重算用电量，什么结果会让你改选另一方案？",
+      "evidence": [
+        {
+          "submissionId": "s02-initial",
+          "quote": "虽然那周教室少开了两天，但不会影响结论。"
+        }
+      ]
+    },
+    {
+      "id": "check-transfer",
+      "criterionId": "fair-comparison",
+      "diagnosis": "迁移作答选择了使用强度指标。还需检查人均指标是否能回答题设中的总能耗问题。",
+      "question": "当管理目标是降低总能耗时，为什么只比较每人每小时用电可能得到不同排序？",
+      "evidence": [
+        {
+          "submissionId": "s01-transfer",
+          "quote": "我会先比较每人每小时用电"
+        }
+      ]
+    }
+  ]
+}
