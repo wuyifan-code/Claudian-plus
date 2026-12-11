@@ -54,6 +54,8 @@ export interface UiBlockCallbacks {
 export interface UiBlockOptions {
   /** Stable per-widget key, e.g. `messageId:fenceIndex`. */
   blockKey: string;
+  /** Optional shared state for separate renderings of the same note block. */
+  stateKey?: string;
   /** Conversation that owns the widget state for persistence; unowned blocks claim as `live`. */
   ownerId?: string;
   callbacks?: UiBlockCallbacks;
@@ -209,8 +211,9 @@ function createBlockToolbar(container: HTMLElement, slot: ContainerSlot): HTMLEl
   addButton('rotate-ccw', t('uiBlock.reset'), () => {
     const inputs = slot.inputs;
     if (inputs === null) return;
-    inputs.store.clearScope(inputs.options.blockKey);
-    inputs.store.claim(inputs.options.blockKey, inputs.options.ownerId ?? 'live');
+    const stateKey = inputs.options.stateKey ?? inputs.options.blockKey;
+    inputs.store.clearScope(stateKey);
+    inputs.store.claim(stateKey, inputs.options.ownerId ?? 'live');
   });
   addButton('maximize-2', t('uiBlock.expand'), () => {
     if (slot.root === null) return;
@@ -392,16 +395,17 @@ function renderOnce(
   const root = getRootStatement(program);
   if (root === undefined || root.expr === null) return false;
 
-  const scope = createScope(program, (name) => store.get(options.blockKey, name));
+  const stateKey = options.stateKey ?? options.blockKey;
+  const scope = createScope(program, (name) => store.get(stateKey, name));
   const rootValue = evaluate(root.expr, scope);
   if (!isElementValue(rootValue)) return false;
 
   const counters = new Map<string, number>();
   const context: BuildContext = {
     scope,
-    setState: (name, value) => store.set(options.blockKey, name, value),
+    setState: (name, value) => store.set(stateKey, name, value),
     resetState: (names) => {
-      for (const name of names) store.set(options.blockKey, name, undefined);
+      for (const name of names) store.set(stateKey, name, undefined);
     },
     runAction: (action) => runHostAction(action, options.callbacks),
     // State writes already notify the store subscription below; a second
@@ -489,12 +493,13 @@ export function renderUiBlock(container: HTMLElement, source: string, options: U
   if (source.trim().length === 0) return false;
 
   const store = options.store ?? uiStateStore;
+  const stateKey = options.stateKey ?? options.blockKey;
   for (const from of options.migrateFromKeys ?? []) {
-    store.adoptScope(from, options.blockKey);
+    store.adoptScope(from, stateKey);
     const previous = blocks.get(from);
     if (previous !== undefined) releaseEntry(previous, from);
   }
-  store.claim(options.blockKey, options.ownerId ?? 'live');
+  store.claim(stateKey, options.ownerId ?? 'live');
   const previous = blocks.get(options.blockKey);
   if (previous !== undefined) releaseEntry(previous, options.blockKey);
 
@@ -510,7 +515,7 @@ export function renderUiBlock(container: HTMLElement, source: string, options: U
     unsubscribe: () => undefined,
   };
   entry.unsubscribe = store.subscribe((scope) => {
-    if (scope !== entry.blockKey) return;
+    if (scope !== stateKey) return;
     if (blocks.get(entry.blockKey) !== entry) return;
     if (!entry.element.isConnected) {
       releaseEntry(entry, entry.blockKey);

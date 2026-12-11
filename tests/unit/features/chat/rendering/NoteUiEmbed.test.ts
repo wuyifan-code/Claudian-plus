@@ -21,8 +21,17 @@ const PROGRAM = [
   'body = Text("Hello note")',
 ].join('\n');
 
-function createApp() {
+const BUDGET = [
+  'root = Col([Slider($people, 1, 20, 1, "People"), Stat("Total", $people * 120), Button("Reset", @Reset($people))])',
+  '$people = 3',
+].join('\n');
+
+function createApp(storage = new Map<string, string>()) {
   return {
+    loadLocalStorage: jest.fn((key: string): unknown => JSON.parse(storage.get(key) ?? 'null')),
+    saveLocalStorage: jest.fn((key: string, value: unknown) => {
+      storage.set(key, JSON.stringify(value));
+    }),
     metadataCache: {
       getFirstLinkpathDest: jest.fn(() => null),
       getFileCache: jest.fn(() => null),
@@ -44,7 +53,7 @@ interface Harness {
   app: ReturnType<typeof createApp>;
 }
 
-function createCtx(sourcePath = 'Notes/embed.md') {
+function createCtx(sourcePath = 'Notes/embed.md', lineStart?: number) {
   const added: Array<{ unload(): void }> = [];
   const ctx = {
     sourcePath,
@@ -54,13 +63,15 @@ function createCtx(sourcePath = 'Notes/embed.md') {
       added.push(child);
       return child;
     }),
-    getSectionInfo: jest.fn(() => null),
+    getSectionInfo: jest.fn(() => lineStart === undefined
+      ? null
+      : { lineStart, lineEnd: lineStart + 3, text: '' }),
   };
   return { ctx: ctx as unknown as MarkdownPostProcessorContext, added };
 }
 
-function install(overrides: Partial<NoteUiEmbedDeps> = {}): Harness {
-  const app = createApp();
+function install(overrides: Partial<NoteUiEmbedDeps> = {}, storage?: Map<string, string>): Harness {
+  const app = createApp(storage);
   const handlers = new Map<string, NoteUiEmbedHandler>();
   const handle = registerNoteUiEmbed({
     app: app as unknown as App,
@@ -81,6 +92,16 @@ function mount(
   document.body.appendChild(el);
   harness.handlers.get('claudian-ui')!(source, el, ctx);
   return el;
+}
+
+function getSlider(el: HTMLElement): HTMLInputElement {
+  return el.querySelector<HTMLInputElement>('input[type=range]')!;
+}
+
+function setPeople(el: HTMLElement, value: string): void {
+  const slider = getSlider(el);
+  slider.value = value;
+  slider.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 describe('registerNoteUiEmbed', () => {
@@ -135,6 +156,65 @@ describe('registerNoteUiEmbed', () => {
     expect(second.querySelectorAll('.claudian-plus-ui-toolbar')).toHaveLength(1);
     harness.handle.dispose();
     expect(uiBlockSubscriptionCount()).toBe(0);
+  });
+
+  it('restores committed state after a fresh registration and persists reset', () => {
+    const storage = new Map<string, string>();
+    const first = install({}, storage);
+    const el = mount(first, BUDGET, createCtx('Notes/embed.md', 2).ctx);
+    setPeople(el, '7');
+    first.handle.dispose();
+
+    const restarted = install({}, storage);
+    const restored = mount(restarted, BUDGET, createCtx('Notes/embed.md', 2).ctx);
+    expect(restored.textContent).toContain('840');
+    expect(getSlider(restored).value).toBe('7');
+    restored.querySelector<HTMLButtonElement>('.claudian-plus-ui-button')!.click();
+    restarted.handle.dispose();
+
+    const reset = install({}, storage);
+    expect(getSlider(mount(reset, BUDGET, createCtx('Notes/embed.md', 2).ctx)).value).toBe('3');
+    reset.handle.dispose();
+  });
+
+  it('restores duplicate fences by note and position even when mounted in a different order', () => {
+    const storage = new Map<string, string>();
+    const first = install({}, storage);
+    setPeople(mount(first, BUDGET, createCtx('Notes/embed.md', 2).ctx), '6');
+    setPeople(mount(first, BUDGET, createCtx('Notes/embed.md', 25).ctx), '11');
+    first.handle.dispose();
+
+    const restarted = install({}, storage);
+    expect(getSlider(mount(restarted, BUDGET, createCtx('Notes/embed.md', 25).ctx)).value).toBe('11');
+    expect(getSlider(mount(restarted, BUDGET, createCtx('Notes/embed.md', 2).ctx)).value).toBe('6');
+    expect(getSlider(mount(restarted, BUDGET, createCtx('Notes/other.md', 2).ctx)).value).toBe('3');
+    const changedProgram = BUDGET.replace('$people = 3', '$people = 4');
+    expect(getSlider(mount(restarted, changedProgram, createCtx('Notes/embed.md', 2).ctx)).value).toBe('4');
+    restarted.handle.dispose();
+  });
+
+  it('keeps changes from both panes of the same note after restart', () => {
+    const program = [
+      'root = Col([Slider($people, 1, 20), Slider($chairs, 1, 20)])',
+      '$people = 3',
+      '$chairs = 3',
+    ].join('\n');
+    const storage = new Map<string, string>();
+    const first = install({}, storage);
+    const left = mount(first, program, createCtx('Notes/embed.md', 2).ctx);
+    const right = mount(first, program, createCtx('Notes/embed.md', 2).ctx);
+    setPeople(left, '7');
+    const chairs = right.querySelectorAll<HTMLInputElement>('input[type=range]')[1]!;
+    chairs.value = '9';
+    chairs.dispatchEvent(new Event('change', { bubbles: true }));
+    first.handle.dispose();
+
+    const restarted = install({}, storage);
+    const restored = mount(restarted, program, createCtx('Notes/embed.md', 2).ctx);
+    const values = Array.from(restored.querySelectorAll<HTMLInputElement>('input[type=range]'))
+      .map((slider) => slider.value);
+    expect(values).toEqual(['7', '9']);
+    restarted.handle.dispose();
   });
 
   it('bridges @ToAssistant to the chat composer', () => {

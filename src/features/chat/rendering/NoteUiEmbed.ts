@@ -4,8 +4,8 @@
  * A note fence is only transport: the same bytes the chat renders are parsed
  * and evaluated here, through the same `renderUiBlock` pipeline, so an embedded
  * layout keeps every widget the chat had. What changes is the ownership model:
- *  - the blocks own a private state store, so note widgets never reach the
- *    conversation-state persistence channel;
+ *  - note widgets use a private state store backed by vault-local storage,
+ *    separate from conversation metadata;
  *  - a block's lifetime follows the note DOM through `MarkdownRenderChild`;
  *  - actions that need the chat (continue the conversation, write into a note)
  *    are bridged to the plugin and degrade when it is unavailable.
@@ -28,6 +28,7 @@ import {
   noteUiBlockKeyPrefix,
   UI_EMBED_LANGUAGES,
 } from './ui/noteFence';
+import { loadNoteUiState, saveNoteUiState } from './ui/noteUiStatePersistence';
 import { parseUiProgramCached } from './ui/parser';
 import { collectUiProgramText, reserveEmbedHeight } from './ui/reservation';
 import { UiStateStore } from './ui/stateStore';
@@ -117,6 +118,30 @@ function scheduleEmbedBuild(host: HTMLElement, build: () => void): (() => void) 
 export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
   const { app } = deps;
   const store = new UiStateStore();
+  /** Refcount the shared state while a note block is mounted in any pane. */
+  const persistedBlocks = new Map<string, number>();
+  const stopSaving = store.subscribe((key) => {
+    if (persistedBlocks.has(key)) saveNoteUiState(app, key, store.scopeEntries(key));
+  });
+  const retainState = (key: string): void => {
+    const count = persistedBlocks.get(key) ?? 0;
+    if (count === 0) {
+      for (const [name, value] of Object.entries(loadNoteUiState(app, key))) {
+        store.set(key, name, value);
+      }
+    }
+    persistedBlocks.set(key, count + 1);
+  };
+  const releaseState = (key: string): void => {
+    const count = persistedBlocks.get(key);
+    if (count === undefined) return;
+    if (count > 1) {
+      persistedBlocks.set(key, count - 1);
+    } else {
+      persistedBlocks.delete(key);
+      store.clearScope(key);
+    }
+  };
   /** Mounted block -> state key; also the occurrence index for duplicate fences. */
   const mounted = new Map<HTMLElement, string>();
   /** Off-DOM layout predictions for the reserved space of not-yet-built blocks. */
@@ -181,26 +206,38 @@ export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
     el: HTMLElement,
     ctx: MarkdownPostProcessorContext,
   ): void => {
-    const wrapper = el.createDiv({ cls: 'claudian-plus-ui-embed' });
-    const container = wrapper.createDiv({ cls: 'claudian-plus-ui-block' });
-    /** Set when the section unloads, so a late idle callback cannot build. */
-    let cancelled = false;
-    let cancelSchedule: (() => void) | null = null;
-    const child = new NoteUiEmbedChild(container, () => {
-      cancelled = true;
-      cancelSchedule?.();
-      cancelSchedule = null;
-      disposeUiBlock(container);
-      mounted.delete(container);
-    });
-    ctx.addChild(child);
-
     const contentHash = hashUiBlockSource(source);
     const blockKey = noteUiBlockKey(
       ctx.sourcePath,
       contentHash,
       nextOccurrence(ctx.sourcePath, contentHash),
     );
+    // Obsidian can render the same note in two panes or mount its sections
+    // out of order. A DOM occurrence is unique live, not stable across launches.
+    const line = ctx.getSectionInfo(el)?.lineStart;
+    const savedKey = line === undefined || line < 0 ? undefined
+      : `saved-${noteUiBlockKey(ctx.sourcePath, contentHash, line)}`;
+    const wrapper = el.createDiv({ cls: 'claudian-plus-ui-embed' });
+    const container = wrapper.createDiv({ cls: 'claudian-plus-ui-block' });
+    /** Set when the section unloads, so a late idle callback cannot build. */
+    let cancelled = false;
+    let cancelSchedule: (() => void) | null = null;
+    let stateKey: string | undefined;
+    const releaseMountedState = (): void => {
+      if (stateKey === undefined) return;
+      releaseState(stateKey);
+      stateKey = undefined;
+    };
+    const child = new NoteUiEmbedChild(container, () => {
+      cancelled = true;
+      cancelSchedule?.();
+      cancelSchedule = null;
+      disposeUiBlock(container);
+      mounted.delete(container);
+      releaseMountedState();
+    });
+    ctx.addChild(child);
+
     mounted.set(container, blockKey);
 
     const hostOptions: VaultUiRenderHostOptions = {
@@ -230,8 +267,13 @@ export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
       }
       let rendered: boolean;
       try {
+        if (savedKey !== undefined) {
+          retainState(savedKey);
+          stateKey = savedKey;
+        }
         rendered = renderUiBlock(container, source, {
           blockKey,
+          stateKey,
           host: createVaultUiRenderHost(app, hostOptions),
           callbacks: createCallbacks(ctx.sourcePath),
           store,
@@ -240,6 +282,7 @@ export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
         rendered = false;
       }
       if (!rendered) {
+        releaseMountedState();
         wrapper.remove();
         mounted.delete(container);
         renderPlainProgram(el, source);
@@ -278,6 +321,8 @@ export function registerNoteUiEmbed(deps: NoteUiEmbedDeps): NoteUiEmbedHandle {
 
   return {
     dispose: (): void => {
+      stopSaving();
+      persistedBlocks.clear();
       for (const container of [...mounted.keys()]) disposeUiBlock(container);
       mounted.clear();
       measuredHeights.clear();
