@@ -1,10 +1,13 @@
+import { t } from '../../../../../i18n/i18n';
 import type { ResolvedElement } from '../evaluate';
+import { markUiInteractive } from '../reconcile';
 import {
   appendChildren,
   appendIcon,
   applyColor,
   type BuildContext,
   createBlock,
+  createButton,
   readNumberValue,
   readString,
   readText,
@@ -59,11 +62,64 @@ function buildCode(element: ResolvedElement): HTMLElement {
   return container;
 }
 
-function buildQuote(element: ResolvedElement): HTMLElement {
+function formatLineSpan(firstLine?: number, lastLine?: number): string {
+  if (typeof firstLine !== 'number') return '';
+  if (typeof lastLine === 'number' && lastLine > firstLine) {
+    return `L${String(firstLine)}–${String(lastLine)}`;
+  }
+  return `L${String(firstLine)}`;
+}
+
+function buildQuote(element: ResolvedElement, ctx: BuildContext): HTMLElement {
+  const text = readText(element, 0);
   const container = createBlock('claudian-plus-ui-quote');
-  container.textContent = readText(element, 0);
+  container.appendChild(createDiv({ cls: 'claudian-plus-ui-quote-text', text }));
   const cite = readString(element, 1);
-  if (cite !== null) container.createEl('cite', { text: cite });
+  if (cite === null || cite.trim().length === 0) return container;
+
+  const citeEl = container.createEl('cite', { text: cite });
+  const host = ctx.host;
+  if (host?.verifyQuote === undefined) return container;
+
+  // Rebuild on parent re-renders instead of adopting an unverified node over a verified cite.
+  markUiInteractive(container);
+  void host.verifyQuote(cite, text)
+    .then((verification) => {
+      if (verification === null || !container.isConnected) return;
+      container.classList.remove('is-verified', 'is-mismatch');
+      container.classList.add(verification.status === 'verified' ? 'is-verified' : 'is-mismatch');
+
+      const lineSpan = verification.status === 'verified'
+        ? formatLineSpan(verification.firstLine, verification.lastLine)
+        : '';
+      const statusLabel = verification.status === 'verified'
+        ? t('uiBlock.quoteVerified')
+        : t('uiBlock.quoteUnverified');
+
+      citeEl.replaceChildren();
+      const sourceButton = createButton('claudian-plus-ui-quote-source');
+      sourceButton.setAttribute('title', statusLabel);
+      if (host.openNote === undefined) {
+        sourceButton.setAttribute('disabled', 'disabled');
+      } else {
+        sourceButton.addEventListener('click', () => {
+          host.openNote?.(verification.path, verification.firstLine);
+        });
+      }
+      appendIcon(sourceButton, verification.status === 'verified' ? 'check' : 'alert-triangle');
+
+      const labelText = lineSpan.length > 0 ? `${cite} · ${lineSpan}` : cite;
+      sourceButton.appendChild(createSpan({ text: labelText }));
+      if (verification.status === 'mismatch') {
+        sourceButton.appendChild(createSpan({
+          cls: 'claudian-plus-ui-quote-status',
+          text: statusLabel,
+        }));
+      }
+      citeEl.appendChild(sourceButton);
+    })
+    .catch(() => undefined);
+
   return container;
 }
 

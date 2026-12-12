@@ -41,9 +41,10 @@ describe('generative UI instruction', () => {
   });
 
   it('documents the implemented helper functions and host actions', () => {
-    for (const name of ['@First', '@Last', '@Plural', '@Split', '@Contains', '@Upper', '@Lower']) {
+    for (const name of ['@First', '@Last', '@Plural', '@Split', '@Contains', '@Upper', '@Lower', '@Pick']) {
       expect(GENERATIVE_UI_INSTRUCTION).toContain(name);
     }
+    expect(GENERATIVE_UI_INSTRUCTION).toContain('Quote(text, cite)');
     expect(GENERATIVE_UI_INSTRUCTION).toContain('@OpenUrl(url)');
     expect(GENERATIVE_UI_INSTRUCTION).toContain('@Copy(text)');
   });

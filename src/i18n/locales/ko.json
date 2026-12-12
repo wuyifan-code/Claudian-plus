@@ -182,7 +182,9 @@
     "expand": "확대",
     "close": "닫기",
     "embed": "노트에 삽입",
-    "embedInserted": "인터페이스를 노트에 삽입했습니다"
+    "embedInserted": "인터페이스를 노트에 삽입했습니다",
+    "quoteVerified": "노트 원문에서 확인됨",
+    "quoteUnverified": "원문과 일치하지 않음"
   },
   "settings": {
     "title": "Claudian Plus 설정",

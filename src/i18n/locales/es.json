@@ -182,7 +182,9 @@
     "expand": "Ampliar",
     "close": "Cerrar",
     "embed": "Insertar en la nota",
-    "embedInserted": "Interfaz insertada en la nota"
+    "embedInserted": "Interfaz insertada en la nota",
+    "quoteVerified": "Verificado en la nota",
+    "quoteUnverified": "No encontrado literalmente"
   },
   "settings": {
     "title": "Ajustes de Claudian Plus",

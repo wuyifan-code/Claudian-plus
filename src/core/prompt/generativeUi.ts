@@ -46,7 +46,7 @@ Decide the form of each answer yourself, per question:
 - \`root\` must be the first statement and must be a layout component.
 - Arguments are positional (order matters). Do not use \`name: value\`.
 - Strings use double quotes. Numbers, true/false, null, arrays \`[...]\`, objects \`{key: value}\` are supported.
-- \`@function(...)\` calls compute values: @Count @First @Last @Sum @Avg @Min @Max @Round @Abs @Floor @Ceil @Clamp @Default @Percent @Format @Plural @Join @Split @Contains @Upper @Lower @Filter @Sort @Range @Each.
+- \`@function(...)\` calls compute values: @Count @First @Last @Sum @Avg @Min @Max @Round @Abs @Floor @Ceil @Clamp @Default @Percent @Format @Plural @Join @Split @Contains @Upper @Lower @Pick @Filter @Sort @Range @Each.
 - Declare interactive state as \`$name = default\`. A component whose signature shows \`$binding\` reads and writes it.
 - Actions: \`@Set($name, value)\`, \`@Reset($name)\`, \`@Toggle($name)\`, \`@ToAssistant("message", context)\`, \`@OpenUrl(url)\`, \`@Copy(text)\`, \`@OpenNote(linktext)\`.
 - \`Action([@Set($x, 1), @ToAssistant("done")])\` runs several actions from one click.
@@ -94,6 +94,7 @@ table = Table([{key: "month", label: "月份"}, {key: "revenue", label: "营收"
 - Keep it readable at narrow width (a side panel): prefer Col and short rows over wide multi-column layouts. Use \`Chart(..., {horizontal: true})\` when a bar chart would be too wide.
 - Every \`$variable\` must be read by something, and every named statement must be reachable from root.
 - Links must be http(s). Images must be vault-relative paths; never invent remote image URLs.
+- When citing a vault note in \`Quote(text, cite)\`, pass an exact excerpt and the note link/path so the host verifies it and links to the line; pair \`Checklist(items, $done)\` with \`@Pick(items, $done)\` to export or follow up on selected items.
 - If you are unsure the program is valid, answer in plain text instead.`;
 
 /** Extra action line shown only when writing into a note is enabled in settings. */

@@ -26,16 +26,27 @@ export interface UiNoteSummary {
   tags: string[];
 }
 
+/** Result of checking whether a `Quote` excerpt appears verbatim in a vault note. */
+export interface UiQuoteVerification {
+  status: 'verified' | 'mismatch';
+  path: string;
+  linktext: string;
+  firstLine?: number;
+  lastLine?: number;
+}
+
 /** Optional host services; every widget must degrade when one is missing. */
 export interface UiRenderHost {
   /** Renders markdown through the chat's single sanitising markdown pipeline. */
   renderMarkdown?(el: HTMLElement, markdown: string): void;
-  openNote?(linktext: string): void;
+  openNote?(linktext: string, line?: number): void;
   /** Whether a vault note exists; missing notes render muted and are not created. */
   noteExists?(linktext: string): boolean;
   /** Opens Obsidian search for a tag. */
   openTag?(tag: string): void;
   describeNote?(linktext: string): Promise<UiNoteSummary | null>;
+  /** Verifies whether `quote` occurs verbatim in the cited vault note. */
+  verifyQuote?(cite: string, quote: string): Promise<UiQuoteVerification | null>;
   /** Resolves a vault-relative image path to a loadable resource URL. */
   resolveResource?(path: string): string | null;
 }

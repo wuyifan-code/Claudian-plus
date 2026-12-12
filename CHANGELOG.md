@@ -6,10 +6,11 @@ English | [简体中文](CHANGELOG_ZH.md)
 
 Releases before 3.0.2 live in the git tags and the Releases page.
 
-## [3.2.9] - 2026-12-11
+## [3.2.9] - 2026-12-12
 
 ### Added
 
+- **Vault quote verification and `@Pick` selection helper**: `Quote(text, cite)` now checks whether citations targeting an Obsidian vault note match the note text verbatim, surfaces the verified 1-based line span (`L12` / `L12–15`) or mismatch status, and opens the source note directly at that line; added pure `@Pick(items, indexes)` to the `claudian-ui` evaluator so `Checklist` and index-based selections can be extracted cleanly for `@Copy`, `@InsertToNote`, or `@ToAssistant` (generalized from PR #17).
 - **Embedded note widget state restoration across restarts**: `claudian-ui` / `openui` blocks inside Markdown notes now persist interactive widget values in Obsidian vault-local storage (`claudian-plus:note-ui-state:v1`, keyed by note path, fence line position, and program hash; capped at the 64 most recently modified blocks and 16 KiB per block). Multiple panes of the same note share live state via `UiBlockOptions.stateKey`, writes are debounced (`500 ms`) and flushed on section unload / plugin dispose, and `@Reset` / reset actions clear saved entries (PR #16).
 
 ### Fixed

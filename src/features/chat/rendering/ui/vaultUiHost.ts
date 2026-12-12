@@ -8,7 +8,10 @@
 
 import { type App, type Component, MarkdownRenderer } from 'obsidian';
 
-import type { UiNoteSummary, UiRenderHost } from './widgets/context';
+import { findVerbatimExcerptLocation, normalizeNoteLinktext } from './quoteVerification';
+import type { UiNoteSummary, UiQuoteVerification, UiRenderHost } from './widgets/context';
+
+const MAX_VERIFY_NOTE_BYTES = 512 * 1024;
 
 /** Obsidian's command registry is not part of the public `App` type. */
 interface AppWithCommands {
@@ -92,6 +95,41 @@ function resolveResource(app: App, path: string, sourcePath: string): string | n
   return app.vault.adapter.getResourcePath(file.path);
 }
 
+async function verifyNoteQuote(
+  app: App,
+  cite: string,
+  quote: string,
+  sourcePath: string,
+): Promise<UiQuoteVerification | null> {
+  const linktext = normalizeNoteLinktext(cite);
+  if (linktext === null) return null;
+
+  const file = app.metadataCache.getFirstLinkpathDest(linktext, sourcePath);
+  if (file === null) return null;
+  if (typeof file.stat?.size === 'number' && file.stat.size > MAX_VERIFY_NOTE_BYTES) {
+    return null;
+  }
+
+  let content: string;
+  try {
+    content = await app.vault.cachedRead(file);
+  } catch {
+    return null;
+  }
+
+  const location = findVerbatimExcerptLocation(content, quote);
+  if (location === null) {
+    return { status: 'mismatch', path: file.path, linktext };
+  }
+  return {
+    status: 'verified',
+    path: file.path,
+    linktext,
+    firstLine: location.firstLine,
+    lastLine: location.lastLine,
+  };
+}
+
 /** Host services a generated widget may call; every capability degrades when absent. */
 export function createVaultUiRenderHost(
   app: App,
@@ -101,12 +139,19 @@ export function createVaultUiRenderHost(
     renderMarkdown: options.renderMarkdown ?? ((el, markdown) => {
       void MarkdownRenderer.render(app, markdown, el, options.sourcePath, options.component);
     }),
-    openNote: (linktext) => {
+    openNote: (linktext, line) => {
+      if (typeof line === 'number' && Number.isFinite(line) && line >= 1) {
+        void app.workspace.openLinkText(linktext, options.sourcePath, false, {
+          eState: { line: Math.trunc(line) - 1 },
+        });
+        return;
+      }
       void app.workspace.openLinkText(linktext, options.sourcePath, false);
     },
     noteExists: (linktext) => app.metadataCache.getFirstLinkpathDest(linktext, options.sourcePath) !== null,
     openTag: (tag) => openTagSearch(app, tag),
     describeNote: (linktext) => describeNote(app, linktext, options.sourcePath),
+    verifyQuote: (cite, quote) => verifyNoteQuote(app, cite, quote, options.sourcePath),
     resolveResource: (path) => resolveResource(app, path, options.sourcePath),
   };
 }

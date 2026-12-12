@@ -182,7 +182,9 @@
     "expand": "Развернуть",
     "close": "Закрыть",
     "embed": "Вставить в заметку",
-    "embedInserted": "Интерфейс вставлен в заметку"
+    "embedInserted": "Интерфейс вставлен в заметку",
+    "quoteVerified": "Подтверждено в заметке",
+    "quoteUnverified": "Не найдено дословно"
   },
   "settings": {
     "title": "Настройки Claudian Plus",

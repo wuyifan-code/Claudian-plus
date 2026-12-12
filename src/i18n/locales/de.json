@@ -182,7 +182,9 @@
     "expand": "Vergrößern",
     "close": "Schließen",
     "embed": "In Notiz einfügen",
-    "embedInserted": "Oberfläche in die Notiz eingefügt"
+    "embedInserted": "Oberfläche in die Notiz eingefügt",
+    "quoteVerified": "In Notiz bestätigt",
+    "quoteUnverified": "Nicht wörtlich gefunden"
   },
   "settings": {
     "title": "Claudian Plus Einstellungen",

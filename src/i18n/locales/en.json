@@ -182,7 +182,9 @@
     "expand": "Expand",
     "close": "Close",
     "embed": "Insert into note",
-    "embedInserted": "Interface inserted into the note"
+    "embedInserted": "Interface inserted into the note",
+    "quoteVerified": "Verified in note",
+    "quoteUnverified": "Not found verbatim"
   },
   "settings": {
     "title": "Claudian Plus Settings",

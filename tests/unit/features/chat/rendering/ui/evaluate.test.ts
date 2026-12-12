@@ -46,6 +46,18 @@ describe('evaluate', () => {
     expect(value).toEqual([2, 4, 6]);
   });
 
+  it('picks items by index list for checklist and selection workflows', () => {
+    const source = [
+      'value = @Join(@Pick(items, $selected), "\\n")',
+      'items = ["- First finding", "- Second finding", "- Third finding"]',
+      '$selected = [0, 2]',
+    ].join('\n');
+    expect(evaluateSource(source)).toBe('- First finding\n- Third finding');
+    expect(evaluateSource('value = @Pick(["a", "b"], [-1, 1, 9, null])')).toEqual(['b']);
+    expect(evaluateSource('value = @Pick(["a", "b"], 0)')).toEqual(['a']);
+    expect(evaluateSource('value = @Pick(["a", "b"], null)')).toEqual([]);
+  });
+
   it('resolves references that are declared later', () => {
     expect(evaluateSource('value = base + 1\nbase = 41')).toBe(42);
   });

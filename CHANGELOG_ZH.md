@@ -6,10 +6,11 @@ Claudian Plus 的发布历史，自 3.0.2 起。[Releases 页面](https://github
 
 3.0.2 之前的历史保留在 git tag 与 Releases 页面。
 
-## [3.2.9] - 2026-12-11
+## [3.2.9] - 2026-12-12
 
 ### 新增
 
+- **笔记原文引文核验与 `@Pick` 列表筛选**：`Quote(text, cite)` 引用笔记库中的笔记时，会自动核对引文是否与笔记原文逐字一致，展示行号范围（`L12` / `L12–15`）或未匹配提示，点击可直接跳转到对应笔记行；在 `claudian-ui` 求值器新增纯函数 `@Pick(items, indexes)`，可将 `Checklist` 等勾选结果直接映射为条目列表，配合 `@Copy`、`@InsertToNote` 或 `@ToAssistant` 完成通用筛选导出（提炼自 PR #17）。
 - **笔记内嵌交互组件跨重启状态恢复**：嵌入在 Markdown 笔记中的 `claudian-ui` / `openui` 围栏现支持通过 Obsidian 库级本地存储（`claudian-plus:note-ui-state:v1`，按笔记路径、围栏行号与程序哈希建键，最多保留最近修改的 64 个交互块，单块上限 16 KiB）恢复控件值。同一笔记在多个分栏打开时通过 `UiBlockOptions.stateKey` 共享实时状态，写入采用 `500 ms` 防抖并在块卸载/插件退出前刷盘，`@Reset` 与重置按钮会同步清理持久记录（PR #16）。
 
 ### 修复

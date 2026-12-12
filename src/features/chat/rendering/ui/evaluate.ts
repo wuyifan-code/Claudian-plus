@@ -165,6 +165,21 @@ const FUNCTIONS: Record<string, (args: unknown[]) => unknown> = {
     );
     return [...asList(args[0])].sort((a, b) => compare(read(a), read(b)) * direction);
   },
+  '@Pick': (args) => {
+    const items = asList(args[0]);
+    const rawIndexes = Array.isArray(args[1])
+      ? args[1]
+      : args[1] === null || args[1] === undefined
+        ? []
+        : [args[1]];
+    const picked: unknown[] = [];
+    for (const raw of rawIndexes) {
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
+      const index = Math.trunc(raw);
+      if (index >= 0 && index < items.length) picked.push(items[index]);
+    }
+    return picked;
+  },
   '@Filter': (args) => {
     const field = typeof args[1] === 'string' ? args[1] : '';
     const operator = typeof args[2] === 'string' ? args[2] : '==';

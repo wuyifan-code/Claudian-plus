@@ -182,7 +182,9 @@
     "expand": "放大查看",
     "close": "关闭",
     "embed": "插入到笔记",
-    "embedInserted": "已把界面插入到笔记"
+    "embedInserted": "已把界面插入到笔记",
+    "quoteVerified": "已在笔记原文中核验",
+    "quoteUnverified": "原文未匹配"
   },
   "settings": {
     "title": "Claudian Plus 设置",

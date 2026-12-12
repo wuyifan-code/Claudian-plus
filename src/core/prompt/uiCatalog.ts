@@ -106,7 +106,7 @@ export const UI_CATALOG: readonly UiComponentSpec[] = [
     name: 'Quote',
     group: 'Text',
     signature: 'Quote(text, cite?)',
-    description: 'Quotation with an optional source.',
+    description: 'Quotation with an optional source; vault note citations verify verbatim excerpts and link to lines.',
   },
   {
     name: 'List',

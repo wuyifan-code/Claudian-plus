@@ -182,7 +182,9 @@
     "expand": "拡大表示",
     "close": "閉じる",
     "embed": "ノートに挿入",
-    "embedInserted": "インターフェースをノートに挿入しました"
+    "embedInserted": "インターフェースをノートに挿入しました",
+    "quoteVerified": "ノート原文で確認済み",
+    "quoteUnverified": "原文と一致しません"
   },
   "settings": {
     "title": "Claudian Plus 設定",

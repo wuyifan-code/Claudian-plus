@@ -182,7 +182,9 @@
     "expand": "Agrandir",
     "close": "Fermer",
     "embed": "Insérer dans la note",
-    "embedInserted": "Interface insérée dans la note"
+    "embedInserted": "Interface insérée dans la note",
+    "quoteVerified": "Vérifié dans la note",
+    "quoteUnverified": "Introuvable mot pour mot"
   },
   "settings": {
     "title": "Paramètres de Claudian Plus",

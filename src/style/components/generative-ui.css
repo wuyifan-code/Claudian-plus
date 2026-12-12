@@ -356,12 +356,58 @@ button.claudian-plus-ui-expanded-close {
   color: var(--claudian-plus-text-muted);
 }
 
+.claudian-plus-ui-quote.is-verified {
+  border-inline-start-color: var(--color-green);
+}
+
+.claudian-plus-ui-quote.is-mismatch {
+  border-inline-start-color: var(--color-orange);
+}
+
 .claudian-plus-ui-quote cite {
   display: block;
   margin-top: var(--claudian-plus-ui-space-xs);
   font-size: var(--claudian-plus-ui-font-caption);
   font-style: normal;
   color: var(--claudian-plus-text-faint);
+}
+
+button.claudian-plus-ui-quote-source {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--claudian-plus-ui-space-2xs);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--claudian-plus-text-faint);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.claudian-plus-ui-quote-source:hover:not(:disabled) {
+  color: var(--claudian-plus-text-accent);
+  text-decoration: underline;
+}
+
+button.claudian-plus-ui-quote-source:disabled {
+  cursor: default;
+}
+
+.claudian-plus-ui-quote.is-verified button.claudian-plus-ui-quote-source .claudian-plus-ui-icon {
+  color: var(--color-green);
+}
+
+.claudian-plus-ui-quote.is-mismatch button.claudian-plus-ui-quote-source .claudian-plus-ui-icon {
+  color: var(--color-orange);
+}
+
+.claudian-plus-ui-quote-status {
+  padding: 0 var(--claudian-plus-ui-space-xs);
+  border-radius: var(--claudian-plus-radius-sm);
+  background: var(--claudian-plus-surface-alt);
+  color: var(--color-orange);
 }
 
 .claudian-plus-ui-code pre {

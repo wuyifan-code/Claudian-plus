@@ -69,6 +69,45 @@ describe('createVaultUiRenderHost', () => {
     expect(app.workspace.openLinkText).toHaveBeenCalledWith('target', 'Notes/embed.md', false);
   });
 
+  it('opens notes at a 0-based eState line when a 1-based line is provided', () => {
+    const app = createApp();
+    const host = createVaultUiRenderHost(app as unknown as App, {
+      sourcePath: 'Notes/embed.md',
+      component: { addChild: jest.fn() } as never,
+    });
+
+    host.openNote?.('target', 7);
+
+    expect(app.workspace.openLinkText).toHaveBeenCalledWith('target', 'Notes/embed.md', false, {
+      eState: { line: 6 },
+    });
+  });
+
+  it('verifies verbatim quotes against vault notes and reports mismatches', async () => {
+    const app = createApp();
+    const host = createVaultUiRenderHost(app as unknown as App, {
+      sourcePath: 'Notes/embed.md',
+      component: { addChild: jest.fn() } as never,
+    });
+
+    await expect(host.verifyQuote?.('[[target]]', 'First line\nsecond')).resolves.toEqual({
+      status: 'verified',
+      path: 'resolved/target',
+      linktext: 'target',
+      firstLine: 7,
+      lastLine: 8,
+    });
+
+    await expect(host.verifyQuote?.('target', 'Invented quote')).resolves.toEqual({
+      status: 'mismatch',
+      path: 'resolved/target',
+      linktext: 'target',
+    });
+
+    await expect(host.verifyQuote?.('missing', 'First line')).resolves.toBeNull();
+    await expect(host.verifyQuote?.('https://example.com', 'First line')).resolves.toBeNull();
+  });
+
   it('summarizes a note without frontmatter or headings and dedupes its tags', async () => {
     const app = createApp();
     const host = createVaultUiRenderHost(app as unknown as App, {

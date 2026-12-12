@@ -20,7 +20,7 @@
 
 **Claudian Plus** 把七家本地编码 Agent 装进 Obsidian 桌面端侧边栏——默认使用 **Codex**，同时支持 **Claude Code**、**Antigravity (Gemini)**、**DeepSeek Harness**、**Kimi**、**OpenCode** 与 **Pi**，共用同一套会话模型、原生交互界面渲染器与本地优先的安全边界。
 
-> **最新版本（`3.2.9`）**：消除 `3.2.8` Obsidian 社区目录自动审核阻断项与相关代码告警（并补齐官方 `recommendedWithLocalesEn` 同等级全库门禁与发版闸门），新增笔记内嵌交互控件跨重启本地状态恢复，修复 Linux CI 测试失败（`jest-environment-jsdom` 依赖、POSIX 下 `.cmd` 路径解析及 `syncVault` 临时目录隔离）并升级 `@hono/node-server`（`>=2.1.6`）；继承 `3.2.8` 全部七家 CLI 状态卡、分段容量控制、10 语设置重构与零循环 AST 架构门禁。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
+> **最新版本（`3.2.9`）**：消除 `3.2.8` Obsidian 社区目录自动审核阻断项与相关代码告警（并补齐官方 `recommendedWithLocalesEn` 同等级全库门禁与发版闸门），新增笔记内嵌交互控件跨重启本地状态恢复、笔记引文逐字核验与行号跳转以及 `@Pick` 清单筛选能力，修复 Linux CI 测试失败（`jest-environment-jsdom` 依赖、POSIX 下 `.cmd` 路径解析及 `syncVault` 临时目录隔离）并升级 `@hono/node-server`（`>=2.1.6`）；继承 `3.2.8` 全部七家 CLI 状态卡、分段容量控制、10 语设置重构与零循环 AST 架构门禁。[更新日志](CHANGELOG_ZH.md) · [全部版本](https://github.com/wuyifan-code/Claudian-plus/releases)
 
 ---
 
@@ -87,7 +87,7 @@ npm ci && npm run typecheck && npm run build
 Agent 可以用 ` ```claudian-ui `（或 `openui`）围栏输出交互界面，直接渲染为 **Obsidian 原生 DOM**——不用 `iframe`、不用 `innerHTML`，颜色仅允许主题 token 或十六进制色值，并在七家 Provider 上逐字节重放保真。
 
 - **7 大类 54 个组件**：布局（`Col`、`Row`、`Box`、`Grid`、`Card`、`Divider`、`Spacer`）、文本与公式（`Title`、`Text`、`Caption`、`Badge`、`Code`、`Quote`、`List`、`ListItem`、`Link`、`Icon`、`Markdown`、`Math`、`Progress`）、数据展示（`Table`、`Chart`、`Sparkline`、`Diagram`）、交互输入（`Button`、`Input`、`Slider`、`Select`、`Checkbox`、`SegmentedControl`、`ChoiceCards`、`RadioGroup`、`Switch`、`TextArea`、`NumberStepper`、`DatePicker`、`IconButton`、`Pressable`、`Form`）、结构组织（`Tabs`、`Accordion`、`Steps`、`Timeline`、`Callout`、`Stat`、`Reveal`）、学习卡片（`Flashcard`、`Quiz`、`Checklist`）以及 Obsidian 原生组件（`NoteLink`、`NoteCard`、`Mermaid`、`Image`、`Tag`）。
-- **本地求值与动作**：内置 **24 个纯 `@函数`**（外加 `@Each`）与 **8 个动作**（`@Set`、`@Reset`、`@Toggle`、`@ToAssistant`、`@OpenUrl`、`@Copy`、`@OpenNote`、`@InsertToNote`）。`Form` 一次提交所有绑定字段；`Quiz` 与 `Checklist` 完全在本地判分、记进度，不消耗模型回合。
+- **本地求值与动作**：内置 **25 个纯 `@函数`**（外加 `@Each`）与 **8 个动作**（`@Set`、`@Reset`、`@Toggle`、`@ToAssistant`、`@OpenUrl`、`@Copy`、`@OpenNote`、`@InsertToNote`）。`Quote(text, cite)` 在引用库内笔记时自动逐字核验并点击跳转至原文行号；`@Pick` 可配合 `Checklist` 提取勾选项用于复制、插入笔记或继续对话。`Form` 一次提交所有绑定字段；`Quiz` 与 `Checklist` 完全在本地判分、记进度，不消耗模型回合。
 - **状态跨重载持久化**：滑块位置、下拉选择与勾选状态随会话保存，扛过重启与历史回放（单块上限 **16 KiB**，单会话上限 **64 KiB**）。
 - **可嵌入 Markdown 笔记**：在聊天界面点击 **插入到笔记**（或在笔记内直接编写不超过 **200,000** 字符的 `claudian-ui` / `openui` 围栏）。在同一设备重启 Obsidian 后，只要笔记路径、围栏位置和程序内容仍然匹配，内嵌块就会恢复已保存的控件值。Obsidian 在库的本地存储中保留最近修改的 64 个交互块，每块上限 16 KiB。挂载前通过内嵌的 [Pretext](NOTICE) 排版预测预留高度，避免跳动。`@InsertToNote` 默认关闭，开启后每次写入仍需预览确认。
 
