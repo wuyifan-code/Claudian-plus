@@ -22,6 +22,7 @@ export interface ClaudianPlusProviderHostView {
 export interface ClaudianPlusProviderHostTarget extends ProviderHost {
   getResponseFormatInjectionText(): Promise<string | null>;
   getMemoryInjectionText(): Promise<string | null>;
+  getConstitutionInjectionText?(): Promise<string | null>;
   ensureObsidianToolBridge(): Promise<ObsidianToolBridgeHandle>;
   getView(): ClaudianPlusProviderHostView | null;
   getAllViews(): ClaudianPlusProviderHostView[];
@@ -106,6 +107,10 @@ export class ClaudianPlusProviderHost implements ProviderHost {
 
   getMemoryInjectionText(): Promise<string | null> {
     return this.plugin.getMemoryInjectionText();
+  }
+
+  getConstitutionInjectionText(): Promise<string | null> {
+    return this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null);
   }
 
   ensureObsidianToolBridge() {

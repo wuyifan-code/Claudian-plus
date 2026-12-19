@@ -17,8 +17,8 @@ describe('enhanced default settings', () => {
     expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.permissionMode).toBe('normal');
   });
 
-  it('keeps the saving mode on standard with an unlimited daily budget by default', () => {
-    expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.auxiliarySavingMode).toBe('standard');
+  it('defaults fresh installs to economy saving mode with an unlimited daily budget', () => {
+    expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.auxiliarySavingMode).toBe('economy');
     expect(DEFAULT_CLAUDIAN_PLUS_SETTINGS.backgroundRequestDailyLimit).toBeNull();
   });
 

@@ -119,6 +119,13 @@ export function buildStaticSettingsSearchCatalog(): SettingsSearchEntry[] {
     {
       categoryId: 'appearance',
       categoryLabel: 'Appearance',
+      settingKey: 'dual-column',
+      name: t('settings.dualColumn.name'),
+      desc: t('settings.dualColumn.desc'),
+    },
+    {
+      categoryId: 'appearance',
+      categoryLabel: 'Appearance',
       settingKey: 'welcome-animation',
       name: t('settings.welcomeAnimation.name'),
       desc: t('settings.welcomeAnimation.desc'),

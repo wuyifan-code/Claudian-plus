@@ -222,7 +222,31 @@ export class ConversationRepository {
         delete safeUpdates.selectedModel;
       }
     }
-    Object.assign(conversation, safeUpdates, { updatedAt: Date.now() });
+    if ('pinned' in safeUpdates) {
+      if (safeUpdates.pinned) {
+        safeUpdates.pinned = true;
+      } else {
+        delete safeUpdates.pinned;
+        delete conversation.pinned;
+      }
+    }
+    if ('group' in safeUpdates) {
+      const normalizedGroup = typeof safeUpdates.group === 'string' ? safeUpdates.group.trim() : '';
+      if (normalizedGroup) {
+        safeUpdates.group = normalizedGroup;
+      } else {
+        delete safeUpdates.group;
+        delete conversation.group;
+      }
+    }
+    const updateKeys = Object.keys(updates);
+    const isOrganizationOnly = updateKeys.length > 0
+      && updateKeys.every(key => key === 'pinned' || key === 'group');
+    Object.assign(
+      conversation,
+      safeUpdates,
+      isOrganizationOnly ? {} : { updatedAt: Date.now() },
+    );
     if (
       'sessionId' in safeUpdates
       || 'providerState' in safeUpdates
@@ -258,6 +282,8 @@ export class ConversationRepository {
       messageCount: conversation.messages.length,
       preview: this.getPreview(conversation),
       titleGenerationStatus: conversation.titleGenerationStatus,
+      ...(conversation.pinned ? { pinned: true } : {}),
+      ...(conversation.group ? { group: conversation.group } : {}),
       ...(searchText ? { searchText } : {}),
     };
   }
@@ -377,6 +403,8 @@ export class ConversationRepository {
         messageCount: conversation.messages.length,
         preview: this.getPreview(conversation),
         titleGenerationStatus: conversation.titleGenerationStatus,
+        ...(conversation.pinned ? { pinned: true } : {}),
+        ...(conversation.group ? { group: conversation.group } : {}),
         ...(searchText ? { searchText } : {}),
       };
     });

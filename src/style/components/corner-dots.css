@@ -1,0 +1,19 @@
+/* Pure-SVG CornerDots thinking and tool-activity animation */
+
+.claudian-plus-corner-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.claudian-plus-corner-dots__svg {
+  display: block;
+  overflow: visible;
+  color: inherit;
+}
+
+.claudian-plus-corner-dots__dot {
+  fill: currentColor;
+}

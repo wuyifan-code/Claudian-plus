@@ -1,7 +1,7 @@
 import { createMockEl } from '@test/helpers/mockElement';
 import type { App, Editor, MarkdownView } from 'obsidian';
 
-import { InlineEditModal } from '@/features/inline-edit/InlineEditModal';
+import { InlineEditModal, type InlineEditModelOption } from '@/features/inline-edit/InlineEditModal';
 import type { InlineEditService } from '@/features/inline-edit/InlineEditService';
 import type { EditorSelectionContext } from '@/utils/editor';
 
@@ -29,13 +29,23 @@ describe('InlineEditModal', () => {
     } as unknown as jest.Mocked<InlineEditService>;
   });
 
-  function createModal(context?: EditorSelectionContext): InlineEditModal {
+  function createModal(
+    context?: EditorSelectionContext,
+    overrides?: {
+      modelOptions?: InlineEditModelOption[];
+      initialModel?: string;
+      onModelChange?: (model: string) => void;
+    },
+  ): InlineEditModal {
     const modal = new InlineEditModal({
       app: mockApp,
       editor: mockEditor,
       view: mockView,
       service: mockService,
       context,
+      modelOptions: overrides?.modelOptions,
+      initialModel: overrides?.initialModel,
+      onModelChange: overrides?.onModelChange,
     });
     (modal as any).contentEl = createMockEl();
     (modal as any).close = jest.fn();
@@ -235,5 +245,89 @@ describe('InlineEditModal', () => {
     } finally {
       ownerWin.requestAnimationFrame = origRaf;
     }
+  });
+
+  it('renders model selector options and forwards selected model to generateEdit', async () => {
+    const onModelChange = jest.fn();
+    const modal = createModal(undefined, {
+      modelOptions: [
+        { value: 'gpt-5', label: 'GPT-5', group: 'codex' },
+        { value: 'claude-sonnet', label: 'Claude Sonnet', group: 'claude' },
+      ],
+      initialModel: 'gpt-5',
+      onModelChange,
+    });
+    InlineEditModal.prototype.onOpen.call(modal);
+
+    const selectEl = (modal as any).contentEl.querySelector('.claudian-plus-inline-edit-model-select');
+    expect(selectEl).not.toBeNull();
+    expect(selectEl.value).toBe('gpt-5');
+
+    selectEl.value = 'claude-sonnet';
+    selectEl.dispatchEvent({ type: 'change' });
+    expect(onModelChange).toHaveBeenCalledWith('claude-sonnet');
+
+    mockService.generateEdit.mockResolvedValue({
+      originalText: 'original code',
+      replacementText: 'edited code',
+      diffLines: [
+        { type: 'delete', text: 'original code' },
+        { type: 'insert', text: 'edited code' },
+      ],
+    });
+
+    const input = (modal as any).contentEl.querySelector('.claudian-plus-inline-edit-input');
+    input.value = 'improve';
+    await (modal as any).startGeneration();
+
+    expect(mockService.generateEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'claude-sonnet' }),
+      expect.any(Object),
+    );
+  });
+
+  it('supports per-hunk keep/skip toggles and applies partial diff replacement', async () => {
+    mockService.generateEdit.mockResolvedValue({
+      originalText: 'alpha\nmid\nomega',
+      replacementText: 'ALPHA\nmid\nOMEGA',
+      diffLines: [
+        { type: 'delete', text: 'alpha' },
+        { type: 'insert', text: 'ALPHA' },
+        { type: 'equal', text: 'mid' },
+        { type: 'delete', text: 'omega' },
+        { type: 'insert', text: 'OMEGA' },
+      ],
+    });
+
+    const modal = createModal({
+      notePath: 'Notes/Test.md',
+      mode: 'selection',
+      selectedText: 'alpha\nmid\nomega',
+      lineCount: 3,
+      selectionRange: { from: { line: 0, ch: 0 }, to: { line: 2, ch: 5 } },
+    });
+    InlineEditModal.prototype.onOpen.call(modal);
+
+    const input = (modal as any).contentEl.querySelector('.claudian-plus-inline-edit-input');
+    input.value = 'uppercase ends';
+    await (modal as any).startGeneration();
+
+    const toggles = (modal as any).contentEl.querySelectorAll('.claudian-plus-diff-hunk-toggle');
+    expect(toggles).toHaveLength(2);
+    expect(toggles[0].textContent).toBe('Keep');
+
+    // Skip second hunk so only the first hunk is applied
+    toggles[1].dispatchEvent({ type: 'click' });
+    expect(toggles[1].textContent).toBe('Skipped');
+
+    const acceptBtn = (modal as any).acceptBtn;
+    expect(acceptBtn.textContent).toBe('Accept 1/2 hunks (Mod+Enter)');
+
+    modal.acceptAndApply();
+    expect(mockEditor.replaceRange).toHaveBeenCalledWith(
+      'ALPHA\nmid\nomega',
+      { line: 0, ch: 0 },
+      { line: 2, ch: 5 },
+    );
   });
 });

@@ -17,6 +17,7 @@
 @import "./components/turn-nav.css";
 @import "./components/code.css";
 @import "./components/thinking.css";
+@import "./components/corner-dots.css";
 @import "./components/toolcalls.css";
 @import "./components/status-panel.css";
 @import "./components/subagent.css";
@@ -40,6 +41,7 @@
 @import "./toolbar/service-tier-toggle.css";
 @import "./toolbar/external-context.css";
 @import "./toolbar/mcp-selector.css";
+@import "./toolbar/session-config-popover.css";
 @import "./toolbar/interrupt-button.css";
 
 /* Features */

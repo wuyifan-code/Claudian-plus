@@ -18,6 +18,7 @@ describe('DeepSeek Harness conservative service contract', () => {
       supportsPlanMode: false, supportsRewind: false, supportsFork: false, supportsProviderCommands: false,
       supportsImageAttachments: false, supportsInstructionMode: false, supportsMcpTools: false,
       supportsSharedAgentSkills: false, supportsTurnSteer: false, reasoningControl: 'effort',
+      constitutionDelivery: 'persona-config',
     });
   });
 });

@@ -2627,7 +2627,9 @@ describe('StreamController - Text Content', () => {
 
         const serialize = (el: any) =>
           el.children
-            .filter((child: any) => !String(child.className).includes('claudian-plus-text-copy-btn'))
+            .filter((child: any) =>
+              !String(child.className).includes('claudian-plus-text-copy-btn')
+              && !String(child.className).includes('claudian-plus-text-actions-bar'))
             .map((child: any) => `${child.className}::${child.textContent}`)
             .join('||');
 
@@ -2996,6 +2998,91 @@ describe('StreamController - Text Content', () => {
 
       // Timer should still be set (interval not cleared by the null check)
       expect(deps.state.flavorTimerInterval).not.toBeNull();
+    });
+  });
+
+  describe('showThinkingIndicator - CornerDots semantic states', () => {
+    it('mounts CornerDots in think state when no tool is running and removes it on hide', () => {
+      deps.state.responseStartTime = performance.now();
+
+      controller.showThinkingIndicator();
+      jest.advanceTimersByTime(12000);
+
+      const dotsHost = deps.state.thinkingEl?.querySelector('.claudian-plus-thinking-dots');
+      expect(dotsHost).not.toBeNull();
+      expect(dotsHost?.querySelector('svg')?.getAttribute('aria-label')).toBe('Loading: think');
+
+      controller.hideThinkingIndicator();
+      expect(deps.state.thinkingEl).toBeNull();
+      expect((controller as any).thinkingIndicatorDots).toBeNull();
+    });
+
+    it('transitions CornerDots through search, read, write, code, and back to think via hub transitions', async () => {
+      const msg = createTestMessage();
+      deps.state.responseStartTime = performance.now();
+
+      controller.showThinkingIndicator();
+      jest.advanceTimersByTime(12000);
+
+      const dots = (controller as any).thinkingIndicatorDots;
+      expect(dots.getState()).toBe('think');
+      const setStateSpy = jest.spyOn(dots, 'setState');
+
+      await controller.handleStreamChunk(
+        { type: 'tool_use', id: 'grep-1', name: 'Grep', input: { pattern: 'foo' } },
+        msg,
+      );
+      expect(setStateSpy).toHaveBeenCalledWith('search');
+
+      await controller.handleStreamChunk(
+        { type: 'tool_use', id: 'read-1', name: 'Read', input: { file_path: 'a.md' } },
+        msg,
+      );
+      expect(setStateSpy).toHaveBeenCalledWith('read');
+
+      await controller.handleStreamChunk(
+        { type: 'tool_result', id: 'read-1', content: 'ok' },
+        msg,
+      );
+      expect(setStateSpy).toHaveBeenLastCalledWith('search');
+
+      await controller.handleStreamChunk(
+        { type: 'tool_result', id: 'grep-1', content: 'done' },
+        msg,
+      );
+      expect(setStateSpy).toHaveBeenLastCalledWith('think');
+
+      await controller.handleStreamChunk(
+        { type: 'tool_use', id: 'write-1', name: 'Write', input: { file_path: 'b.md', content: 'x' } },
+        msg,
+      );
+      expect(setStateSpy).toHaveBeenLastCalledWith('write');
+
+      await controller.handleStreamChunk(
+        { type: 'tool_use', id: 'bash-1', name: 'Bash', input: { command: 'ls' } },
+        msg,
+      );
+      expect(setStateSpy).toHaveBeenLastCalledWith('code');
+
+      await controller.handleStreamChunk(
+        { type: 'done' },
+        msg,
+      );
+      expect(setStateSpy).toHaveBeenLastCalledWith('think');
+    });
+
+    it('starts CornerDots in the running tool state if indicator appears mid-tool', async () => {
+      const msg = createTestMessage();
+      deps.state.responseStartTime = performance.now();
+
+      await controller.handleStreamChunk(
+        { type: 'tool_use', id: 'bash-1', name: 'Bash', input: { command: 'npm test' } },
+        msg,
+      );
+      jest.advanceTimersByTime(12000);
+
+      const dotsHost = deps.state.thinkingEl?.querySelector('.claudian-plus-thinking-dots');
+      expect(dotsHost?.querySelector('svg')?.getAttribute('aria-label')).toBe('Loading: code');
     });
   });
 });

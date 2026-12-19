@@ -41,22 +41,18 @@ describe('AuxiliaryRequestPolicy', () => {
       const policy = new AuxiliaryRequestPolicy('economy');
 
       expect(policy.allowsAutomaticTask('auto-title')).toBe(false);
-      expect(policy.allowsAutomaticTask('auto-micro-dream')).toBe(false);
-      expect(policy.allowsAutomaticTask('auto-dream')).toBe(false);
     });
 
     it('allows every automatic background task in standard mode', () => {
       const policy = new AuxiliaryRequestPolicy('standard');
 
       expect(policy.allowsAutomaticTask('auto-title')).toBe(true);
-      expect(policy.allowsAutomaticTask('auto-micro-dream')).toBe(true);
-      expect(policy.allowsAutomaticTask('auto-dream')).toBe(true);
     });
 
     it('never consumes the budget when the policy blocks a task', () => {
       const gate = createGate({ resolveSavingMode: () => 'economy' });
 
-      expect(gate.allowsAutomaticTask('auto-micro-dream')).toBe(false);
+      expect(gate.allowsAutomaticTask('auto-title')).toBe(false);
       expect(gate.getIssuedToday()).toBe(0);
     });
   });

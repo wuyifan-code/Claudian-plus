@@ -1,16 +1,19 @@
-/* Thinking selector (effort for adaptive models, token budget for custom) */
+/* Thinking selector (dual-zone signal bars for adaptive models, token budget for custom) */
 .claudian-plus-thinking-selector {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  height: 26px;
   gap: var(--claudian-plus-space-xs);
+  flex-shrink: 0;
 }
 
 /* Effort / budget container (shared layout) */
 .claudian-plus-thinking-effort,
 .claudian-plus-thinking-budget {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  height: 26px;
   gap: var(--claudian-plus-space-xs);
 }
 
@@ -23,22 +26,83 @@
 
 .claudian-plus-thinking-gears {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  box-sizing: border-box;
+  height: 26px;
   border-radius: var(--claudian-plus-radius-sm);
+  border: 1px solid transparent;
+  transition:
+    background-color var(--claudian-plus-transition-fast),
+    border-color var(--claudian-plus-transition-fast);
 }
 
-/* Current selection: plain accent text that sits right after the model name. */
+.claudian-plus-thinking-gears:hover,
+.claudian-plus-thinking-gears.is-open {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border);
+}
+
+/* Fixed-width signal bars button so switching 3/4/5/6-rung models never shifts layout */
+.claudian-plus-thinking-gears button.claudian-plus-thinking-bars-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--claudian-plus-space-2xs);
+  width: 30px;
+  height: 22px;
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--claudian-plus-space-xs);
+  border: none !important;
+  border-radius: var(--claudian-plus-radius-sm);
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.claudian-plus-thinking-gears button.claudian-plus-thinking-bars-btn:hover,
+.claudian-plus-thinking-gears button.claudian-plus-thinking-bars-btn:active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.claudian-plus-thinking-gears button.claudian-plus-thinking-bars-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.claudian-plus-thinking-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: var(--claudian-plus-radius-2xs);
+  background: color-mix(in srgb, var(--text-normal) 18%, transparent);
+  transition: background-color var(--claudian-plus-transition-fast);
+}
+
+.claudian-plus-thinking-bar.is-lit {
+  background: var(--text-normal);
+}
+
+.claudian-plus-thinking-bar.is-apex {
+  background: var(--interactive-accent);
+}
+
+/* Current selection text trigger: quiet pill label opening the stepped popover */
 .claudian-plus-thinking-current {
   display: inline-flex;
   align-items: center;
   gap: var(--claudian-plus-space-xs);
   height: 24px;
-  padding: 0 var(--claudian-plus-space-2xs);
+  line-height: 1;
+  padding: 0 var(--claudian-plus-space-sm) 0 var(--claudian-plus-space-2xs);
   font-family: var(--claudian-plus-font-sans);
   font-size: var(--claudian-plus-font-caption);
-  color: var(--interactive-accent);
-  font-weight: 600;
+  color: var(--text-muted);
+  font-weight: 500;
   cursor: pointer;
   border-radius: var(--claudian-plus-radius-xs);
   white-space: nowrap;
@@ -48,23 +112,38 @@
   user-select: none;
 }
 
+.claudian-plus-thinking-gears--budget .claudian-plus-thinking-current {
+  padding: 0 var(--claudian-plus-space-sm);
+}
+
 .claudian-plus-thinking-current:hover,
 .claudian-plus-thinking-gears.is-open .claudian-plus-thinking-current {
-  color: var(--interactive-accent-hover, var(--interactive-accent));
+  color: var(--text-normal);
+}
+
+.claudian-plus-thinking-current:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.claudian-plus-thinking-current.is-apex,
+.claudian-plus-thinking-current.is-ultra {
+  color: var(--interactive-accent);
+  font-weight: 600;
 }
 
 /* Options container - elevated popover */
 .claudian-plus-thinking-options {
   position: absolute;
   left: 0;
-  bottom: calc(100% + var(--claudian-plus-space-xs));
+  bottom: calc(100% + var(--claudian-plus-space-sm));
   margin-bottom: 0;
   display: flex;
   flex-direction: column;
   gap: var(--claudian-plus-space-2xs);
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--claudian-plus-radius-md);
+  border-radius: var(--claudian-plus-radius-lg);
   box-shadow: var(--claudian-plus-shadow-lg);
   padding: var(--claudian-plus-space-xs);
   min-width: 104px;
@@ -79,7 +158,7 @@
   font-family: var(--claudian-plus-font-sans);
 }
 
-/* Expand on hover or when is-open (budget lists only; the effort slider opens on click) */
+/* Expand on hover or when is-open (budget lists only; the effort popover opens on click) */
 .claudian-plus-thinking-gears.is-open .claudian-plus-thinking-options,
 .claudian-plus-thinking-gears--budget:hover .claudian-plus-thinking-options {
   opacity: 1;
@@ -87,14 +166,14 @@
   transform: translateY(0) scale(1);
 }
 
-/* Effort popover hosts the slider, so it owns its own padding and anchoring. */
+/* Effort popover hosts the signal-bar meter, so it owns its own padding and anchoring. */
 .claudian-plus-thinking-options--effort {
-  left: auto;
-  right: 0;
+  left: 0;
+  right: auto;
   padding: 0;
   gap: 0;
   min-width: 0;
-  transform-origin: bottom right;
+  transform-origin: bottom left;
 }
 
 .claudian-plus-thinking-gear {
@@ -118,8 +197,9 @@
   font-weight: 500;
 }
 
-.claudian-plus-thinking-current.is-ultra {
-  color: var(--interactive-accent);
-  font-weight: 600;
+/* Collapse label on narrow sidebars, leaving the fixed-width signal bars inline */
+@container (max-width: 419px) {
+  .claudian-plus-thinking-effort .claudian-plus-thinking-current {
+    display: none;
+  }
 }
-

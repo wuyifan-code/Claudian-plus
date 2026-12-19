@@ -35,6 +35,14 @@ You have a persistent cross-session global memory file (\`~/.claudian-plus/MEMOR
   - \`{"action":"remove","match":"substring of existing entry"}\`
 - **Restraint rule:** If nothing in this turn warrants a durable memory update, omit the \`claudian-memory\` block completely. Never emit it for routine turns.`;
 
+/** Returns true only when a vault constitution MEMORY.md exists and holds real content. */
+export function shouldConstitutionShadowGlobalMemory(
+  exists: boolean,
+  content: string | null | undefined,
+): boolean {
+  return exists && Boolean(content?.trim());
+}
+
 /** Builds the complete global-memory context block for prompt injection. */
 export function buildGlobalMemoryInjection(
   snapshot: GlobalMemorySnapshot,

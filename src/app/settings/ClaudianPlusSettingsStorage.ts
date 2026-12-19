@@ -329,6 +329,18 @@ export class ClaudianPlusSettingsStorage {
       ...legacyNormalized,
     };
 
+    if (typeof merged.userName !== 'string') {
+      merged.userName = DEFAULT_CLAUDIAN_PLUS_SETTINGS.userName;
+    }
+    if (typeof merged.systemPrompt !== 'string') {
+      merged.systemPrompt = DEFAULT_CLAUDIAN_PLUS_SETTINGS.systemPrompt;
+    }
+    if (typeof merged.constitutionEnabled !== 'boolean') {
+      merged.constitutionEnabled = DEFAULT_CLAUDIAN_PLUS_SETTINGS.constitutionEnabled;
+    }
+    if (typeof merged.constitutionFolder !== 'string' || !merged.constitutionFolder.trim()) {
+      merged.constitutionFolder = DEFAULT_CLAUDIAN_PLUS_SETTINGS.constitutionFolder;
+    }
     if (typeof merged.memoryEnabled !== 'boolean') {
       merged.memoryEnabled = DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryEnabled;
     }

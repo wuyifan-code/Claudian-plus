@@ -359,7 +359,7 @@ describe('prepareOpencodeLaunchArtifacts', () => {
 
     expect(result.obsidianMcpPath).toBe(path.join(tmpRoot, '.claudian-plus', 'opencode', 'obsidian-mcp.cjs'));
     const script = await fs.readFile(result.obsidianMcpPath!, 'utf8');
-    expect(script).toContain("serverInfo: { name: 'claudian-plus-obsidian'");
+    expect(script).toMatch(/serverInfo:\s*\{\s*name:\s*['"]claudian-plus-obsidian['"]/);
     expect(JSON.parse(result.configContent).mcp['claudian-plus-obsidian']).toMatchObject({
       type: 'local',
       command: [process.execPath, result.obsidianMcpPath],

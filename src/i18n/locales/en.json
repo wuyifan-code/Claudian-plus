@@ -66,6 +66,12 @@
       "label": "Stop",
       "tooltip": "Stop generation (Esc)"
     },
+    "welcomeHint": "Type @ to cite notes, / for commands, or Enter to send",
+    "input": {
+      "placeholder": "How can I help you today?",
+      "send": "Send message",
+      "sendTooltip": "Send message (Enter)"
+    },
     "rewind": {
       "confirmMessage": "Rewind to this point? File changes after this message will be reverted. Rewinding does not affect files edited manually or via bash.",
       "confirmMessageConversationOnly": "Rewind conversation to this point? File changes will be kept.",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "Session options",
+      "sessionConfigTitle": "Session configuration",
+      "sessionConfigActive": "{count} active",
+      "reasoning": "Reasoning",
+      "mode": "Mode",
+      "serviceTier": "Service tier",
+      "externalDirs": "External folders",
+      "mcpServers": "MCP servers",
+      "contextWindow": "Context window"
+    },
+    "welcome": {
+      "morning": "Good morning, {vault}",
+      "afternoon": "Good afternoon, {vault}",
+      "evening": "Good evening, {vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "Search sessions...",
+      "empty": "No chat sessions yet",
+      "noMatches": "No matching sessions",
+      "startFirst": "Start new chat",
+      "openInNewTab": "Open in new tab",
+      "openInCurrentTab": "Open in current tab",
+      "rename": "Rename",
+      "renameSession": "Rename session",
+      "delete": "Delete",
+      "deleteSession": "Delete session",
+      "untitled": "Untitled",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "moveToGroup": "Move to section",
+      "newGroup": "New section...",
+      "removeFromGroup": "Remove from section",
+      "groupPlaceholder": "Section name",
+      "sectionPinned": "Pinned",
+      "sectionToday": "Today",
+      "sectionYesterday": "Yesterday",
+      "sectionLast7Days": "Last 7 days",
+      "sectionLast30Days": "Last 30 days",
+      "sectionOlder": "Older"
+    },
+    "contextTray": {
+      "showLess": "Show less"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "Search settings...",
       "empty": "No matching settings"
+    },
+    "dualColumn": {
+      "name": "Dual-column layout",
+      "desc": "Show the conversation rail alongside the chat when the panel is at least 820px wide."
     }
+  },
+  "inlineEdit": {
+    "title": "Inline edit with AI",
+    "closeAria": "Close",
+    "selectedLines": "Selected lines: {count}",
+    "cursorInsertion": "Cursor insertion point",
+    "modelLabel": "Model",
+    "inputPlaceholder": "Describe changes or text to generate... (Enter to generate, Shift+Enter for newline)",
+    "cancel": "Cancel (Esc)",
+    "generate": "Generate (Enter)",
+    "accept": "Accept (Mod+Enter)",
+    "acceptPartial": "Accept {accepted}/{total} hunks (Mod+Enter)",
+    "generating": "Generating diff...",
+    "ready": "Diff preview ready. Press Mod+Enter to accept.",
+    "error": "Error: {message}",
+    "hunkLabel": "Change {index}",
+    "hunkKeep": "Keep",
+    "hunkSkip": "Skipped"
+  },
+  "commands": {
+    "createMocPlaceholder": "Enter the topic for the MOC (e.g., \"Project Management\", \"Rust Programming\")",
+    "applyTagsPlaceholder": "Enter tags to add to frontmatter (e.g., #research, #obsidian)",
+    "applyTagsSuccess": "Updated frontmatter tags ({count})",
+    "applyTagsEmpty": "No valid tags provided.",
+    "openNoteFirst": "Open a Markdown note first.",
+    "constitutionInitialized": "Agent constitution ready in {folder}/"
   }
 }

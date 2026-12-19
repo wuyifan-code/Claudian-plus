@@ -63,11 +63,15 @@
 }
 
 .claudian-plus-input-nav-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--claudian-plus-space-2xs);
   flex-shrink: 0;
   margin-inline-start: auto;
+  padding: var(--claudian-plus-space-2xs);
+  border-radius: var(--claudian-plus-radius-sm);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
 }
 
 .claudian-plus-input-nav-btn {
@@ -239,7 +243,7 @@
   flex-wrap: wrap;
   row-gap: var(--claudian-plus-space-xs);
   min-height: 32px;
-  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs) var(--claudian-plus-space-xs);
+  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm) var(--claudian-plus-space-xs);
 }
 
 /* Composer queue status row (queued follow-up preview + steer action) */

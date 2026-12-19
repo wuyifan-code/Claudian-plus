@@ -134,4 +134,52 @@ describe('ambientFormatter', () => {
     const stripped = stripAmbientContext(prompt);
     expect(stripped).toBe('User question here');
   });
+
+  it('emits compact unchanged anchors for markdown and canvas when unchanged is true', () => {
+    const mdSnapshot: AmbientContextSnapshot = {
+      timestamp: Date.now(),
+      mode: 'auto',
+      document: {
+        path: 'Specs/Architecture.md',
+        basename: 'Architecture',
+        extension: 'md',
+        frontmatter: { status: 'draft' },
+        tags: [],
+        tableOfContents: [{ heading: 'Intro', level: 1, line: 1 }],
+      },
+      focus: {
+        type: 'full_document',
+        content: 'A'.repeat(10_000),
+      },
+      graph: { inlinks: ['Other.md'], outlinks: [] },
+    };
+
+    const mdAnchor = formatAmbientContextXml(mdSnapshot, { unchanged: true });
+    expect(mdAnchor).toBe(
+      '<ambient_context>\n<active_document path="Specs/Architecture.md" unchanged="true" />\n</ambient_context>',
+    );
+    expect(mdAnchor.length).toBeLessThan(200);
+    expect(stripAmbientContext(`Hello\n\n${mdAnchor}`)).toBe('Hello');
+
+    const canvasSnapshot: AmbientContextSnapshot = {
+      ...mdSnapshot,
+      document: {
+        path: 'Boards/Map.canvas',
+        basename: 'Map',
+        extension: 'canvas',
+        frontmatter: null,
+        tags: [],
+        tableOfContents: [],
+      },
+      focus: {
+        type: 'canvas_node',
+        content: 'Node body',
+      },
+    };
+    const canvasAnchor = formatAmbientContextXml(canvasSnapshot, { unchanged: true });
+    expect(canvasAnchor).toBe(
+      '<ambient_context>\n<active_canvas path="Boards/Map.canvas" unchanged="true" />\n</ambient_context>',
+    );
+    expect(canvasAnchor.length).toBeLessThan(200);
+  });
 });

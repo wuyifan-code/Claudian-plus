@@ -321,10 +321,63 @@ button.claudian-plus-view-switcher-btn.is-active {
   outline-offset: 2px;
 }
 
+.claudian-plus-workspace-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.claudian-plus-chat-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .claudian-plus-sessions-view-host {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Antigravity-style dual-column layout once the pane is wide enough for both
+   the centered chat column and the trailing conversation rail. */
+@container claudian-plus-chat (min-width: 820px) {
+  .claudian-plus-dual-column .claudian-plus-workspace-body {
+    flex-direction: row-reverse;
+  }
+
+  .claudian-plus-container.claudian-plus-dual-column .claudian-plus-sessions-view-host,
+  .claudian-plus-container.claudian-plus-dual-column .claudian-plus-sessions-view-host.claudian-plus-hidden {
+    display: flex;
+    flex: 0 0 252px;
+    width: 252px;
+    border-inline-start: 1px solid var(--background-modifier-border);
+    border-inline-end: none;
+    background: var(--background-secondary);
+  }
+
+  .claudian-plus-container.claudian-plus-dual-column .claudian-plus-chat-main,
+  .claudian-plus-container.claudian-plus-dual-column .claudian-plus-chat-main.claudian-plus-hidden {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--background-primary);
+  }
+
+  .claudian-plus-dual-column .claudian-plus-chat-main .claudian-plus-input-footer {
+    padding-inline: var(--claudian-plus-space-lg);
+    padding-bottom: var(--claudian-plus-space-sm);
+  }
+
+  .claudian-plus-dual-column .claudian-plus-view-switcher {
+    display: none;
+  }
 }

@@ -11,7 +11,7 @@ patchSetMaxListenersForElectron();
 StartupProfiler.finishModuleEvaluation();
 
 import type { Editor, WorkspaceLeaf } from 'obsidian';
-import { MarkdownView, Notice, Platform, Plugin } from 'obsidian';
+import { MarkdownView, Notice, Platform, Plugin, TFile } from 'obsidian';
 
 import { ConversationRepository } from './app/conversations/ConversationRepository';
 import { ClaudianPlusProviderHost } from './app/providers/ClaudianPlusProviderHost';
@@ -26,9 +26,10 @@ import {
   setSharedBackgroundRequestGate,
 } from './core/auxiliary/AuxiliaryRequestPolicy';
 import {
-  ObsidianMcpServer,
-  type ObsidianMcpServerHandle,
-} from './core/mcp/ObsidianMcpServer';
+  buildConstitutionBlock,
+  ConstitutionStore,
+  DEFAULT_CONSTITUTION_FOLDER,
+} from './core/constitution';
 import {
   DEFAULT_GLOBAL_MEMORY_MAX_CHARS,
   DEFAULT_GLOBAL_MEMORY_MAX_LINES,
@@ -40,7 +41,11 @@ import {
   undoLastCanvasWrite,
 } from './core/obsidian';
 import { resolveGenerativeUiInstruction } from './core/prompt/generativeUi';
-import { buildGlobalMemoryInjection } from './core/prompt/globalMemory';
+import {
+  buildGlobalMemoryInjection,
+  shouldConstitutionShadowGlobalMemory,
+} from './core/prompt/globalMemory';
+import { getEnabledProviderForModel } from './core/providers/modelRouting';
 import {
   getEnvironmentVariablesForScope as getScopedEnvironmentVariables,
   getRuntimeEnvironmentText,
@@ -83,11 +88,18 @@ import {
   type NoteUiEmbedHandle,
   registerNoteUiEmbed,
 } from './features/chat/rendering/NoteUiEmbed';
-import { InlineEditModal, InlineEditService } from './features/inline-edit';
+import { InlineEditModal, type InlineEditModelOption, InlineEditService } from './features/inline-edit';
+import {
+  buildCreateMocPrompt,
+  buildSuggestTagsPrompt,
+  buildSummarizeNotePrompt,
+  mergeTagsIntoFrontmatter,
+  parseTagInput,
+} from './features/notes/noteCommands';
 import { ClaudianPlusSettingTab } from './features/settings/ClaudianPlusSettings';
-import { getLocale, localeText, setLocale } from './i18n/i18n';
+import { getLocale, setLocale, t } from './i18n/i18n';
 import type { Locale } from './i18n/types';
-import { registerBuiltInProviders } from './providers';
+import { cleanupLegacyLoopbackObsidianMcp, registerBuiltInProviders } from './providers';
 import { feedbackBus } from './shared/feedback/FeedbackBus';
 import { configureDeviceSettingsKeyStore, getHostnameKey } from './utils/env';
 import { isRecord } from './utils/guards';
@@ -150,6 +162,8 @@ export default class ClaudianPlusPlugin extends Plugin {
   readonly startupCoordinator = new StagedStartupCoordinator({ scheduler: this.idleScheduler });
   readonly providerHost = new ClaudianPlusProviderHost(this);
   private _globalMemoryStore: GlobalMemoryStore | null = null;
+  private _constitutionStore: ConstitutionStore | null = null;
+  private _constitutionStoreFolder: string | null = null;
   private _auxiliaryRequestGate: AuxiliaryRequestGate | null = null;
   private backgroundUsageSaveTimer: number | null = null;
   private hasPendingUsageSave = false;
@@ -169,8 +183,6 @@ export default class ClaudianPlusPlugin extends Plugin {
   private remainingSessionMetadataLoad: Promise<void> | null = null;
   private isUnloading = false;
   private obsidianToolBridge: ObsidianToolBridge | null = null;
-  private obsidianMcpServer: ObsidianMcpServer | null = null;
-  private obsidianMcpServerHandle: ObsidianMcpServerHandle | null = null;
   private noteUiEmbed: NoteUiEmbedHandle | null = null;
 
   async onload() {
@@ -310,12 +322,46 @@ export default class ClaudianPlusPlugin extends Plugin {
         editorCheckCallback: (checking: boolean, editor: Editor, ctx: unknown) => {
           if (!(ctx instanceof MarkdownView)) return false;
           if (!checking) {
+            const preferredProviderId = ProviderRegistry.resolveNewConversationProviderId(this.settings);
+            const activeContext = this.getActiveChatContext();
+            const defaultProviderId = activeContext?.providerId ?? preferredProviderId;
+            const modelOptions: InlineEditModelOption[] = [];
+            const seenModels = new Set<string>();
+            for (const pid of ProviderRegistry.getEnabledProviderIds(this.settings)) {
+              if (ProviderRegistry.resolveAuxQueryProviderId(this.settings, pid) !== pid) {
+                continue;
+              }
+              for (const option of ProviderRegistry.getChatUIConfig(pid).getModelOptions(this.settings)) {
+                if (seenModels.has(option.value)) {
+                  continue;
+                }
+                seenModels.add(option.value);
+                modelOptions.push({
+                  value: option.value,
+                  label: option.label,
+                  group: pid,
+                });
+              }
+            }
+            const candidateModel = activeContext?.model
+              ?? (typeof this.settings.model === 'string' && this.settings.model.trim()
+                ? this.settings.model.trim()
+                : undefined);
+            const resolvedInitialModel = (
+              candidateModel && modelOptions.some((option) => option.value === candidateModel)
+            )
+              ? candidateModel
+              : modelOptions[0]?.value;
+            let selectedModel = resolvedInitialModel;
+
             const runnerFactory = () => {
-              const preferredProviderId = ProviderRegistry.resolveNewConversationProviderId(this.settings);
+              const routedProviderId = selectedModel
+                ? getEnabledProviderForModel(selectedModel, this.settings, defaultProviderId)
+                : defaultProviderId;
               const providerId = ProviderRegistry.resolveAuxQueryProviderId(
                 this.settings,
-                preferredProviderId,
-              ) ?? preferredProviderId;
+                routedProviderId,
+              ) ?? routedProviderId;
               return ProviderRegistry.createAuxQueryRunner(this, providerId);
             };
             const service = new InlineEditService(runnerFactory);
@@ -324,6 +370,11 @@ export default class ClaudianPlusPlugin extends Plugin {
               editor,
               view: ctx,
               service,
+              modelOptions,
+              initialModel: resolvedInitialModel,
+              onModelChange: (model) => {
+                selectedModel = model;
+              },
             });
             modal.open();
           }
@@ -380,6 +431,30 @@ export default class ClaudianPlusPlugin extends Plugin {
       });
 
       this.addCommand({
+        id: 'open-agent-constitution',
+        name: 'Open agent constitution (soul / rules / memory)',
+        callback: async () => {
+          const store = this.getConstitutionStore();
+          const legacyMemory = await this.getGlobalMemoryStore().loadRaw().catch(() => null);
+          const migration = await store.migrateIfNeeded({
+            legacySystemPrompt: this.settings.systemPrompt,
+            legacyMemoryContent: legacyMemory,
+          });
+          const paths = store.getPaths();
+          const soulFile = this.app.vault.getAbstractFileByPath(paths.soulPath);
+          if (soulFile instanceof TFile) {
+            await this.app.workspace.getLeaf(false).openFile(soulFile);
+          }
+          if (migration.createdFiles.length > 0) {
+            feedbackBus.success(
+              'constitution.ready',
+              t('commands.constitutionInitialized', { folder: migration.folder }),
+            );
+          }
+        },
+      });
+
+      this.addCommand({
         id: 'summarize-current-note',
         name: 'Summarize current note',
         editorCallback: (_editor: Editor, ctx) => {
@@ -388,10 +463,10 @@ export default class ClaudianPlusPlugin extends Plugin {
             : this.app.workspace.getActiveViewOfType(MarkdownView);
           const file = view?.file;
           if (!file) {
-            new Notice('Open a Markdown note first.');
+            feedbackBus.info('notes.noActiveNote', t('commands.openNoteFirst'));
             return;
           }
-          const prompt = `Summarize the note "${file.basename}" in 3-5 bullet points. Focus on the main ideas and actionable items.`;
+          const prompt = buildSummarizeNotePrompt(file.basename);
           void this.sendPromptToChat(prompt, [file.path]);
         },
       });
@@ -405,11 +480,43 @@ export default class ClaudianPlusPlugin extends Plugin {
             : this.app.workspace.getActiveViewOfType(MarkdownView);
           const file = view?.file;
           if (!file) {
-            new Notice('Open a Markdown note first.');
+            feedbackBus.info('notes.noActiveNote', t('commands.openNoteFirst'));
             return;
           }
-          const prompt = `Analyze the note "${file.basename}" and suggest 5-8 relevant tags. Format them as #tag. Consider the topic, key concepts, and how this note might connect to others in my vault.`;
+          const prompt = buildSuggestTagsPrompt(file.basename);
           void this.sendPromptToChat(prompt, [file.path]);
+        },
+      });
+
+      this.addCommand({
+        id: 'apply-tags-to-frontmatter',
+        name: 'Apply tags to current note frontmatter',
+        editorCallback: (_editor: Editor, ctx) => {
+          const view = ctx instanceof MarkdownView
+            ? ctx
+            : this.app.workspace.getActiveViewOfType(MarkdownView);
+          const file = view?.file;
+          if (!file) {
+            feedbackBus.info('notes.noActiveNote', t('commands.openNoteFirst'));
+            return;
+          }
+          new QuickAgentInputModal(this.app, async (rawInput) => {
+            const parsedTags = parseTagInput(rawInput);
+            if (parsedTags.length === 0) {
+              feedbackBus.info('notes.tagsEmpty', t('commands.applyTagsEmpty'));
+              return;
+            }
+            await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+              fm.tags = mergeTagsIntoFrontmatter(fm.tags, parsedTags);
+            });
+            feedbackBus.success(
+              'notes.tagsApplied',
+              t('commands.applyTagsSuccess', {
+                count: String(parsedTags.length),
+                file: file.basename,
+              }),
+            );
+          }, t('commands.applyTagsPlaceholder')).open();
         },
       });
 
@@ -418,12 +525,9 @@ export default class ClaudianPlusPlugin extends Plugin {
         name: 'Create MOC for topic',
         callback: () => {
           new QuickAgentInputModal(this.app, async (topic) => {
-            const prompt = `Create a Map of Content (MOC) for the topic "${topic}". Search my vault for related notes and organize them into a structured index with sections. Use [[wikilinks]] for each entry and add brief descriptions.`;
+            const prompt = buildCreateMocPrompt(topic);
             await this.sendPromptToChat(prompt);
-          }, localeText(
-            '输入要创建 MOC 的主题（例如：“项目管理”“Rust 编程”）',
-            'Enter the topic for the MOC (e.g., "Project Management", "Rust Programming")',
-          )).open();
+          }, t('commands.createMocPlaceholder')).open();
         },
       });
 
@@ -442,21 +546,6 @@ export default class ClaudianPlusPlugin extends Plugin {
       // Defer non-UI background maintenance tasks until Obsidian's workspace layout is ready
       const schedulePhase2 = () => {
         if (this.isUnloading) return;
-
-        const hasEnabledMcpProvider = ProviderRegistry.getRegisteredProviderIds().some((providerId) =>
-          ProviderRegistry.isEnabled(providerId, this.settings) &&
-          ProviderRegistry.getCapabilities(providerId).supportsMcpTools,
-        );
-        if (hasEnabledMcpProvider) {
-          this.startupCoordinator.registerIdleTask(
-            'mcp-server-init',
-            'Internal Obsidian MCP server initialization',
-            async () => {
-              await this.ensureObsidianMcpServer().catch(() => {});
-            },
-            'idle',
-          );
-        }
 
         void this.startupCoordinator.advanceToPhase(StartupPhase.Phase2_IdleBackground);
       };
@@ -496,13 +585,6 @@ export default class ClaudianPlusPlugin extends Plugin {
     void this.persistOpenTabStates().catch(() => undefined);
     void this.obsidianToolBridge?.stop();
     this.obsidianToolBridge = null;
-    if (this.obsidianMcpServer) {
-      const adapter = new VaultFileAdapter(this.app);
-      void ObsidianMcpServer.unregisterFromMcpConfigFile(adapter).catch(() => undefined);
-      void this.obsidianMcpServer.stop().catch(() => undefined);
-      this.obsidianMcpServer = null;
-      this.obsidianMcpServerHandle = null;
-    }
     void ProviderWorkspaceRegistry.disposeInitialized();
   }
 
@@ -513,23 +595,6 @@ export default class ClaudianPlusPlugin extends Plugin {
     }
     this.obsidianToolBridge ??= new ObsidianToolBridge(this.app);
     return this.obsidianToolBridge.start();
-  }
-
-  /** Expose native Obsidian tools via local SSE MCP server for Claude Code. */
-  async ensureObsidianMcpServer(): Promise<ObsidianMcpServerHandle> {
-    if (this.isUnloading) {
-      throw new Error('Obsidian MCP server is unavailable while the plugin is unloading.');
-    }
-    if (this.obsidianMcpServerHandle) {
-      return this.obsidianMcpServerHandle;
-    }
-    this.obsidianToolBridge ??= new ObsidianToolBridge(this.app);
-    this.obsidianMcpServer ??= new ObsidianMcpServer(this.app, this.obsidianToolBridge);
-    const handle = await this.obsidianMcpServer.start();
-    this.obsidianMcpServerHandle = handle;
-    const adapter = new VaultFileAdapter(this.app);
-    await ObsidianMcpServer.registerInMcpConfigFile(adapter, handle.port);
-    return handle;
   }
 
   private async persistOpenTabStates(): Promise<void> {
@@ -1096,6 +1161,8 @@ export default class ClaudianPlusPlugin extends Plugin {
       usage: meta.usage,
       titleGenerationStatus: meta.titleGenerationStatus,
       resumeAtMessageId: meta.resumeAtMessageId,
+      ...(meta.pinned ? { pinned: true } : {}),
+      ...(meta.group?.trim() ? { group: meta.group.trim() } : {}),
     };
   }
 
@@ -1321,6 +1388,37 @@ export default class ClaudianPlusPlugin extends Plugin {
     );
   }
 
+  /** Get or create the vault-native three-file ConstitutionStore (`Agent/SOUL.md`, `RULES.md`, `MEMORY.md`). */
+  getConstitutionStore(): ConstitutionStore {
+    const folder = this.settings.constitutionFolder ?? DEFAULT_CONSTITUTION_FOLDER;
+    if (!this._constitutionStore || this._constitutionStoreFolder !== folder) {
+      this._constitutionStore = new ConstitutionStore(new VaultFileAdapter(this.app), folder);
+      this._constitutionStoreFolder = folder;
+    }
+    return this._constitutionStore;
+  }
+
+  /** Get serialized `<agent_constitution>` snapshot for session-level or first-turn injection. */
+  async getConstitutionInjectionText(): Promise<string | null> {
+    if (this.settings.constitutionEnabled === false) {
+      return null;
+    }
+
+    try {
+      const snapshot = await this.getConstitutionStore().readSnapshot({
+        memoryMaxLines: this.settings.memoryMaxLines ?? DEFAULT_GLOBAL_MEMORY_MAX_LINES,
+      });
+      if (!snapshot.hasContent) {
+        return null;
+      }
+      return buildConstitutionBlock(snapshot, {
+        includeMemory: snapshot.memory.exists,
+      });
+    } catch {
+      return null;
+    }
+  }
+
   /** Get or create the GlobalMemoryStore (~/.claudian-plus/MEMORY.md). */
   getGlobalMemoryStore(): GlobalMemoryStore {
     this._globalMemoryStore ??= new GlobalMemoryStore();
@@ -1334,6 +1432,16 @@ export default class ClaudianPlusPlugin extends Plugin {
     }
 
     try {
+      if (this.settings.constitutionEnabled !== false) {
+        const constitutionPaths = this.getConstitutionStore().getPaths();
+        const vaultAdapter = new VaultFileAdapter(this.app);
+        if (await vaultAdapter.exists(constitutionPaths.memoryPath)) {
+          const constitutionMemory = await vaultAdapter.read(constitutionPaths.memoryPath);
+          if (shouldConstitutionShadowGlobalMemory(true, constitutionMemory)) {
+            return null;
+          }
+        }
+      }
       const maxLines = this.settings.memoryMaxLines ?? DEFAULT_GLOBAL_MEMORY_MAX_LINES;
       const snapshot = await this.getGlobalMemoryStore().readForPrompt({
         maxLines,
@@ -1417,6 +1525,7 @@ export default class ClaudianPlusPlugin extends Plugin {
   private async checkLegacyDataPresence(): Promise<void> {
     try {
       const adapter = this.storage.getAdapter();
+      await cleanupLegacyLoopbackObsidianMcp(adapter).catch(() => false);
       const legacyFiles = await adapter.listFilesRecursive('.claudian');
       if (legacyFiles.length > 0) {
         new Notice('Detected legacy .claudian data. It is archived to .claudian-plus/archived-legacy/ and never deleted automatically.');

@@ -8,6 +8,8 @@ import { kimiProviderRegistration } from './kimi/registration';
 import { opencodeProviderRegistration } from './opencode/registration';
 import { piProviderRegistration } from './pi/registration';
 
+export { cleanupLegacyLoopbackObsidianMcp } from './claude/storage/McpStorage';
+
 let builtInProvidersRegistered = false;
 
 export const BUILT_IN_PROVIDER_MODULES = [

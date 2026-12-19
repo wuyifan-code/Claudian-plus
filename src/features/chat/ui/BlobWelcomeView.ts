@@ -1,5 +1,7 @@
 import { createBlobEngine } from '@/shared/blob/BlobEngine';
 
+import { t } from '../../../i18n/i18n';
+
 export interface BlobWelcomeViewDeps {
   vaultName?: string;
   followPointer?: boolean;
@@ -30,10 +32,15 @@ export class BlobWelcomeView {
 
     // Greeting
     const hour = new Date().getHours();
-    const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+    const greetingKey = hour < 12
+      ? 'chat.welcome.morning'
+      : hour < 18
+        ? 'chat.welcome.afternoon'
+        : 'chat.welcome.evening';
     const vault = this.deps.vaultName ?? 'vault';
     const greeting = container.createDiv({ cls: 'claudian-plus-welcome__greeting' });
-    greeting.setText(`Good ${part}, ${vault}`);
+    greeting.setText(t(greetingKey, { vault }));
+    container.createDiv({ cls: 'claudian-plus-welcome-hint', text: t('chat.welcomeHint') });
 
 
   }

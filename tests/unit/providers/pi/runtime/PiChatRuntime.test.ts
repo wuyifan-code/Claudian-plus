@@ -1157,4 +1157,46 @@ describe('PiChatRuntime', () => {
     expect(secondPayload.message).toContain('Second rule');
     expect(secondPayload.message.endsWith('\n\nSecond prompt')).toBe(true);
   });
+
+  it('omits unchanged memory and response format appendices on subsequent turns of the same Pi session', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-runtime-dedupe-'));
+    const sessionFile = path.join(dir, 'session.jsonl');
+    await fs.writeFile(sessionFile, `${JSON.stringify({ type: 'session', id: 'session-dedupe' })}\n`);
+
+    const plugin = createPlugin();
+    plugin.getMemoryInjectionText.mockResolvedValue(
+      '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Same rule\n</global_memory>',
+    );
+    (plugin as any).getResponseFormatInjectionText = jest.fn().mockResolvedValue(
+      '## Response form\nUse claudian-ui when helpful.',
+    );
+
+    const runtime = new PiChatRuntime(plugin);
+    runtime.syncConversationState({
+      providerState: { sessionFile, sessionId: 'session-dedupe' },
+      sessionId: 'session-dedupe',
+    });
+
+    const turn1 = runtime.query(runtime.prepareTurn({ text: 'First prompt' }));
+    await expect(turn1.next()).resolves.toEqual({
+      done: false,
+      value: { type: 'user_message_start', content: 'First prompt' },
+    });
+    mockTransportInstances[0].eventHandlers[0]({ type: 'agent_end' });
+    while (!(await turn1.next()).done) { /* drain */ }
+
+    const turn2 = runtime.query(runtime.prepareTurn({ text: 'Second prompt' }));
+    await expect(turn2.next()).resolves.toEqual({
+      done: false,
+      value: { type: 'user_message_start', content: 'Second prompt' },
+    });
+    mockTransportInstances[0].eventHandlers[0]({ type: 'agent_end' });
+    while (!(await turn2.next()).done) { /* drain */ }
+
+    const promptCalls = mockTransportInstances[0].request.mock.calls.filter(([type]) => type === 'prompt');
+    expect(promptCalls).toHaveLength(2);
+    expect((promptCalls[0][1] as { message: string }).message).toContain('<system_context>');
+    expect((promptCalls[1][1] as { message: string }).message).not.toContain('<system_context>');
+    expect((promptCalls[1][1] as { message: string }).message).toBe('Second prompt');
+  });
 });

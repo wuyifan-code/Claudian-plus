@@ -1,4 +1,8 @@
 .claudian-plus-thinking {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--claudian-plus-space-xs);
   color: var(--text-muted);
   font-style: normal;
   padding: var(--claudian-plus-space-xs) 0;
@@ -49,13 +53,26 @@
   transition: color var(--claudian-plus-transition-fast);
 }
 
-.claudian-plus-thinking-blob {
+.claudian-plus-thinking-dots {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  color: currentColor;
+}
+
+.claudian-plus-thinking-dots--active {
+  color: var(--text-accent);
+}
+
+.claudian-plus-thinking--compact .claudian-plus-thinking-dots--active {
+  color: var(--claudian-plus-compact);
+}
+
+.claudian-plus-thinking-indicator-dots {
+  order: -1;
 }
 
 .claudian-plus-thinking-header:hover,

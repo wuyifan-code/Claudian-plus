@@ -1,5 +1,7 @@
 import * as path from 'node:path';
 
+import { buildUserPreferencesAppendix } from '../../../core/prompt/mainAgent';
+import { SessionAppendixDeduplicator } from '../../../core/prompt/sessionAppendixDedupe';
 import { getProviderSettingsSnapshotWithModel } from '../../../core/providers/conversationModel';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
@@ -147,6 +149,7 @@ interface ActiveAntigravityTurn {
   unregisterClose: (() => void) | null;
   watchdog: number | null;
   history: AntigravityTurnHistoryContext;
+  onSettled?: (settlement: AntigravityTurnSettlement | null) => void;
 }
 
 interface AntigravityTurnHistoryContext {
@@ -193,6 +196,7 @@ export class AntigravityChatRuntime implements ChatRuntime {
   private readonly plugin: ProviderHost;
   private readonly readyListeners = new Set<(ready: boolean) => void>();
   private readonly history: AntigravityHistoryRecorder | null;
+  private readonly appendixDedupe = new SessionAppendixDeduplicator();
 
   private activeTurn: ActiveAntigravityTurn | null = null;
   private confirmedSessionState: AntigravitySessionState | null = null;
@@ -240,6 +244,7 @@ export class AntigravityChatRuntime implements ChatRuntime {
   syncConversationState(conversation: ChatRuntimeConversationState | null, _externalContextPaths?: string[]): void {
     const key = conversation?.id ?? null;
     if (key !== this.conversationKey) {
+      this.appendixDedupe.reset();
       this.conversationGeneration += 1;
       this.conversationKey = key;
       this.currentConversationModel = conversation?.selectedModel ?? null;
@@ -381,6 +386,7 @@ export class AntigravityChatRuntime implements ChatRuntime {
   }
 
   resetSession(): void {
+    this.appendixDedupe.reset();
     this.conversationGeneration += 1;
     this.confirmedSessionState = null;
     this.sessionInvalidated = true;
@@ -429,6 +435,7 @@ export class AntigravityChatRuntime implements ChatRuntime {
       return;
     }
     this.disposed = true;
+    this.appendixDedupe.reset();
     this.cancel();
     this.readyListeners.clear();
     this.setReady(false);
@@ -624,11 +631,36 @@ export class AntigravityChatRuntime implements ChatRuntime {
       if (vaultPath && path.resolve(vaultPath).toLowerCase() !== path.resolve(cwd).toLowerCase()) {
         addDirs.push(vaultPath);
       }
-      const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+      const [rawMemoryAppendix, rawResponseFormatAppendix, rawConstitution] = await Promise.all([
         this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
         this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+        this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null),
       ]);
-      const appendices = [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[];
+      const userPreferencesText = buildUserPreferencesAppendix({
+        userName: typeof pluginSettings.userName === 'string' ? pluginSettings.userName : undefined,
+        customPrompt: typeof pluginSettings.systemPrompt === 'string' ? pluginSettings.systemPrompt : undefined,
+      });
+      const priorConversationId = this.confirmedSessionState?.conversationId ?? null;
+      const appendixResolution = this.appendixDedupe.resolve({
+        sessionKey: priorConversationId,
+        forceFull: !priorConversationId,
+        memoryText: rawMemoryAppendix,
+        responseFormatText: rawResponseFormatAppendix,
+        constitutionText: rawConstitution,
+        userPreferencesText,
+      });
+      active.onSettled = (settlement) => {
+        const confirmedId = this.confirmedSessionState?.conversationId ?? null;
+        if (settlement?.phase !== 'failed' && !active.cancelled && confirmedId) {
+          appendixResolution.commit(confirmedId);
+        }
+      };
+      const appendices = [
+        appendixResolution.userPreferencesAppendix,
+        appendixResolution.constitutionAppendix,
+        appendixResolution.memoryAppendix,
+        appendixResolution.responseFormatAppendix,
+      ].filter(Boolean) as string[];
       const prompt = appendices.length > 0
         ? buildAntigravityPrompt(turn.request, [], appendices)
         : turn.prompt;
@@ -807,6 +839,7 @@ export class AntigravityChatRuntime implements ChatRuntime {
     }
 
     this.recordSessionStateAfterTurn(turnState, settlement, generation);
+    active.onSettled?.(settlement);
     this.currentTurnMetadata.wasSent = true;
     if (settlement?.phase === 'failed') {
       this.setReady(false);

@@ -126,4 +126,24 @@ describe('native DSH launch boundary', () => {
       expect(source).toContain('process.stdin.resume()');
     } finally { await launch.dispose(); }
   });
+
+  it('appends userPreferencesBlock before constitutionBlock inside the DSH persona prefix', async () => {
+    const launch = await prepareDshLaunch('/native/cmdline.js', {
+      parent: directory,
+      userPreferencesBlock: '## User Context\n\nYou are collaborating with **零五**.\n\n## Custom Instructions\n\nStay concise.',
+      constitutionBlock: '<agent_constitution folder="Agent" hash="abc"><soul>Rule</soul></agent_constitution>',
+    });
+    try {
+      const overlay = JSON.parse(await readFile(launch.patchPaths[0], 'utf8'));
+      const preset = overlay.flatMap((row: { insert?: unknown[] }) => row.insert ?? []).find((row: { id: string }) => row.id === 'claudian-plus-preset');
+      const persona = preset.config.plugins.find((row: { name: string }) => row.name === '@deepseek-ai/dsh-persona');
+      expect(persona.config.prefix).toContain('## User Context');
+      expect(persona.config.prefix).toContain('**零五**');
+      expect(persona.config.prefix).toContain('## Custom Instructions');
+      expect(persona.config.prefix).toContain('<agent_constitution');
+      expect(persona.config.prefix.indexOf('## User Context')).toBeLessThan(
+        persona.config.prefix.indexOf('<agent_constitution'),
+      );
+    } finally { await launch.dispose(); }
+  });
 });

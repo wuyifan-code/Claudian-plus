@@ -137,7 +137,7 @@ describe('ClaudianPlusView tab controls', () => {
     const { view } = createViewHarness({ canCreateTab: true, tabCount: 1 });
     view.containerEl = createMockEl();
     view.whenReady = jest.fn().mockResolvedValue(undefined);
-    view.updateHistoryDropdown = jest.fn();
+    view.refreshSessionsViewIfActive = jest.fn();
     view.scheduleTabControlsUpdate = jest.fn();
     view.tabManager.getActiveTab = jest.fn().mockReturnValue({ conversationId: 'conv-1' });
     view.tabManager.createNewConversation = jest.fn().mockResolvedValue(undefined);
@@ -263,60 +263,15 @@ describe('ClaudianPlusView tab controls', () => {
     expect(view.activeInputTabId).toBeNull();
   });
 
-  it('toggles the history dropdown when the history button is clicked', () => {
-    const historyDropdown = createMockEl();
-    const view = Object.create(ClaudianPlusView.prototype) as any;
+  it('renders nav-row actions without duplicate history dropdown', () => {
+    const { view } = createViewHarness({ canCreateTab: true, tabCount: 1 });
+    view.containerEl = createMockEl();
 
-    view.historyDropdown = historyDropdown;
-    view.tabManager = {
-      getActiveTab: jest.fn().mockReturnValue(null),
-    };
+    const wrapper = view.buildNavRowContent();
 
-    view.toggleHistoryDropdown();
-
-    expect(historyDropdown.hasClass('visible')).toBe(true);
-
-    view.toggleHistoryDropdown();
-
-    expect(historyDropdown.hasClass('visible')).toBe(false);
-  });
-
-  it('defers hidden history rendering and coalesces invalidations until the dropdown opens', () => {
-    const historyDropdown = createMockEl();
-    const renderHistoryDropdown = jest.fn();
-    const view = Object.create(ClaudianPlusView.prototype) as any;
-
-    view.historyDropdown = historyDropdown;
-    view.historyDropdownDirty = true;
-    view.historyDropdownRendered = false;
-    view.tabManager = {
-      getActiveTab: jest.fn().mockReturnValue({
-        controllers: {
-          conversationController: { renderHistoryDropdown },
-        },
-      }),
-    };
-
-    view.updateHistoryDropdown();
-    view.updateHistoryDropdown();
-
-    expect(renderHistoryDropdown).not.toHaveBeenCalled();
-
-    view.toggleHistoryDropdown();
-
-    expect(renderHistoryDropdown).toHaveBeenCalledTimes(1);
-    const firstRenderSignal = renderHistoryDropdown.mock.calls[0][1].signal as AbortSignal;
-    expect(firstRenderSignal.aborted).toBe(false);
-
-    view.updateHistoryDropdown();
-
-    expect(renderHistoryDropdown).toHaveBeenCalledTimes(2);
-
-    view.toggleHistoryDropdown();
-    expect(firstRenderSignal.aborted).toBe(true);
-    view.updateHistoryDropdown();
-
-    expect(renderHistoryDropdown).toHaveBeenCalledTimes(2);
+    expect(wrapper.querySelector('.claudian-plus-history-container')).toBeNull();
+    expect(wrapper.querySelector('.claudian-plus-history-menu')).toBeNull();
+    expect(wrapper.querySelector('.claudian-plus-reading-mode-toggle')).not.toBeNull();
   });
 
   it('returns tab manager persisted state snapshot', () => {
@@ -416,7 +371,6 @@ describe('ClaudianPlusView Escape handling', () => {
 
     view.app = { scope: parentScope };
     view.containerEl = createMockEl();
-    view.historyDropdown = createMockEl();
     view.registerDomEvent = jest.fn();
     view.registerEvent = jest.fn();
     view.eventRefs = eventRefs;
@@ -477,7 +431,6 @@ describe('ClaudianPlusView Escape handling', () => {
 
     view.app = { scope: parentScope };
     view.containerEl = createMockEl();
-    view.historyDropdown = createMockEl();
     view.registerDomEvent = jest.fn();
     view.registerEvent = jest.fn();
     view.eventRefs = eventRefs;
@@ -650,6 +603,7 @@ describe('ClaudianPlusView Escape handling', () => {
     };
     view.containerEl = createMockEl();
     view.chatHomeContainerEl = createMockEl();
+    view.chatMainEl = createMockEl();
     view.sessionsViewContainerEl = createMockEl();
     view.chatViewBtn = createMockEl();
     view.sessionsViewBtn = createMockEl();
@@ -658,12 +612,37 @@ describe('ClaudianPlusView Escape handling', () => {
     view.setHomeView('sessions');
 
     expect(view.currentHomeView).toBe('sessions');
-    expect(view.tabContentEl?.hasClass('claudian-plus-hidden')).toBe(undefined);
+    expect(view.chatMainEl.hasClass('claudian-plus-hidden')).toBe(true);
+    expect(view.sessionsViewContainerEl.hasClass('claudian-plus-hidden')).toBe(false);
     expect(view.sessionsViewBtn.hasClass('is-active')).toBe(true);
 
     view.setHomeView('chat');
     expect(view.currentHomeView).toBe('chat');
+    expect(view.chatMainEl.hasClass('claudian-plus-hidden')).toBe(false);
+    expect(view.sessionsViewContainerEl.hasClass('claudian-plus-hidden')).toBe(true);
     expect(view.chatViewBtn.hasClass('is-active')).toBe(true);
+
+    // Wide dual-column mode keeps the rail live even while chat is active.
+    view.sessionsView.renderList.mockClear();
+    view.refreshSessionsViewIfActive();
+    expect(view.sessionsView.renderList).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles claudian-plus-dual-column class via refreshDualColumnLayout', () => {
+    const view = Object.create(ClaudianPlusView.prototype) as any;
+    view.viewContainerEl = createMockEl();
+    view.plugin = { settings: { dualColumnEnabled: true } };
+
+    view.refreshDualColumnLayout();
+    expect(view.viewContainerEl.hasClass('claudian-plus-dual-column')).toBe(true);
+
+    view.plugin.settings.dualColumnEnabled = false;
+    view.refreshDualColumnLayout();
+    expect(view.viewContainerEl.hasClass('claudian-plus-dual-column')).toBe(false);
+
+    delete view.plugin.settings.dualColumnEnabled;
+    view.refreshDualColumnLayout();
+    expect(view.viewContainerEl.hasClass('claudian-plus-dual-column')).toBe(true);
   });
 
   it('toggles reading mode on active tab when toggle button clicked', () => {

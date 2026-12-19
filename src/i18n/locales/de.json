@@ -66,6 +66,12 @@
       "label": "Stopp",
       "tooltip": "Generierung stoppen (Esc)"
     },
+    "welcomeHint": "@ zum Referenzieren, / für Befehle, Enter zum Senden",
+    "input": {
+      "placeholder": "Wie kann ich Ihnen heute helfen?",
+      "send": "Nachricht senden",
+      "sendTooltip": "Nachricht senden (Enter)"
+    },
     "rewind": {
       "confirmMessage": "Zu diesem Punkt zurückspulen? Dateiänderungen nach dieser Nachricht werden rückgängig gemacht. Das Zurückspulen betrifft keine manuell oder über Bash bearbeiteten Dateien.",
       "confirmMessageConversationOnly": "Konversation zu diesem Punkt zurückspulen? Dateiänderungen bleiben erhalten.",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "Sitzungsoptionen",
+      "sessionConfigTitle": "Sitzungskonfiguration",
+      "sessionConfigActive": "{count} aktiv",
+      "reasoning": "Denktiefe",
+      "mode": "Modus",
+      "serviceTier": "Servicestufe",
+      "externalDirs": "Externe Ordner",
+      "mcpServers": "MCP-Server",
+      "contextWindow": "Kontextfenster"
+    },
+    "welcome": {
+      "morning": "Guten Morgen, {vault}",
+      "afternoon": "Guten Tag, {vault}",
+      "evening": "Guten Abend, {vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "Sitzungen durchsuchen...",
+      "empty": "Noch keine Chat-Sitzungen",
+      "noMatches": "Keine passenden Sitzungen",
+      "startFirst": "Neuen Chat starten",
+      "openInNewTab": "In neuem Tab öffnen",
+      "openInCurrentTab": "Im aktuellen Tab öffnen",
+      "rename": "Umbenennen",
+      "renameSession": "Sitzung umbenennen",
+      "delete": "Löschen",
+      "deleteSession": "Sitzung löschen",
+      "untitled": "Unbenannt",
+      "pin": "Anheften",
+      "unpin": "Lösen",
+      "moveToGroup": "In Abschnitt verschieben",
+      "newGroup": "Neuer Abschnitt…",
+      "removeFromGroup": "Aus Abschnitt entfernen",
+      "groupPlaceholder": "Abschnittsname",
+      "sectionPinned": "Angeheftet",
+      "sectionToday": "Heute",
+      "sectionYesterday": "Gestern",
+      "sectionLast7Days": "Letzte 7 Tage",
+      "sectionLast30Days": "Letzte 30 Tage",
+      "sectionOlder": "Älter"
+    },
+    "contextTray": {
+      "showLess": "Weniger anzeigen"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "Einstellungen durchsuchen…",
       "empty": "Keine passenden Einstellungen"
+    },
+    "dualColumn": {
+      "name": "Zweispalten-Layout",
+      "desc": "Zeigt die Unterhaltungsleiste rechts neben dem Chat an, sobald das Fenster mindestens 820px breit ist."
     }
+  },
+  "inlineEdit": {
+    "title": "Inline-Bearbeitung mit KI",
+    "closeAria": "Schließen",
+    "selectedLines": "Ausgewählte Zeilen: {count}",
+    "cursorInsertion": "Cursor-Einfügepunkt",
+    "modelLabel": "Modell",
+    "inputPlaceholder": "Änderungen oder zu generierenden Text beschreiben... (Enter: generieren, Shift+Enter: neue Zeile)",
+    "cancel": "Abbrechen (Esc)",
+    "generate": "Generieren (Enter)",
+    "accept": "Übernehmen (Mod+Enter)",
+    "acceptPartial": "{accepted}/{total} Änderungen übernehmen (Mod+Enter)",
+    "generating": "Diff wird generiert...",
+    "ready": "Diff-Vorschau bereit. Mod+Enter zum Übernehmen drücken.",
+    "error": "Fehler: {message}",
+    "hunkLabel": "Änderung #{index}",
+    "hunkKeep": "Behalten",
+    "hunkSkip": "Übersprungen"
+  },
+  "commands": {
+    "createMocPlaceholder": "Thema für das MOC eingeben (z. B. \"Projektmanagement\", \"Rust\")",
+    "applyTagsPlaceholder": "Tags für Frontmatter eingeben (z. B. #research, #obsidian)",
+    "applyTagsSuccess": "Frontmatter-Tags aktualisiert ({count})",
+    "applyTagsEmpty": "Keine gültigen Tags angegeben.",
+    "openNoteFirst": "Öffne zuerst eine Markdown-Notiz.",
+    "constitutionInitialized": "Agent-Verfassung in {folder}/ bereit"
   }
 }

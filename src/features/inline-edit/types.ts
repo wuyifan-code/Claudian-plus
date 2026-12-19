@@ -7,6 +7,7 @@ export interface InlineEditRequest {
   instruction: string;
   context: EditorSelectionContext;
   fileContent?: string;
+  model?: string;
 }
 
 export interface InlineEditResult {

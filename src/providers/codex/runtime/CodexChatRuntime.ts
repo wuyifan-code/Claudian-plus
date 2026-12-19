@@ -9,6 +9,7 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { SessionAppendixDeduplicator } from '../../../core/prompt/sessionAppendixDedupe';
 import { getProviderSettingsSnapshotWithModel } from '../../../core/providers/conversationModel';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
@@ -168,6 +169,7 @@ export class CodexChatRuntime implements ChatRuntime {
 
   private plugin: ProviderHost;
   private session = new CodexSessionManager();
+  private readonly appendixDedupe = new SessionAppendixDeduplicator();
   private process: CodexAppServerProcess | null = null;
   private transport: CodexRpcTransport | null = null;
   private launchSpec: CodexLaunchSpec | null = null;
@@ -246,6 +248,7 @@ export class CodexChatRuntime implements ChatRuntime {
   ): void {
     if (!conversation) {
       this.currentConversationModel = null;
+      this.appendixDedupe.reset();
       this.session.reset();
       this.loadedThreadId = null;
       this.currentThreadPath = null;
@@ -263,6 +266,7 @@ export class CodexChatRuntime implements ChatRuntime {
     // Pending fork: store fork metadata, don't set the source thread as our session
     if (state.forkSource && !state.threadId && !conversation.sessionId) {
       this.pendingFork = state.forkSource;
+      this.appendixDedupe.reset();
       this.session.reset();
       this.loadedThreadId = null;
       this.currentThreadPath = null;
@@ -273,6 +277,7 @@ export class CodexChatRuntime implements ChatRuntime {
     const threadId = state.threadId ?? conversation.sessionId ?? null;
 
     if (!threadId) {
+      this.appendixDedupe.reset();
       this.session.reset();
       this.loadedThreadId = null;
       this.currentThreadPath = null;
@@ -314,7 +319,14 @@ export class CodexChatRuntime implements ChatRuntime {
     generation: number,
   ): Promise<boolean> {
     this.assertLifecycleCurrent(generation);
-    const promptSettings = this.getSystemPromptSettings();
+    const constitutionBlock = await (
+      this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null)
+    );
+    this.assertLifecycleCurrent(generation);
+    const promptSettings = {
+      ...this.getSystemPromptSettings(),
+      constitutionBlock,
+    };
     // Exclude dynamic memory from the app-server launch promptKey so per-turn memory updates
     // do not trigger unnecessary app-server restarts. Dynamic memory is injected per-turn in query().
     const promptKey = computeSystemPromptKey(promptSettings);
@@ -368,10 +380,14 @@ export class CodexChatRuntime implements ChatRuntime {
 
     const providerSettings = this.getProviderSettings();
     const model = this.resolveModel(queryOptions, providerSettings);
-    const promptSettings = this.getSystemPromptSettings();
-    const responseFormatAppendix = await (
-      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null)
-    );
+    const [responseFormatAppendix, constitutionBlock] = await Promise.all([
+      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+      this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null),
+    ]);
+    const promptSettings = {
+      ...this.getSystemPromptSettings(),
+      constitutionBlock,
+    };
     const promptText = buildSystemPrompt(
       promptSettings,
       responseFormatAppendix ? { appendices: [responseFormatAppendix] } : {},
@@ -551,6 +567,7 @@ export class CodexChatRuntime implements ChatRuntime {
 
       if (turn.isCompact) {
         // --- Manual compact path: thread/compact/start ---
+        this.appendixDedupe.reset();
         this.notificationRouter?.beginTurn({ isPlanTurn: false });
 
         await this.transport!.request<ThreadCompactStartResult>(
@@ -564,8 +581,12 @@ export class CodexChatRuntime implements ChatRuntime {
         const sessionFilePathHint = threadPath ?? this.session.getSessionFilePath() ?? null;
 
         // Build input
-        const memoryAppendix = await (this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null));
-        const promptForTurn = prependSystemContext(turn.prompt, [memoryAppendix]);
+        const rawMemoryAppendix = await (this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null));
+        const appendixResolution = this.appendixDedupe.resolve({
+          sessionKey: threadId,
+          memoryText: rawMemoryAppendix,
+        });
+        const promptForTurn = prependSystemContext(turn.prompt, [appendixResolution.memoryAppendix]);
         const skillInputs = await this.resolveSkillInputs(turn.request.text);
         const turnInputBundle = await this.buildInput(promptForTurn, turn.request.images, skillInputs);
         this.registerActiveInputBundle(turnInputBundle);
@@ -617,6 +638,7 @@ export class CodexChatRuntime implements ChatRuntime {
           collaborationMode,
         });
         this.currentTurnId = turnResult.turn.id;
+        appendixResolution.commit(threadId);
         this.recordTurnMetadata({
           userMessageId: turnResult.turn.id,
           wasSent: true,
@@ -908,6 +930,7 @@ export class CodexChatRuntime implements ChatRuntime {
 
   private teardownState(): void {
     void this.cleanupActiveInputBundles();
+    this.appendixDedupe.reset();
     this.session.reset();
     this.launchSpec = null;
     this.runtimeContext = null;

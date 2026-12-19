@@ -390,6 +390,9 @@ export class ConversationController {
 
     const inputEl = this.deps.getInputEl();
     inputEl.value = userMsg.content;
+    if (typeof inputEl.dispatchEvent === 'function' && typeof Event === 'function') {
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     inputEl.focus();
 
     const welcomeEl = renderer.renderMessages(state.messages, () => this.getGreeting());

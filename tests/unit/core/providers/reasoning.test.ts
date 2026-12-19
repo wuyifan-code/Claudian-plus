@@ -8,8 +8,8 @@ describe('provider reasoning helpers', () => {
     it.each([
       ['low', 'Low'],
       ['medium', 'Medium'],
-      ['xhigh', 'xHigh'],
-      [' XHIGH ', 'xHigh'],
+      ['xhigh', 'Extra High'],
+      [' XHIGH ', 'Extra High'],
       ['', ''],
     ])('formats %p as %p', (value, expected) => {
       expect(formatReasoningValueLabel(value)).toBe(expected);

@@ -1,8 +1,7 @@
 import type { Component } from 'obsidian';
-import { Platform, TFile, TFolder } from 'obsidian';
+import { TFile, TFolder } from 'obsidian';
 
 import { ActiveContextObserver } from '../../../core/context/ActiveContextObserver';
-import { getHiddenProviderCommandSet } from '../../../core/providers/commands/hiddenCommands';
 import type { ProviderCommandDropdownConfig } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type { ProviderCommandEntry } from '../../../core/providers/commands/ProviderCommandEntry';
 import {
@@ -15,18 +14,13 @@ import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type {
-  ProviderCapabilities,
   ProviderChatUIConfig,
   ProviderId,
-  ProviderUIOption,
-} from '../../../core/providers/types';
-import {
-  DEFAULT_CHAT_PROVIDER_ID,
 } from '../../../core/providers/types';
 import type { ChatRuntime } from '../../../core/runtime/ChatRuntime';
 import type { AutoTurnResult } from '../../../core/runtime/types';
 import { TOOL_AGENT_OUTPUT } from '../../../core/tools/toolNames';
-import type { ChatMessage, ClaudianPlusSettings, Conversation, StreamChunk } from '../../../core/types';
+import type { ChatMessage, Conversation, StreamChunk } from '../../../core/types';
 import type { SandboxMode } from '../../../core/types/settings';
 import { t } from '../../../i18n/i18n';
 import { SlashCommandDropdown } from '../../../shared/components/SlashCommandDropdown';
@@ -56,7 +50,6 @@ import { SubagentManager } from '../services/SubagentManager';
 import { ChatState } from '../state/ChatState';
 import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashModeManager';
 import { ComposerContextTray } from '../ui/ComposerContextTray';
-import { buildDroppedMention, extractDroppedPaths, resolveDroppedVaultItems } from '../ui/dragDrop';
 import { FileContextManager } from '../ui/FileContext';
 import { ImageContextManager } from '../ui/ImageContext';
 import { createInputToolbar } from '../ui/InputToolbar';
@@ -64,64 +57,54 @@ import { InstructionModeManager as InstructionModeManagerClass } from '../ui/Ins
 import { StatusPanel } from '../ui/StatusPanel';
 import { autoResizeTextarea } from '../ui/textareaResize';
 import { TurnNavigator } from '../ui/TurnNavigator';
-import { isContextWindowPinned, isGptFamilyModelId, recalculateUsageForModel } from '../utils/usageInfo';
+import { isContextWindowPinned, recalculateUsageForModel } from '../utils/usageInfo';
 import { getTabProviderId } from './providerResolution';
+import { sendTabInputMessageFromExplicitEnterShortcut, wireTabInputEvents } from './tabInputEvents';
+import {
+  applyProviderUIGating,
+  cleanupTabRuntime,
+  ensureTitleGenerationService,
+  getBlankTabModelOptions,
+  getProviderMcpManager,
+  getTabCapabilities,
+  getTabChatUIConfig,
+  getTabHiddenCommands,
+  getTabPermissionMode,
+  getTabSelectedModel,
+  getTabSettingsSnapshot,
+  getWritableTabSettingsSnapshot,
+  onProviderAvailabilityChanged,
+  type ProviderCatalogInfo,
+  refreshSessionConfigSummary,
+  refreshTabProviderSelectors,
+  refreshTabProviderUI,
+  refreshTabWorkspaceServices,
+  resolveBlankTabModel,
+  syncContextMeterSelectability,
+  syncInputPlanModeClass,
+  syncSlashCommandDropdownForProvider,
+  syncTabProviderServices,
+  type TabProviderSettings,
+  updateTabProviderSettings,
+} from './tabProviderProjection';
 import { TabSession } from './TabSession';
-import type { TabData, TabDOMElements, TabId, TabManagerViewHost, TabProviderContext } from './types';
+import type { TabData, TabDOMElements, TabId, TabManagerViewHost } from './types';
 import { generateTabId } from './types';
-
-type TabProviderSettings = Record<string, unknown> & {
-  model: string;
-  thinkingBudget: string;
-  effortLevel: string;
-  serviceTier: string;
-  permissionMode: string;
-  customContextLimits?: Record<string, number>;
-};
 
 function getSharedSelectionFocusScopeEls(component: Component): HTMLElement[] {
   const host = component as Partial<TabManagerViewHost>;
   return host.getSharedSelectionFocusScopeEls?.() ?? [];
 }
 
-/**
- * Returns model options for a blank tab.
- * Uses provider registration metadata to determine which providers are
- * available and how they should appear in the mixed picker.
- */
-export function getBlankTabModelOptions(
-  settings: Record<string, unknown>,
-): ProviderUIOption[] {
-  return ProviderRegistry.getEnabledProviderIds(settings).flatMap((providerId) => {
-    const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
-    const providerIcon = uiConfig.getProviderIcon?.() ?? undefined;
-    const group = ProviderRegistry.getProviderDisplayName(providerId);
-
-    return uiConfig.getModelOptions(settings)
-      .map(model => ({ ...model, group, providerIcon }));
-  });
-}
-
-/**
- * Resolves the draft model for a new blank tab by projecting provider-specific
- * saved settings. Without this, `plugin.settings.model` reflects only the
- * settings-provider's model, which may belong to a different provider.
- */
-function resolveBlankTabModel(
-  plugin: FeatureHost,
-  providerId?: ProviderId,
-): string {
-  const settings = plugin.settings as unknown as Record<string, unknown>;
-  if (!providerId) {
-    return settings.model as string;
-  }
-
-  const targetProviderId = ProviderRegistry.isEnabled(providerId, settings)
-    ? providerId
-    : ProviderRegistry.resolveSettingsProviderId(settings);
-  const snapshot = ProviderSettingsCoordinator.getProviderSettingsSnapshot(settings, targetProviderId);
-  return snapshot.model as string;
-}
+export {
+  getBlankTabModelOptions,
+  getTabProviderId,
+  onProviderAvailabilityChanged,
+  refreshTabProviderSelectors,
+  refreshTabWorkspaceServices,
+  sendTabInputMessageFromExplicitEnterShortcut,
+  wireTabInputEvents,
+};
 
 export interface TabCreateOptions {
   plugin: FeatureHost;
@@ -139,90 +122,6 @@ export interface TabCreateOptions {
   onConversationIdChanged?: (conversationId: string | null) => void;
 }
 
-export { getTabProviderId } from './providerResolution';
-
-function getTabCapabilities(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-  conversation?: Conversation | null,
-): ProviderCapabilities {
-  const providerId = getTabProviderId(tab, plugin, conversation);
-  if (tab.service?.providerId === providerId) {
-    return tab.service.getCapabilities();
-  }
-
-  return ProviderRegistry.getCapabilities(providerId);
-}
-
-function getTabChatUIConfig(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-  conversation?: Conversation | null,
-): ProviderChatUIConfig {
-  return ProviderRegistry.getChatUIConfig(getTabProviderId(tab, plugin, conversation));
-}
-
-function getTabSettingsSnapshot(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-): TabProviderSettings {
-  const providerId = getTabProviderId(tab, plugin);
-  return getProviderSettingsSnapshotWithModel(
-    plugin.settings,
-    providerId,
-    getTabSelectedModel(tab, plugin),
-  );
-}
-
-function getWritableTabSettingsSnapshot(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-  settings: ClaudianPlusSettings = plugin.settings,
-): TabProviderSettings {
-  return getProviderSettingsSnapshotWithModel(
-    settings,
-    getTabProviderId(tab, plugin),
-    getTabSelectedModel(tab, plugin),
-  );
-}
-
-function getTabConversation(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-): Conversation | null {
-  return tab.conversationId ? plugin.getConversationSync(tab.conversationId) : null;
-}
-
-function getTabSelectedModel(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-): string | null {
-  const providerId = getTabProviderId(tab, plugin);
-  if (tab.lifecycleState === 'blank') {
-    return normalizeProviderModelSelection(providerId, plugin.settings, tab.draftModel)
-      ?? tab.service?.getAuxiliaryModel?.()
-      ?? tab.draftModel
-      ?? null;
-  }
-
-  const conversation = getTabConversation(tab, plugin);
-  if (conversation) {
-    return resolveConversationModel(plugin.settings, providerId, conversation).model;
-  }
-
-  return tab.service?.getAuxiliaryModel?.() ?? null;
-}
-
-function getTabPermissionMode(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-): string {
-  const permissionMode = getTabSettingsSnapshot(tab, plugin).permissionMode;
-  return typeof permissionMode === 'string' && permissionMode
-    ? permissionMode
-    : 'normal';
-}
-
 async function restorePrePlanPermissionMode(tab: TabData, plugin: FeatureHost): Promise<void> {
   if (getTabPermissionMode(tab, plugin) === 'plan') {
     const restoreMode = tab.state.prePlanPermissionMode ?? 'normal';
@@ -234,308 +133,6 @@ async function restorePrePlanPermissionMode(tab: TabData, plugin: FeatureHost): 
       }
     }
   }
-}
-
-function getTabHiddenCommands(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-  conversation?: Conversation | null,
-): Set<string> {
-  return getHiddenProviderCommandSet(
-    plugin.settings,
-    getTabProviderId(tab, plugin, conversation),
-  );
-}
-
-function isEnterWithoutShiftOrComposition(e: KeyboardEvent): boolean {
-  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) {
-    return false;
-  }
-
-  return true;
-}
-
-function hasPlatformSendModifier(e: KeyboardEvent): boolean {
-  if (Platform.isMacOS) {
-    return e.metaKey === true && !e.ctrlKey && !e.altKey;
-  }
-
-  return e.ctrlKey === true && !e.metaKey && !e.altKey;
-}
-
-function shouldSendMessageFromExplicitEnterShortcut(e: KeyboardEvent): boolean {
-  return isEnterWithoutShiftOrComposition(e) && hasPlatformSendModifier(e);
-}
-
-function shouldSendMessageFromEnterKey(
-  e: KeyboardEvent,
-  settings: Pick<ClaudianPlusSettings, 'requireCommandOrControlEnterToSend'>,
-): boolean {
-  if (!isEnterWithoutShiftOrComposition(e)) {
-    return false;
-  }
-
-  if (settings.requireCommandOrControlEnterToSend === true) {
-    return hasPlatformSendModifier(e);
-  }
-
-  return true;
-}
-
-function isTabInputFocused(tab: TabData): boolean {
-  const activeElement = tab.dom.inputEl.ownerDocument.activeElement;
-  return activeElement === tab.dom.inputEl
-    || (activeElement !== null
-      && tab.dom.composerSession?.focusTargetEl.contains(activeElement) === true);
-}
-
-function sendTabInputMessage(
-  tab: TabData,
-  e: KeyboardEvent,
-  options?: { requireInputFocus?: boolean },
-): boolean {
-  if (options?.requireInputFocus && !isTabInputFocused(tab)) {
-    return false;
-  }
-
-  const inputController = tab.controllers.inputController;
-  if (!inputController) {
-    return false;
-  }
-
-  e.preventDefault();
-  void inputController.sendMessage();
-  return true;
-}
-
-export function sendTabInputMessageFromExplicitEnterShortcut(
-  tab: TabData,
-  e: KeyboardEvent,
-  options?: { requireInputFocus?: boolean },
-): boolean {
-  if (!shouldSendMessageFromExplicitEnterShortcut(e)) {
-    return false;
-  }
-
-  return sendTabInputMessage(tab, e, options);
-}
-
-function sendTabInputMessageFromEnterKey(
-  tab: TabData,
-  settings: Pick<ClaudianPlusSettings, 'requireCommandOrControlEnterToSend'>,
-  e: KeyboardEvent,
-): boolean {
-  if (!shouldSendMessageFromEnterKey(e, settings)) {
-    return false;
-  }
-
-  return sendTabInputMessage(tab, e);
-}
-
-type ProviderCatalogInfo = {
-  config: ProviderCommandDropdownConfig;
-  getEntries: () => Promise<ProviderCommandEntry[]>;
-} | null;
-
-function getRegistryProviderCatalogInfo(providerId: ProviderId): ProviderCatalogInfo {
-  const catalog = ProviderWorkspaceRegistry.getCommandCatalog(providerId);
-  if (!catalog) {
-    return null;
-  }
-
-  return {
-    config: catalog.getDropdownConfig(),
-    getEntries: () => catalog.listDropdownEntries({ includeBuiltIns: false }),
-  };
-}
-
-function getProviderMcpManager(providerId: ProviderId) {
-  return ProviderWorkspaceRegistry.getMcpServerManager(providerId);
-}
-
-function syncSlashCommandDropdownForProvider(
-  tab: TabData,
-  plugin: FeatureHost,
-  getProviderCatalogConfig?: () => ProviderCatalogInfo,
-  conversation?: Conversation | null,
-): void {
-  const dropdown = tab.ui.slashCommandDropdown;
-  if (!dropdown) {
-    return;
-  }
-
-  const catalogInfo = getProviderCatalogConfig?.()
-    ?? getRegistryProviderCatalogInfo(getTabProviderId(tab, plugin, conversation));
-
-  if (catalogInfo) {
-    dropdown.setProviderCatalog?.(catalogInfo.config, catalogInfo.getEntries);
-  } else {
-    dropdown.resetSdkSkillsCache();
-  }
-
-  dropdown.setHiddenCommands(getTabHiddenCommands(tab, plugin, conversation));
-}
-
-async function updateTabProviderSettings(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-  update: (settings: TabProviderSettings) => void,
-): Promise<TabProviderSettings> {
-  const providerId = getTabProviderId(tab, plugin);
-  let snapshot!: TabProviderSettings;
-  await plugin.mutateSettings((settings) => {
-    snapshot = getWritableTabSettingsSnapshot(tab, plugin, settings);
-    update(snapshot);
-    ProviderSettingsCoordinator.commitProviderSettingsSnapshot(
-      settings,
-      providerId,
-      snapshot,
-    );
-  });
-  return snapshot;
-}
-
-/** Refreshes the shared provider selectors on a tab's toolbar. */
-export function refreshTabProviderSelectors(tab: TabData, plugin: FeatureHost): void {
-  refreshTabProviderUI(tab, plugin);
-}
-
-function syncInputPlanModeClass(tab: TabData, plugin: FeatureHost): void {
-  const capabilities = getTabCapabilities(tab, plugin);
-  const permissionMode = getTabPermissionMode(tab, plugin);
-  tab.dom.inputWrapper.toggleClass(
-    'claudian-plus-input-plan-mode',
-    permissionMode === 'plan' && capabilities.supportsPlanMode,
-  );
-}
-
-function refreshTabProviderUI(tab: TabData, plugin: FeatureHost): void {
-  tab.ui.modelSelector?.updateDisplay();
-  tab.ui.modelSelector?.renderOptions();
-  tab.ui.modeSelector?.updateDisplay();
-  tab.ui.modeSelector?.renderOptions();
-  tab.ui.thinkingBudgetSelector?.updateDisplay();
-  tab.ui.permissionToggle?.updateDisplay();
-  tab.ui.serviceTierToggle?.updateDisplay();
-  syncInputPlanModeClass(tab, plugin);
-}
-
-/**
- * Hides or disables UI elements that the active provider does not support.
- * Called after toolbar initialization and on provider switches.
- */
-function applyProviderUIGating(tab: TabData, plugin: FeatureHost): void {
-  const capabilities = getTabCapabilities(tab, plugin);
-  const uiConfig = getTabChatUIConfig(tab, plugin);
-  const mcpManager = capabilities.supportsMcpTools
-    ? getProviderMcpManager(capabilities.providerId)
-    : null;
-  const hasPermissionToggle = Boolean(uiConfig.getPermissionModeToggle?.());
-
-  if (!capabilities.supportsMcpTools) {
-    tab.ui.mcpServerSelector?.clearEnabled();
-  }
-  tab.ui.mcpServerSelector?.setVisible(capabilities.supportsMcpTools);
-  tab.ui.permissionToggle?.setVisible(hasPermissionToggle);
-  tab.ui.fileContextManager?.setMcpManager(mcpManager);
-
-  tab.ui.fileContextManager?.setAgentService(
-    ProviderWorkspaceRegistry.getAgentMentionProvider(capabilities.providerId),
-  );
-
-  tab.ui.imageContextManager?.setEnabled(capabilities.supportsImageAttachments);
-  syncContextMeterSelectability(tab, plugin);
-  tab.ui.contextUsageMeter?.update(tab.state.usage);
-}
-
-/**
- * The capacity selector is offered for every provider, except the GPT family:
- * those windows are provider-owned and not user-tunable here.
- */
-function syncContextMeterSelectability(tab: TabData, plugin: FeatureHost): void {
-  const model = getTabSelectedModel(tab, plugin);
-  tab.ui.contextUsageMeter?.setSelectable(!isGptFamilyModelId(model));
-}
-
-export function refreshTabWorkspaceServices(tab: TabData, plugin: FeatureHost): void {
-  const providerId = getTabProviderId(tab, plugin);
-  tab.ui.mcpServerSelector?.setMcpManager(getProviderMcpManager(providerId));
-  syncSlashCommandDropdownForProvider(tab, plugin);
-  applyProviderUIGating(tab, plugin);
-}
-
-function syncTabProviderServices(
-  tab: TabData,
-  plugin: FeatureHost,
-): void {
-  tab.services.instructionRefineService?.cancel();
-  tab.services.instructionRefineService?.resetConversation();
-  tab.services.instructionRefineService = ProviderRegistry.createInstructionRefineService(
-    plugin.providerHost,
-    tab.providerId,
-  );
-  tab.services.subagentManager.setTaskResultInterpreter?.(
-    ProviderRegistry.getTaskResultInterpreter(tab.providerId)
-  );
-}
-
-function ensureTitleGenerationService(tab: TabData, plugin: FeatureHost): void {
-  if (!tab.services.titleGenerationService) {
-    tab.services.titleGenerationService = ProviderRegistry.createTitleGenerationService(
-      plugin.providerHost,
-    );
-  }
-}
-
-function cleanupTabRuntime(tab: TabData): void {
-  tab.runtimeSupervisor.cleanup();
-  tab.service = null;
-  tab.serviceInitialized = false;
-}
-
-/**
- * Called when provider availability changes. If a blank tab targets a provider
- * that is now disabled, it falls back to the first enabled provider's default
- * blank-tab model. Refreshes model selector options for all blank tabs.
- */
-export function onProviderAvailabilityChanged(tab: TabData, plugin: FeatureHost): void {
-  if (tab.lifecycleState !== 'blank') return;
-
-  const settingsSnapshot = plugin.settings as unknown as Record<string, unknown>;
-  const enabledProviderIds = ProviderRegistry.getEnabledProviderIds(settingsSnapshot);
-  let nextProviderId = tab.providerId;
-
-  if (tab.draftModel) {
-    const draftProvider = getEnabledProviderForModel(tab.draftModel, settingsSnapshot);
-    const draftProviderOwnsModel = ProviderRegistry
-      .getChatUIConfig(draftProvider)
-      .ownsModel(tab.draftModel, settingsSnapshot);
-    if (!enabledProviderIds.includes(draftProvider) || !draftProviderOwnsModel) {
-      const fallbackProviderId = enabledProviderIds[0] ?? DEFAULT_CHAT_PROVIDER_ID;
-      const fallbackModels = ProviderRegistry.getChatUIConfig(fallbackProviderId)
-        .getModelOptions(settingsSnapshot);
-      tab.draftModel = fallbackModels[0]?.value ?? tab.draftModel;
-      nextProviderId = fallbackProviderId;
-    } else {
-      nextProviderId = draftProvider;
-    }
-  }
-
-  tab.providerId = nextProviderId;
-
-  // Clean up stale service if provider changed
-  if (
-    tab.service
-    && tab.service.providerId !== nextProviderId
-  ) {
-    cleanupTabRuntime(tab);
-  }
-
-  syncTabProviderServices(tab, plugin);
-  tab.ui.slashCommandDropdown?.setHiddenCommands(getTabHiddenCommands(tab, plugin));
-  tab.ui.slashCommandDropdown?.resetSdkSkillsCache();
-  refreshTabProviderUI(tab, plugin);
-  applyProviderUIGating(tab, plugin);
 }
 
 /**
@@ -562,6 +159,7 @@ export function createTab(options: TabCreateOptions): TabData {
     onStreamingStateChanged: (isStreaming) => {
       onStreamingChanged?.(isStreaming);
       tab?.ui.interruptButton?.updateDisplay(isStreaming);
+      tab?.ui.sendButton?.updateDisplay(isStreaming);
     },
     onAttentionChanged: onAttentionChanged,
     onConversationChanged: onConversationIdChanged,
@@ -666,12 +264,14 @@ export function createTab(options: TabCreateOptions): TabData {
       mcpServerSelector: null,
       permissionToggle: null,
       serviceTierToggle: null,
+      sessionConfigPopover: null,
       slashCommandDropdown: null,
       instructionModeManager: null,
       bangBashModeManager: null,
       contextUsageMeter: null,
       statusPanel: null,
       turnNavigator: null,
+      sendButton: null,
       interruptButton: null,
     },
     dom,
@@ -698,7 +298,7 @@ function buildTabDOM(contentEl: HTMLElement): TabDOMElements {
   const inputEl = inputWrapper.createEl('textarea', {
     cls: 'claudian-plus-input',
     attr: {
-      placeholder: 'How can i help you today?',
+      placeholder: t('chat.input.placeholder'),
       rows: '3',
       dir: 'auto',
     },
@@ -875,7 +475,9 @@ function initializeContextManagers(tab: TabData, plugin: FeatureHost): void {
   tab.ui.imageContextManager = new ImageContextManager(
     dom.inputContainerEl,
     dom.inputEl,
-    {},
+    {
+      onImagesChanged: () => tab.ui.sendButton?.updateDisplay(),
+    },
     dom.contextRowEl,
     contextTray,
   );
@@ -1192,6 +794,7 @@ function initializeInputToolbar(
       }
       syncContextMeterSelectability(tab, plugin);
       tab.ui.contextUsageMeter?.update(tab.state.usage);
+      refreshSessionConfigSummary(tab, plugin);
     },
     onModeChange: async (mode: string) => {
       await updateTabProviderSettings(tab, plugin, (settings) => {
@@ -1199,6 +802,7 @@ function initializeInputToolbar(
       });
       tab.ui.modeSelector?.updateDisplay();
       tab.ui.modeSelector?.renderOptions();
+      refreshSessionConfigSummary(tab, plugin);
     },
     onThinkingBudgetChange: async (budget: string) => {
       await updateTabProviderSettings(tab, plugin, (settings) => {
@@ -1206,6 +810,7 @@ function initializeInputToolbar(
         settings.thinkingBudget = budget;
         getTabChatUIConfig(tab, plugin).applyReasoningSelection?.(model, budget, settings);
       });
+      refreshSessionConfigSummary(tab, plugin);
     },
     onEffortLevelChange: async (effort: string) => {
       await updateTabProviderSettings(tab, plugin, (settings) => {
@@ -1213,12 +818,14 @@ function initializeInputToolbar(
         settings.effortLevel = effort;
         getTabChatUIConfig(tab, plugin).applyReasoningSelection?.(model, effort, settings);
       });
+      refreshSessionConfigSummary(tab, plugin);
     },
     onServiceTierChange: async (serviceTier: string) => {
       await updateTabProviderSettings(tab, plugin, (settings) => {
         settings.serviceTier = serviceTier;
       });
       tab.ui.serviceTierToggle?.updateDisplay();
+      refreshSessionConfigSummary(tab, plugin);
     },
     onSandboxModeChange: async (mode: SandboxMode) => {
       if (mode === 'full') {
@@ -1289,7 +896,14 @@ function initializeInputToolbar(
       }
       tab.ui.contextUsageMeter?.update(tab.state.usage);
       tab.ui.modelSelector?.renderOptions();
+      refreshSessionConfigSummary(tab, plugin);
     },
+    onSend: () => {
+      void tab.controllers.inputController?.sendMessage();
+    },
+    canSend: () => !tab.state.isCreatingConversation
+      && !tab.state.isSwitchingConversation
+      && (dom.inputEl.value.trim().length > 0 || (tab.ui.imageContextManager?.hasImages?.() ?? false)),
     onInterrupt: () => {
       tab.controllers.inputController?.cancelStreaming();
       dom.inputEl.focus();
@@ -1305,19 +919,27 @@ function initializeInputToolbar(
   tab.ui.mcpServerSelector = toolbarComponents.mcpServerSelector;
   tab.ui.permissionToggle = toolbarComponents.permissionToggle;
   tab.ui.serviceTierToggle = toolbarComponents.serviceTierToggle;
+  tab.ui.sessionConfigPopover = toolbarComponents.sessionConfigPopover ?? null;
+  tab.ui.sendButton = toolbarComponents.sendButton ?? null;
   tab.ui.interruptButton = toolbarComponents.interruptButton ?? null;
+  tab.ui.sendButton?.updateDisplay(tab.state.isStreaming);
   tab.ui.interruptButton?.updateDisplay(tab.state.isStreaming);
 
   tab.ui.mcpServerSelector.setMcpManager(getProviderMcpManager(getTabProviderId(tab, plugin)));
+  tab.ui.mcpServerSelector.setOnChange?.(() => {
+    refreshSessionConfigSummary(tab, plugin);
+  });
 
   // Sync @-mentions to UI selector
   tab.ui.fileContextManager?.setOnMcpMentionChange((servers) => {
     tab.ui.mcpServerSelector?.addMentionedServers(servers);
+    refreshSessionConfigSummary(tab, plugin);
   });
 
   // Wire external context changes
-  tab.ui.externalContextSelector.setOnChange(() => {
+  tab.ui.externalContextSelector.setOnChange?.(() => {
     tab.ui.fileContextManager?.preScanExternalContexts();
+    refreshSessionConfigSummary(tab, plugin);
   });
 
   // Initialize persistent paths
@@ -1809,6 +1431,7 @@ export function initializeTabControllers(
     generateId: generateMessageId,
     resetInputHeight: () => {
       autoResizeTextarea(dom.inputEl);
+      tab.ui.sendButton?.updateDisplay();
     },
     onDraftConsumed: () => dom.composerSession?.onDraftConsumed(),
     getAuxiliaryModel: () => getTabSelectedModel(tab, plugin),
@@ -1869,214 +1492,6 @@ export function initializeTabControllers(
     },
   });
   tab.controllers.navigationController.initialize();
-}
-
-/**
- * Wires up input event handlers for a tab.
- * Call this after controllers are initialized.
- * Stores cleanup functions in dom.eventCleanups for proper memory management.
- */
-export function wireTabInputEvents(tab: TabData, plugin: FeatureHost): void {
-  const { dom, ui, state, controllers } = tab;
-
-  let wasBangBashActive = ui.bangBashModeManager?.isActive() ?? false;
-  const syncBangBashSuppression = (): void => {
-    const isActive = ui.bangBashModeManager?.isActive() ?? false;
-    if (isActive === wasBangBashActive) return;
-    wasBangBashActive = isActive;
-
-    ui.slashCommandDropdown?.setEnabled(!isActive);
-    if (isActive) {
-      ui.fileContextManager?.hideMentionDropdown();
-    }
-  };
-
-  const keydownHandler = (e: KeyboardEvent) => {
-    if (ui.bangBashModeManager?.isActive()) {
-      ui.bangBashModeManager.handleKeydown(e);
-      syncBangBashSuppression();
-      return;
-    }
-
-    if (getTabCapabilities(tab, plugin).supportsInstructionMode && ui.instructionModeManager?.handleTriggerKey(e)) {
-      return;
-    }
-
-    if (ui.bangBashModeManager?.handleTriggerKey(e)) {
-      syncBangBashSuppression();
-      return;
-    }
-
-    if (getTabCapabilities(tab, plugin).supportsInstructionMode && ui.instructionModeManager?.handleKeydown(e)) {
-      return;
-    }
-
-    if (sendTabInputMessageFromExplicitEnterShortcut(tab, e)) {
-      return;
-    }
-
-    if (controllers.inputController?.handleResumeKeydown(e)) {
-      return;
-    }
-
-    if (ui.slashCommandDropdown?.handleKeydown(e)) {
-      return;
-    }
-
-    if (ui.fileContextManager?.handleMentionKeydown(e)) {
-      return;
-    }
-
-    // Check !e.isComposing for IME support (Chinese, Japanese, Korean, etc.)
-    if (e.key === 'Escape' && !e.isComposing && state.isStreaming) {
-      e.preventDefault();
-      controllers.inputController?.cancelStreaming();
-      return;
-    }
-
-    if (sendTabInputMessageFromEnterKey(tab, plugin.settings, e)) {
-      return;
-    }
-  };
-  dom.inputEl.addEventListener('keydown', keydownHandler);
-  dom.eventCleanups.push(() => dom.inputEl.removeEventListener('keydown', keydownHandler));
-
-  const contentKeydownHandler = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !e.isComposing && state.isStreaming) {
-      const doc = dom.contentEl.ownerDocument ?? activeDocument;
-      if (doc.querySelector('.modal-container, .suggestion-container')) {
-        return;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      controllers.inputController?.cancelStreaming();
-      dom.inputEl.focus();
-    }
-  };
-  dom.contentEl.addEventListener('keydown', contentKeydownHandler);
-  dom.eventCleanups.push(() => dom.contentEl.removeEventListener('keydown', contentKeydownHandler));
-
-  const inputHandler = () => {
-    if (!ui.bangBashModeManager?.isActive()) {
-      ui.fileContextManager?.handleInputChange();
-    }
-    ui.instructionModeManager?.handleInputChange();
-    ui.bangBashModeManager?.handleInputChange();
-    syncBangBashSuppression();
-    autoResizeTextarea(dom.inputEl);
-  };
-  dom.inputEl.addEventListener('input', inputHandler);
-  dom.eventCleanups.push(() => dom.inputEl.removeEventListener('input', inputHandler));
-
-  let dragDepth = 0;
-  const dropTarget = dom.inputWrapper;
-  const clearDropTargetState = (): void => {
-    dragDepth = 0;
-    dropTarget.removeClass('claudian-plus-drop-target-active');
-  };
-  const dragEnterHandler = (event: DragEvent): void => {
-    if (extractDroppedPaths(event.dataTransfer).length === 0) return;
-    event.preventDefault();
-    dragDepth += 1;
-    dropTarget.addClass('claudian-plus-drop-target-active');
-  };
-  const dragOverHandler = (event: DragEvent): void => {
-    if (extractDroppedPaths(event.dataTransfer).length === 0) return;
-    event.preventDefault();
-    event.dataTransfer!.dropEffect = 'copy';
-  };
-  const dragLeaveHandler = (): void => {
-    dragDepth = Math.max(0, dragDepth - 1);
-    if (dragDepth === 0) dropTarget.removeClass('claudian-plus-drop-target-active');
-  };
-  const dropHandler = (event: DragEvent): void => {
-    const items = resolveDroppedVaultItems(plugin.app, extractDroppedPaths(event.dataTransfer));
-    clearDropTargetState();
-    if (items.length === 0) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    for (const item of items) {
-      if (item.kind === 'file') {
-        ui.fileContextManager?.attachFilePath(item.path);
-      } else {
-        ui.fileContextManager?.attachFolderPath(item.path);
-      }
-    }
-
-    const input = dom.inputEl;
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? start;
-    const mentionText = items.map(buildDroppedMention).join('');
-    input.setRangeText(mentionText, start, end, 'end');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.focus();
-    feedbackBus.success('vault.context.added', `Added ${items.length} vault item${items.length === 1 ? '' : 's'} to context.`);
-  };
-
-  dropTarget.addEventListener('dragenter', dragEnterHandler);
-  dropTarget.addEventListener('dragover', dragOverHandler);
-  dropTarget.addEventListener('dragleave', dragLeaveHandler);
-  dropTarget.addEventListener('drop', dropHandler);
-  dom.eventCleanups.push(() => {
-    dropTarget.removeEventListener('dragenter', dragEnterHandler);
-    dropTarget.removeEventListener('dragover', dragOverHandler);
-    dropTarget.removeEventListener('dragleave', dragLeaveHandler);
-    dropTarget.removeEventListener('drop', dropHandler);
-    clearDropTargetState();
-  });
-
-  // Scroll listener for auto-scroll control (tracks position always, not just during streaming)
-  const SCROLL_THRESHOLD = 20; // pixels from bottom to consider "at bottom"
-  const RE_ENABLE_DELAY = 150; // ms to wait before re-enabling auto-scroll
-  let reEnableTimeout: number | null = null;
-  let reEnableTimeoutWindow: Window | null = null;
-
-  const isAutoScrollAllowed = (): boolean => plugin.settings.enableAutoScroll ?? true;
-  const clearReEnableTimeout = (): void => {
-    if (reEnableTimeout === null) return;
-    reEnableTimeoutWindow?.clearTimeout(reEnableTimeout);
-    reEnableTimeout = null;
-    reEnableTimeoutWindow = null;
-  };
-
-  const scrollHandler = () => {
-    if (!isAutoScrollAllowed()) {
-      clearReEnableTimeout();
-      state.autoScrollEnabled = false;
-      return;
-    }
-
-    const { scrollTop, scrollHeight, clientHeight } = dom.messagesEl;
-    const isAtBottom = scrollHeight - scrollTop - clientHeight <= SCROLL_THRESHOLD;
-
-    if (!isAtBottom) {
-      // Immediately disable when user scrolls up
-      clearReEnableTimeout();
-      state.autoScrollEnabled = false;
-    } else if (!state.autoScrollEnabled) {
-      // Debounce re-enabling to avoid bounce during scroll animation
-      if (reEnableTimeout === null) {
-        const ownerWindow = dom.messagesEl.ownerDocument.defaultView ?? window;
-        reEnableTimeoutWindow = ownerWindow;
-        reEnableTimeout = ownerWindow.setTimeout(() => {
-          reEnableTimeout = null;
-          reEnableTimeoutWindow = null;
-          if (tab.lifecycleState === 'closing' || dom.messagesEl.isConnected === false) return;
-          // Re-verify position before enabling (content may have changed)
-          const { scrollTop, scrollHeight, clientHeight } = dom.messagesEl;
-          if (scrollHeight - scrollTop - clientHeight <= SCROLL_THRESHOLD) {
-            state.autoScrollEnabled = true;
-          }
-        }, RE_ENABLE_DELAY);
-      }
-    }
-  };
-  dom.messagesEl.addEventListener('scroll', scrollHandler, { passive: true });
-  dom.eventCleanups.push(() => {
-    dom.messagesEl.removeEventListener('scroll', scrollHandler);
-    clearReEnableTimeout();
-  });
 }
 
 /**
@@ -2203,8 +1618,12 @@ export async function destroyTab(tab: TabData): Promise<void> {
   tab.ui.permissionToggle?.destroy?.();
   tab.ui.permissionToggle = null;
   tab.ui.serviceTierToggle = null;
+  tab.ui.sessionConfigPopover?.destroy?.();
+  tab.ui.sessionConfigPopover = null;
   tab.ui.contextUsageMeter?.destroy?.();
   tab.ui.contextUsageMeter = null;
+  tab.ui.sendButton?.destroy?.();
+  tab.ui.sendButton = null;
   tab.ui.interruptButton?.destroy?.();
   tab.ui.interruptButton = null;
   tab.ui.contextTray?.destroy();

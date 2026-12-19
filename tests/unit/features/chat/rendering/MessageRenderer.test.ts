@@ -148,6 +148,8 @@ describe('MessageRenderer', () => {
 
     expect(renderStoredSpy).not.toHaveBeenCalled();
     expect(welcomeEl.hasClass('claudian-plus-welcome')).toBe(true);
+    const hintEl = welcomeEl.querySelector('.claudian-plus-welcome-hint');
+    expect(hintEl?.textContent).toBeTruthy();
   });
 
   it('routes welcome animation to the full Three.js cube by default', () => {
@@ -1224,6 +1226,10 @@ describe('MessageRenderer', () => {
     // inside its (collapsed) body, not rendered inline.
     const aggregateHeader = messagesEl.querySelector('.claudian-plus-thinking-header');
     expect(aggregateHeader).not.toBeNull();
+    const aggregateDots = aggregateHeader?.querySelector('.claudian-plus-thinking-dots');
+    expect(aggregateDots).not.toBeNull();
+    expect(aggregateDots?.querySelector('svg')).not.toBeNull();
+    expect(aggregateHeader?.querySelector('.claudian-plus-thinking-blob')).toBeNull();
     const aggregateBody = messagesEl.querySelector('.claudian-plus-thinking-content');
     expect(aggregateBody).not.toBeNull();
     expect(renderStoredToolCall).toHaveBeenCalledWith(
@@ -1511,15 +1517,17 @@ describe('MessageRenderer', () => {
   // Copy button
   // ============================================
 
-  it('addTextCopyButton adds a copy button element', () => {
+  it('addTextCopyButton adds a copy button inside the shared text actions row', () => {
     const textEl = createMockEl();
     const { renderer } = createRenderer();
 
     renderer.addTextCopyButton(textEl, 'some markdown');
 
     expect(textEl.children.length).toBe(1);
-    const copyBtn = textEl.children[0];
-    expect(copyBtn.hasClass('claudian-plus-text-copy-btn')).toBe(true);
+    const bar = textEl.children[0];
+    expect(bar.hasClass('claudian-plus-text-actions-bar')).toBe(true);
+    const copyBtn = bar.querySelector('.claudian-plus-text-copy-btn');
+    expect(copyBtn).not.toBeNull();
   });
 
   // ============================================
@@ -1721,7 +1729,8 @@ describe('MessageRenderer', () => {
 
       renderer.addTextCopyButton(textEl, 'markdown content');
 
-      const copyBtn = textEl.children[0];
+      const copyBtn = textEl.querySelector('.claudian-plus-text-copy-btn') as any;
+      expect(copyBtn).not.toBeNull();
       expect(copyBtn.hasClass('claudian-plus-text-copy-btn')).toBe(true);
 
       // Simulate click
@@ -1748,7 +1757,7 @@ describe('MessageRenderer', () => {
 
       renderer.addTextCopyButton(textEl, 'content');
 
-      const copyBtn = textEl.children[0];
+      const copyBtn = textEl.querySelector('.claudian-plus-text-copy-btn') as any;
       const clickHandlers = copyBtn._eventListeners.get('click');
 
       // Should not throw
@@ -2172,7 +2181,7 @@ describe('MessageRenderer', () => {
 
       renderer.addTextCopyButton(textEl, 'content to copy');
 
-      const copyBtn = textEl.children[0];
+      const copyBtn = textEl.querySelector('.claudian-plus-text-copy-btn') as any;
       const clickHandlers = copyBtn._eventListeners.get('click');
       expect(clickHandlers).toBeDefined();
 
@@ -2197,7 +2206,7 @@ describe('MessageRenderer', () => {
       const clearTimeout = jest.fn();
 
       renderer.addTextCopyButton(textEl, 'content to copy');
-      const copyBtn = textEl.children[0];
+      const copyBtn = textEl.querySelector('.claudian-plus-text-copy-btn') as any;
       copyBtn.ownerDocument.defaultView = {
         setTimeout,
         clearTimeout,
@@ -2224,7 +2233,7 @@ describe('MessageRenderer', () => {
 
       renderer.addTextCopyButton(textEl, 'content to copy');
 
-      const copyBtn = textEl.children[0];
+      const copyBtn = textEl.querySelector('.claudian-plus-text-copy-btn') as any;
       const originalInnerHTML = copyBtn.innerHTML;
       const clickHandlers = copyBtn._eventListeners.get('click');
 
@@ -2549,15 +2558,22 @@ describe('MessageRenderer', () => {
 
         const actionableController = await import('@/features/chat/actions/ActionableOutputController');
         const insertSpy = jest.spyOn(actionableController, 'insertAtCursor').mockReturnValue(true as any);
+        const obsidian = await import('obsidian');
+        const MenuCtor = obsidian.Menu as unknown as { instances: any[] };
+        MenuCtor.instances.length = 0;
+
         const actionEl = createMockEl();
         renderer.addActionableResponseBar(
           actionEl,
           'Reply\n\n```claudian-memory\n{"ops":[]}\n```',
         );
-        const insertBtn = actionEl.querySelector('.claudian-plus-action-insert-btn') as any;
-        expect(insertBtn).not.toBeNull();
-        const insertHandlers = insertBtn._eventListeners.get('click');
-        insertHandlers![0]({ stopPropagation: jest.fn() });
+        const moreBtn = actionEl.querySelector('.claudian-plus-action-more-btn') as any;
+        expect(moreBtn).not.toBeNull();
+        const moreHandlers = moreBtn._eventListeners.get('click');
+        moreHandlers![0]({ stopPropagation: jest.fn() });
+        const menu = MenuCtor.instances[MenuCtor.instances.length - 1];
+        expect(menu).toBeDefined();
+        menu.items[0].clickHandler();
         expect(insertSpy).toHaveBeenCalledWith(expect.anything(), 'Reply', { isSelection: false });
         insertSpy.mockRestore();
       } finally {
@@ -2575,25 +2591,38 @@ describe('MessageRenderer', () => {
   // ============================================
 
   describe('Actionable Response Bar & Selective Insertion', () => {
-    it('creates actionable response bar with all action buttons including pin', () => {
+    it('shares one flat action row between Copy and the More menu button', async () => {
+      const obsidian = await import('obsidian');
+      const MenuCtor = obsidian.Menu as unknown as { instances: any[] };
+      MenuCtor.instances.length = 0;
+
       const messagesEl = createMockEl();
       const { renderer } = createRenderer(messagesEl);
       const textEl = createMockEl();
 
+      renderer.addTextCopyButton(textEl as any, 'Sample response text');
       renderer.addActionableResponseBar(textEl as any, 'Sample response text');
 
-      const actionsBar = textEl.children.find((c: any) => c.className?.includes('claudian-plus-text-actions-bar'));
-      expect(actionsBar).toBeTruthy();
+      const bars = textEl.children.filter((c: any) => c.className?.includes('claudian-plus-text-actions-bar'));
+      expect(bars).toHaveLength(1);
 
-      const insertBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-insert-btn'));
-      const replaceBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-replace-btn'));
-      const noteBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-note-btn'));
-      const diffBtn = actionsBar.children.find((c: any) => c.className?.includes('claudian-plus-action-diff-btn'));
+      const copyBtn = bars[0].querySelector('.claudian-plus-text-copy-btn');
+      const moreBtn = bars[0].querySelector('.claudian-plus-action-more-btn');
+      expect(copyBtn).toBeTruthy();
+      expect(moreBtn).toBeTruthy();
+      expect(moreBtn.getAttribute('aria-haspopup')).toBe('menu');
 
-      expect(insertBtn).toBeTruthy();
-      expect(replaceBtn).toBeTruthy();
-      expect(noteBtn).toBeTruthy();
-      expect(diffBtn).toBeTruthy();
+      moreBtn.dispatchEvent('click', { stopPropagation: jest.fn() });
+      const menu = MenuCtor.instances[MenuCtor.instances.length - 1];
+      expect(menu).toBeDefined();
+      expect(menu.items).toHaveLength(4);
+      expect(menu.items.map((item: any) => item.icon)).toEqual([
+        'corner-down-left',
+        'file-edit',
+        'file-plus',
+        'split',
+      ]);
+      expect(menu.showAtMouseEvent).toHaveBeenCalled();
     });
   });
 

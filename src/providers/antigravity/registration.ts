@@ -19,7 +19,7 @@ import { antigravitySettingsTabRenderer } from './ui/AntigravitySettingsTab';
  *
  * - `createAuxQueryRunner` is omitted rather than stubbed. Nothing in the
  *   provider-neutral auxiliary flow requires it: automatic titles come from the
- *   model-free local service below, and micro-dreams/dreams run through the
+ *   model-free local service below, and auxiliary background tasks run through the
  *   provider that owns the title model, so no caller reaches a missing runner.
  * - `subagentLifecycleAdapter` is omitted: Antigravity exposes no subagent
  *   lifecycle, and `NoopTaskResultInterpreter` already covers the task-shape

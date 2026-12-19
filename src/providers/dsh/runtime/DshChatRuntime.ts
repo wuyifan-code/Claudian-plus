@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { formatAmbientContextXml } from '../../../core/context/ambientFormatter';
 import { prependSystemContext } from '../../../core/prompt/injectedContext';
+import { SessionAppendixDeduplicator } from '../../../core/prompt/sessionAppendixDedupe';
 import { getProviderSettingsSnapshotWithModel } from '../../../core/providers/conversationModel';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
@@ -50,6 +51,7 @@ export class DshChatRuntime implements ChatRuntime {
   readonly providerId = 'dsh' as const;
   private lease?: DshHostLease;
   private sessionId: string | null = null;
+  private readonly appendixDedupe = new SessionAppendixDeduplicator();
   private binding: DshNativeBinding | null = null;
   private bindingError: string | null = null;
   private selectedModel: string | null = null;
@@ -79,7 +81,10 @@ export class DshChatRuntime implements ChatRuntime {
     if (request.browserSelection) prompt = appendBrowserContext(prompt, request.browserSelection);
     if (request.canvasSelection) prompt = appendCanvasContext(prompt, request.canvasSelection);
     if (request.ambientContext) {
-      const context = formatAmbientContextXml(request.ambientContext, request.ambientBudgets);
+      const context = formatAmbientContextXml(request.ambientContext, {
+        ...request.ambientBudgets,
+        unchanged: request.ambientUnchanged,
+      });
       if (context) prompt += `\n\n${context}`;
     }
     return { request, persistedContent: request.text, prompt, isCompact: false, mcpMentions: new Set() };
@@ -100,6 +105,7 @@ export class DshChatRuntime implements ChatRuntime {
       ? 'This legacy DeepSeek/ACP conversation cannot attach to the native Harness. Keep its history and start a new DeepSeek conversation.' : null;
     if (sessionId === this.sessionId && JSON.stringify(binding) === JSON.stringify(this.binding) && bindingError === this.bindingError) return;
     this.generation++;
+    this.appendixDedupe.reset();
     this.active?.close(new Error('DeepSeek conversation changed. Native work was left running.'));
     this.releaseLease();
     this.sessionId = sessionId;
@@ -235,12 +241,23 @@ export class DshChatRuntime implements ChatRuntime {
       }, error => { this.setReady(false); active.close(error); }, undefined, () => active.close(new Error('DeepSeek live follow ended before the requested turn completed.')));
       await active.snapshotReady;
       if (!active.closed) {
-        const [memoryAppendix, responseFormat] = await Promise.all([
+        const [rawMemoryAppendix, rawResponseFormat] = await Promise.all([
           this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
           this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
         ]);
-        const prompt = prependSystemContext(turn.prompt, [memoryAppendix, responseFormat]);
-        if (!active.closed) await lease.client.call('session/prompt', { request: { sessionId, requestId, mode: 'queue', content: [{ type: 'text', text: prompt }] } });
+        const appendixResolution = this.appendixDedupe.resolve({
+          sessionKey: sessionId,
+          memoryText: rawMemoryAppendix,
+          responseFormatText: rawResponseFormat,
+        });
+        const prompt = prependSystemContext(turn.prompt, [
+          appendixResolution.memoryAppendix,
+          appendixResolution.responseFormatAppendix,
+        ]);
+        if (!active.closed) {
+          await lease.client.call('session/prompt', { request: { sessionId, requestId, mode: 'queue', content: [{ type: 'text', text: prompt }] } });
+          appendixResolution.commit(sessionId);
+        }
       }
       while (active.chunks.length || !active.closed) {
         const chunk = active.chunks.shift();
@@ -342,6 +359,7 @@ export class DshChatRuntime implements ChatRuntime {
   }
 
   resetSession(): void {
+    this.appendixDedupe.reset();
     this.cancel();
     this.generation++;
     this.releaseLease();
@@ -373,6 +391,7 @@ export class DshChatRuntime implements ChatRuntime {
   cleanup(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.appendixDedupe.reset();
     this.generation++;
     this.active?.close();
     this.approvalDismisser?.();

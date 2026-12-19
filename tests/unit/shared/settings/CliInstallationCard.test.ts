@@ -116,6 +116,7 @@ jest.mock('@/shared/settings/cliPathResolver', () => ({
   resolveCliPathInput: jest.fn(async () => ({ path: null, error: null })),
 }));
 
+import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { renderCliInstallationCard } from '@/shared/settings/CliInstallationCard';
 import type { CliInstallationInfo } from '@/shared/settings/cliInstallationInspector';
 
@@ -212,5 +213,65 @@ describe('CliInstallationCard', () => {
     const body = findByClass(container, 'claudian-plus-cli-installation-body')!;
     expect(dot.attrs['data-state']).toBe('missing');
     expect(body.classes.has('claudian-plus-hidden')).toBe(false);
+  });
+
+  it('prefers the registered provider brand SVG over the Lucide fallback icon', () => {
+    const spy = jest.spyOn(ProviderRegistry, 'getChatUIConfig').mockReturnValue({
+      getProviderIcon: () => ({ kind: 'path', viewBox: '0 0 24 24', path: 'M0 0h24v24H0z' }),
+    } as never);
+
+    const svgChildren: MockEl[] = [];
+    const container = makeMockEl();
+    const attachCreateSvg = (el: MockEl): MockEl => {
+      const origCreateSpan = el.createSpan;
+      el.createSpan = (opts = {}) => attachCreateSvg(origCreateSpan(opts));
+      const origCreateDiv = el.createDiv;
+      el.createDiv = (opts = {}) => attachCreateSvg(origCreateDiv(opts));
+      const origCreateEl = el.createEl;
+      el.createEl = (tag, opts = {}) => attachCreateSvg(origCreateEl(tag, opts));
+      (el as unknown as { createSvg: (tag: string) => unknown }).createSvg = (tag: string) => {
+        const node = makeMockEl(tag);
+        (node as unknown as { classList: { add: (...names: string[]) => void } }).classList = {
+          add: (...names: string[]) => names.forEach(n => node.classes.add(n)),
+        };
+        (node as unknown as { appendChild: (child: MockEl) => MockEl }).appendChild = (child) => {
+          node.children.push(child);
+          return child;
+        };
+        attachCreateSvg(node);
+        el.children.push(node);
+        svgChildren.push(node);
+        return node;
+      };
+      return el;
+    };
+    attachCreateSvg(container);
+
+    try {
+      renderCliInstallationCard({
+        container: container as unknown as HTMLElement,
+        cliName: 'Codex CLI',
+        providerId: 'codex',
+        icon: 'terminal',
+        cliPath: {
+          name: 'CLI path',
+          desc: 'Codex CLI path',
+          binaryName: 'codex',
+          placeholder: 'codex',
+          currentValue: '',
+          getEnvPath: () => undefined,
+          onPersistPath: async () => undefined,
+        },
+        inspect: async () => ({ status: 'found', path: '/bin/codex', version: '1.0.0', source: 'auto' }),
+      });
+
+      const iconWrap = findByClass(container, 'claudian-plus-cli-installation-icon')!;
+      const svg = findByClass(iconWrap, 'claudian-plus-provider-icon');
+      expect(svg).not.toBeNull();
+      expect(svg?.attrs['data-provider']).toBe('codex');
+      expect(svgChildren.some(node => node.tag === 'path')).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

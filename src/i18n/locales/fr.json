@@ -66,6 +66,12 @@
       "label": "Arrêter",
       "tooltip": "Arrêter la génération (Échap)"
     },
+    "welcomeHint": "@ pour citer une note, / pour les commandes, Entrée pour envoyer",
+    "input": {
+      "placeholder": "Comment puis-je vous aider aujourd'hui ?",
+      "send": "Envoyer le message",
+      "sendTooltip": "Envoyer le message (Entrée)"
+    },
     "rewind": {
       "confirmMessage": "Rembobiner jusqu'à ce point ? Les modifications de fichiers après ce message seront annulées. Le rembobinage n'affecte pas les fichiers modifiés manuellement ou via bash.",
       "confirmMessageConversationOnly": "Rembobiner la conversation jusqu'à ce point ? Les modifications de fichiers seront conservées.",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "Options de session",
+      "sessionConfigTitle": "Configuration de session",
+      "sessionConfigActive": "{count} actifs",
+      "reasoning": "Raisonnement",
+      "mode": "Mode",
+      "serviceTier": "Niveau de service",
+      "externalDirs": "Dossiers externes",
+      "mcpServers": "Serveurs MCP",
+      "contextWindow": "Fenêtre de contexte"
+    },
+    "welcome": {
+      "morning": "Bonjour, {vault}",
+      "afternoon": "Bon après-midi, {vault}",
+      "evening": "Bonsoir, {vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "Rechercher des sessions...",
+      "empty": "Aucune session de chat pour le moment",
+      "noMatches": "Aucune session correspondante",
+      "startFirst": "Démarrer une discussion",
+      "openInNewTab": "Ouvrir dans un nouvel onglet",
+      "openInCurrentTab": "Ouvrir dans l'onglet actuel",
+      "rename": "Renommer",
+      "renameSession": "Renommer la session",
+      "delete": "Supprimer",
+      "deleteSession": "Supprimer la session",
+      "untitled": "Sans titre",
+      "pin": "Épingler",
+      "unpin": "Désépingler",
+      "moveToGroup": "Déplacer vers une section",
+      "newGroup": "Nouvelle section…",
+      "removeFromGroup": "Retirer de la section",
+      "groupPlaceholder": "Nom de la section",
+      "sectionPinned": "Épinglées",
+      "sectionToday": "Aujourd'hui",
+      "sectionYesterday": "Hier",
+      "sectionLast7Days": "7 derniers jours",
+      "sectionLast30Days": "30 derniers jours",
+      "sectionOlder": "Plus ancien"
+    },
+    "contextTray": {
+      "showLess": "Afficher moins"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "Rechercher dans les paramètres…",
       "empty": "Aucun paramètre correspondant"
+    },
+    "dualColumn": {
+      "name": "Disposition en deux colonnes",
+      "desc": "Affiche la liste des conversations à droite du chat lorsque le panneau fait au moins 820px de large."
     }
+  },
+  "inlineEdit": {
+    "title": "Édition en ligne avec IA",
+    "closeAria": "Fermer",
+    "selectedLines": "Lignes sélectionnées : {count}",
+    "cursorInsertion": "Point d'insertion du curseur",
+    "modelLabel": "Modèle",
+    "inputPlaceholder": "Décrivez les modifications ou le texte à générer... (Entrée : générer, Maj+Entrée : saut de ligne)",
+    "cancel": "Annuler (Échap)",
+    "generate": "Générer (Entrée)",
+    "accept": "Accepter (Mod+Entrée)",
+    "acceptPartial": "Accepter {accepted}/{total} blocs (Mod+Entrée)",
+    "generating": "Génération du diff...",
+    "ready": "Aperçu prêt. Appuyez sur Mod+Entrée pour accepter.",
+    "error": "Erreur : {message}",
+    "hunkLabel": "Modification #{index}",
+    "hunkKeep": "Conserver",
+    "hunkSkip": "Ignoré"
+  },
+  "commands": {
+    "createMocPlaceholder": "Saisissez le thème du MOC (ex. : \"Gestion de projet\", \"Rust\")",
+    "applyTagsPlaceholder": "Saisissez les tags à ajouter au frontmatter (ex. : #research, #obsidian)",
+    "applyTagsSuccess": "Tags du frontmatter mis à jour ({count})",
+    "applyTagsEmpty": "Aucun tag valide fourni.",
+    "openNoteFirst": "Ouvrez d'abord une note Markdown.",
+    "constitutionInitialized": "Constitution de l'agent prête dans {folder}/"
   }
 }

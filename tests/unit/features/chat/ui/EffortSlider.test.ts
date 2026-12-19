@@ -14,8 +14,7 @@ const LADDER: ProviderReasoningOption[] = [
   { value: 'max', label: 'Max' },
 ];
 
-const TRACK_WIDTH = 240;
-const KNOB_WIDTH = 16;
+const TRACK_WIDTH = 224;
 
 /** The mock element reports no layout width, so the track span is stubbed explicitly. */
 function stubTrackWidth(parentEl: any, width = TRACK_WIDTH): any {
@@ -24,9 +23,9 @@ function stubTrackWidth(parentEl: any, width = TRACK_WIDTH): any {
     top: 0,
     left: 0,
     width,
-    height: 30,
+    height: 36,
     right: width,
-    bottom: 30,
+    bottom: 36,
     x: 0,
     y: 0,
     toJSON: () => {},
@@ -191,11 +190,15 @@ describe('createEffortSlider', () => {
     expect(mounted.track.getAttribute('aria-valuetext')).toBe('Low');
   });
 
-  it('marks the strongest rung as the apex state', () => {
+  it('marks the strongest rung as the apex state without matrix dots', () => {
     mounted = mount(LADDER, 'max');
 
     expect(mounted.root.hasClass('is-apex')).toBe(true);
     expect(mounted.root.getAttribute('data-apex')).toBe('true');
+    const bars = mounted.root.querySelectorAll('.claudian-plus-effort-bar');
+    expect(bars).toHaveLength(4);
+    expect(bars.every((bar: any) => bar.hasClass('is-lit') && bar.hasClass('is-apex'))).toBe(true);
+    expect(mounted.root.querySelectorAll('.claudian-plus-effort-matrix-sq')).toHaveLength(0);
   });
 
   it('survives an empty ladder', () => {
@@ -205,12 +208,64 @@ describe('createEffortSlider', () => {
     expect(mounted.track.getAttribute('aria-valuenow')).toBe('0');
   });
 
-  it('keeps the knob inside the track travel', () => {
-    mounted = mount(LADDER, 'max');
-    const knob = mounted.root.querySelector('.claudian-plus-effort-knob');
+  it('renders ascending dynamic signal bars matching active rungs', () => {
+    mounted = mount(LADDER, 'medium');
+    const bars = mounted.root.querySelectorAll('.claudian-plus-effort-bar');
 
-    const translate = Number.parseFloat(knob.style.translate);
-    expect(translate).toBeGreaterThanOrEqual(0);
-    expect(translate).toBeLessThanOrEqual(TRACK_WIDTH - KNOB_WIDTH);
+    expect(bars).toHaveLength(4);
+    expect(bars.map((bar: any) => bar.hasClass('is-lit'))).toEqual([true, true, false, false]);
+    expect(bars.some((bar: any) => bar.hasClass('is-apex'))).toBe(false);
+
+    const heights = bars.map((bar: any) => Number.parseFloat(bar.style.height));
+    for (let i = 1; i < heights.length; i += 1) {
+      expect(heights[i]).toBeGreaterThan(heights[i - 1]);
+    }
+  });
+
+  it('keeps off/none unlit with zero active bars and toggles off on bar 1 re-click', () => {
+    const withOff: ProviderReasoningOption[] = [
+      { value: 'off', label: 'Off' },
+      ...LADDER,
+    ];
+    mounted = mount(withOff, 'off');
+    let bars = mounted.root.querySelectorAll('.claudian-plus-effort-bar');
+    expect(bars).toHaveLength(4);
+    expect(bars.every((bar: any) => !bar.hasClass('is-lit') && !bar.hasClass('is-apex'))).toBe(true);
+
+    mounted.slider.destroy();
+    mounted = mount(withOff, 'low');
+    bars = mounted.root.querySelectorAll('.claudian-plus-effort-bar');
+    expect(bars.map((bar: any) => bar.hasClass('is-lit'))).toEqual([true, false, false, false]);
+
+    const firstSlot = mounted.root.querySelectorAll('.claudian-plus-effort-bar-slot')[0];
+    const base = {
+      button: 0,
+      clientX: 10,
+      pointerId: 1,
+      target: firstSlot,
+      preventDefault: () => {},
+      stopPropagation: () => {},
+    };
+    mounted.track.dispatchEvent({ ...base, type: 'pointerdown' });
+    mounted.track.dispatchEvent({ ...base, type: 'pointerup' });
+    expect(mounted.onCommit).toHaveBeenCalledWith('off');
+  });
+
+  it('supports five-rung and six-rung ladders directly with full accent at apex', () => {
+    const fiveRungs: ProviderReasoningOption[] = [
+      { value: 'low', label: 'Low' },
+      { value: 'medium', label: 'Medium' },
+      { value: 'high', label: 'High' },
+      { value: 'xhigh', label: 'Extra High' },
+      { value: 'max', label: 'Max' },
+    ];
+    mounted = mount(fiveRungs, 'max');
+    expect(mounted.root.querySelectorAll('.claudian-plus-effort-bar')).toHaveLength(5);
+    expect(mounted.root.hasClass('is-apex')).toBe(true);
+
+    mounted.slider.destroy();
+    mounted = mount([...fiveRungs, { value: 'ultra', label: 'Ultra' }], 'ultra');
+    expect(mounted.root.querySelectorAll('.claudian-plus-effort-bar')).toHaveLength(6);
+    expect(mounted.root.hasClass('is-apex')).toBe(true);
   });
 });

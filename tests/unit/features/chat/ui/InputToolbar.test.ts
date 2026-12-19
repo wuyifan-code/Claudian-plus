@@ -16,6 +16,7 @@ import {
   ModeSelector,
   PermissionToggle,
   ServiceTierToggle,
+  SessionConfigPopover,
   ThinkingBudgetSelector,
 } from '@/features/chat/ui/InputToolbar';
 
@@ -697,7 +698,7 @@ describe('ThinkingBudgetSelector', () => {
       expect(callbacks.onEffortLevelChange).toHaveBeenLastCalledWith('max');
     });
 
-    it('should build the matrix once the track has a width', () => {
+    it('should render solid signal bars without matrix squares across rungs', () => {
       callbacks.getSettings.mockReturnValue({
         model: 'sonnet',
         thinkingBudget: 'off',
@@ -707,15 +708,13 @@ describe('ThinkingBudgetSelector', () => {
         enableOpus1M: false,
         enableSonnet1M: false,
       });
+      stubTrackGeometry(parentEl, 224);
       selector.updateDisplay();
 
-      // The toolbar is laid out before the view is visible: width 0, no cells.
+      const bars = parentEl.querySelectorAll('.claudian-plus-effort-bar');
+      expect(bars.length).toBe(4);
+      expect(bars.every((bar: any) => bar.hasClass('is-apex'))).toBe(true);
       expect(parentEl.querySelectorAll('.claudian-plus-effort-matrix-sq').length).toBe(0);
-
-      stubTrackGeometry(parentEl, 240);
-      selector.updateDisplay();
-
-      expect(parentEl.querySelectorAll('.claudian-plus-effort-matrix-sq').length).toBeGreaterThan(0);
     });
 
     it('should adapt to a six-rung ladder and title-case ids', () => {
@@ -740,13 +739,14 @@ describe('ThinkingBudgetSelector', () => {
         enableSonnet1M: false,
       });
 
-      stubTrackGeometry(parentEl, 240);
+      stubTrackGeometry(parentEl, 224);
       selector.updateDisplay();
 
       const track = parentEl.querySelector('.claudian-plus-effort-track');
       expect(track?.getAttribute('aria-valuemax')).toBe('5');
       expect(track?.getAttribute('aria-valuetext')).toBe('Ultra');
-      expect(parentEl.querySelectorAll('.claudian-plus-effort-tick').length).toBe(6);
+      expect(parentEl.querySelectorAll('.claudian-plus-effort-bar').length).toBe(6);
+      expect(parentEl.querySelectorAll('.claudian-plus-thinking-bar').length).toBe(6);
       expect(parentEl.querySelector('.claudian-plus-effort-value')?.textContent).toBe('Ultra');
       expect(parentEl.querySelector('.claudian-plus-thinking-current')?.textContent).toBe('Ultra');
       expect(parentEl.querySelector('.claudian-plus-effort')?.getAttribute('data-apex')).toBe('true');
@@ -771,15 +771,16 @@ describe('ThinkingBudgetSelector', () => {
         enableSonnet1M: false,
       });
 
-      stubTrackGeometry(parentEl, 240);
+      stubTrackGeometry(parentEl, 224);
       selector.updateDisplay();
 
       expect(parentEl.querySelector('.claudian-plus-thinking-current')?.textContent).toBe('Max');
       expect(parentEl.querySelector('.claudian-plus-effort-value')?.textContent).toBe('Max');
-      expect(parentEl.querySelectorAll('.claudian-plus-effort-tick').length).toBe(3);
+      expect(parentEl.querySelectorAll('.claudian-plus-effort-bar').length).toBe(3);
+      expect(parentEl.querySelectorAll('.claudian-plus-thinking-bar').length).toBe(3);
     });
 
-    it('should paint the apex matrix only on the strongest rung', () => {
+    it('should highlight apex color only on the strongest rung', () => {
       const root = parentEl.querySelector('.claudian-plus-effort');
       expect(root?.getAttribute('data-apex')).toBeNull();
 
@@ -796,7 +797,21 @@ describe('ThinkingBudgetSelector', () => {
 
       const apexRoot = parentEl.querySelector('.claudian-plus-effort');
       expect(apexRoot?.getAttribute('data-apex')).toBe('true');
-      expect(parentEl.querySelector('.claudian-plus-effort-matrix')).not.toBeNull();
+      const miniBars = parentEl.querySelectorAll('.claudian-plus-thinking-bar');
+      expect(miniBars.length).toBe(4);
+      expect(miniBars.every((bar: any) => bar.hasClass('is-apex'))).toBe(true);
+    });
+
+    it('should cycle effort level when clicking the mini signal bars button without opening popover', async () => {
+      const barsBtn = parentEl.querySelector('.claudian-plus-thinking-bars-btn');
+      const gears = parentEl.querySelector('.claudian-plus-thinking-gears');
+      expect(barsBtn).not.toBeNull();
+
+      barsBtn?.dispatchEvent('click');
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(callbacks.onEffortLevelChange).toHaveBeenCalledWith('max');
+      expect(gears?.hasClass('is-open')).toBe(false);
     });
 
     it('should mark the ultra trigger', () => {
@@ -1769,22 +1784,220 @@ describe('createInputToolbar', () => {
     expect(toolbar.mcpServerSelector).toBeInstanceOf(McpServerSelector);
     expect(toolbar.permissionToggle).toBeInstanceOf(PermissionToggle);
     expect(toolbar.serviceTierToggle).toBeInstanceOf(ServiceTierToggle);
+    expect(toolbar.sessionConfigPopover).toBeInstanceOf(SessionConfigPopover);
     expect(toolbar.interruptButton).toBeInstanceOf(InterruptButton);
   });
 
-  it('should place the mode selector after the permission toggle in toolbar order', () => {
+  it('exposes high-frequency controls inline and folds secondary controls into the headerless session config popover', () => {
     const parentEl = createMockEl();
     const callbacks = createMockCallbacks();
 
     createInputToolbar(parentEl, callbacks);
 
+    const modelIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-model-selector'));
+    const thinkingIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-thinking-selector'));
+    const contextIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-context-meter'));
+    const configIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-session-config'));
     const permissionIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-permission-toggle'));
-    const modeIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-mode-selector'));
-    expect(permissionIndex).toBeGreaterThanOrEqual(0);
-    expect(modeIndex).toBeGreaterThan(permissionIndex);
-    expect(modeIndex).toBe(parentEl.children.length - 2);
+    const sendIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-send-btn-wrapper'));
     const interruptIndex = parentEl.children.findIndex((child: any) => child.hasClass('claudian-plus-interrupt-btn-wrapper'));
-    expect(interruptIndex).toBe(parentEl.children.length - 1);
+
+    expect(modelIndex).toBe(0);
+    expect(thinkingIndex).toBe(1);
+    expect(contextIndex).toBe(2);
+    expect(configIndex).toBe(3);
+    expect(permissionIndex).toBe(4);
+    expect(sendIndex).toBe(5);
+    expect(interruptIndex).toBe(6);
+    expect(parentEl.children).toHaveLength(7);
+
+    const panel = parentEl.querySelector('.claudian-plus-session-config-panel');
+    expect(panel).not.toBeNull();
+    expect(panel?.querySelector('.claudian-plus-session-config-header')).toBeNull();
+    expect(panel?.querySelector('.claudian-plus-thinking-selector')).toBeNull();
+    expect(panel?.querySelector('.claudian-plus-context-meter')).toBeNull();
+    expect(panel?.querySelector('.claudian-plus-mode-selector')).not.toBeNull();
+    expect(panel?.querySelector('.claudian-plus-service-tier-toggle')).not.toBeNull();
+    expect(panel?.querySelector('.claudian-plus-external-context-selector')).not.toBeNull();
+    expect(panel?.querySelector('.claudian-plus-mcp-selector')).not.toBeNull();
+  });
+
+  describe('SessionConfigPopover', () => {
+    it('toggles open/close, dismisses on outside click or Escape, and updates active summary badge', () => {
+      const prevDocument = (globalThis as { document?: unknown }).document;
+      const docListeners = new Map<string, Set<(event: any) => void>>();
+      const mockDoc = {
+        addEventListener: (event: string, handler: (e: any) => void) => {
+          if (!docListeners.has(event)) docListeners.set(event, new Set());
+          docListeners.get(event)!.add(handler);
+        },
+        removeEventListener: (event: string, handler: (e: any) => void) => {
+          docListeners.get(event)?.delete(handler);
+        },
+        dispatchEvent: (event: any) => {
+          for (const handler of docListeners.get(event.type) ?? []) {
+            handler(event);
+          }
+        },
+      };
+      (globalThis as { document?: unknown }).document = mockDoc;
+
+      try {
+        const parentEl = createMockEl();
+        const popover = new SessionConfigPopover(parentEl);
+        const row = popover.createRow('Mode');
+        row.controlEl.createDiv({ cls: 'claudian-plus-mode-selector' });
+        popover.syncRowVisibility();
+
+        const btn = parentEl.querySelector('.claudian-plus-session-config-btn') as any;
+        const panel = parentEl.querySelector('.claudian-plus-session-config-panel') as any;
+        const badge = parentEl.querySelector('.claudian-plus-session-config-badge') as any;
+
+        expect(popover.isOpenState()).toBe(false);
+        expect(panel.hasClass('claudian-plus-hidden')).toBe(true);
+
+        btn.click();
+        expect(popover.isOpenState()).toBe(true);
+        expect(panel.hasClass('claudian-plus-hidden')).toBe(false);
+        expect(btn.getAttribute('aria-expanded')).toBe('true');
+
+        // Clicking inside panel keeps popover open
+        panel.dispatchEvent({ type: 'click', stopPropagation: jest.fn() });
+        expect(popover.isOpenState()).toBe(true);
+
+        // Escape closes popover
+        mockDoc.dispatchEvent({ type: 'keydown', key: 'Escape', stopPropagation: jest.fn() });
+        expect(popover.isOpenState()).toBe(false);
+        expect(panel.hasClass('claudian-plus-hidden')).toBe(true);
+
+        // Outside click closes after reopen
+        popover.open();
+        expect(popover.isOpenState()).toBe(true);
+        mockDoc.dispatchEvent({ type: 'click', target: createMockEl() });
+        expect(popover.isOpenState()).toBe(false);
+
+        // Summary badge
+        popover.updateSummary(2);
+        expect(btn.hasClass('is-active')).toBe(true);
+        expect(badge.hasClass('claudian-plus-hidden')).toBe(false);
+        expect(badge.textContent).toBe('2');
+
+        popover.updateSummary(0);
+        expect(btn.hasClass('is-active')).toBe(false);
+        expect(badge.hasClass('claudian-plus-hidden')).toBe(true);
+
+        popover.destroy();
+      } finally {
+        (globalThis as { document?: unknown }).document = prevDocument;
+      }
+    });
+
+    it('closes sessionConfigPopover when modelSelector opens', () => {
+      const parentEl = createMockEl();
+      const toolbar = createInputToolbar(parentEl, createMockCallbacks());
+
+      toolbar.sessionConfigPopover.open();
+      expect(toolbar.sessionConfigPopover.isOpenState()).toBe(true);
+
+      toolbar.modelSelector.open();
+      expect(toolbar.sessionConfigPopover.isOpenState()).toBe(false);
+    });
+  });
+
+  describe('SendButton', () => {
+    it('stays hidden when no onSend callback is provided', () => {
+      const parentEl = createMockEl();
+      const callbacks = createMockCallbacks();
+
+      createInputToolbar(parentEl, callbacks);
+      const wrapper = parentEl.querySelector('.claudian-plus-send-btn-wrapper');
+      expect(wrapper).not.toBeNull();
+      expect(wrapper?.hasClass('claudian-plus-hidden')).toBe(true);
+    });
+
+    it('toggles ready state, dispatches click only when ready, and hides while streaming', () => {
+      const parentEl = createMockEl();
+      let ready = false;
+      let streaming = false;
+      const onSend = jest.fn();
+      const toolbar = createInputToolbar(parentEl, {
+        ...createMockCallbacks(),
+        onSend,
+        canSend: () => ready,
+        isStreaming: () => streaming,
+      });
+
+      const wrapper = parentEl.querySelector('.claudian-plus-send-btn-wrapper');
+      const button = parentEl.querySelector('.claudian-plus-send-btn') as any;
+      const icon = button.querySelector('.claudian-plus-send-icon');
+      expect(icon).not.toBeNull();
+      expect(icon?.querySelector('polygon')?.getAttribute('points')).toBe('22 2 15 22 11 13 2 9 22 2');
+      expect(icon?.querySelector('line')).not.toBeNull();
+      expect(wrapper?.hasClass('claudian-plus-hidden')).toBe(false);
+      expect(button.hasClass('is-ready')).toBe(false);
+      expect(button.disabled).toBe(true);
+
+      button.click();
+      expect(onSend).not.toHaveBeenCalled();
+
+      ready = true;
+      toolbar.sendButton.updateDisplay();
+      expect(button.hasClass('is-ready')).toBe(true);
+      expect(button.disabled).toBe(false);
+
+      button.click();
+      expect(onSend).toHaveBeenCalledTimes(1);
+
+      streaming = true;
+      toolbar.sendButton.updateDisplay(true);
+      expect(wrapper?.hasClass('claudian-plus-hidden')).toBe(true);
+
+      button.click();
+      expect(onSend).toHaveBeenCalledTimes(1);
+
+      toolbar.sendButton.destroy();
+      expect(parentEl.querySelector('.claudian-plus-send-btn-wrapper')).toBeNull();
+    });
+  });
+
+  describe('ContextUsageMeter low usage dimming', () => {
+    it('applies is-low at <=5% or empty usage and removes it for higher percentages', () => {
+      const parentEl = createMockEl();
+      const toolbar = createInputToolbar(parentEl, createMockCallbacks());
+
+      const meterEl = parentEl.querySelector('.claudian-plus-context-meter');
+      expect(meterEl).not.toBeNull();
+
+      toolbar.contextUsageMeter?.update({
+        inputTokens: 0,
+        cacheCreationInputTokens: 0,
+        cacheReadInputTokens: 0,
+        contextTokens: 0,
+        contextWindow: 200000,
+        percentage: 0,
+      });
+      expect(meterEl?.hasClass('is-low')).toBe(true);
+
+      toolbar.contextUsageMeter?.update({
+        inputTokens: 1000,
+        cacheCreationInputTokens: 0,
+        cacheReadInputTokens: 0,
+        contextTokens: 1000,
+        contextWindow: 200000,
+        percentage: 0,
+      });
+      expect(meterEl?.hasClass('is-low')).toBe(true);
+
+      toolbar.contextUsageMeter?.update({
+        inputTokens: 50000,
+        cacheCreationInputTokens: 0,
+        cacheReadInputTokens: 0,
+        contextTokens: 50000,
+        contextWindow: 200000,
+        percentage: 25,
+      });
+      expect(meterEl?.hasClass('is-low')).toBe(false);
+    });
   });
 
   it('should close thinkingBudgetSelector when modelSelector opens and vice-versa', () => {
@@ -1814,7 +2027,12 @@ describe('createInputToolbar', () => {
       expect(btn).toBeTruthy();
       expect(btn?.getAttribute('type')).toBe('button');
       expect(btn?.getAttribute('title')).toBe('Stop generation (Esc)');
-      expect(parentEl.querySelector('.claudian-plus-interrupt-icon')).toBeTruthy();
+      const icon = parentEl.querySelector('.claudian-plus-interrupt-icon');
+      expect(icon).toBeTruthy();
+      expect(icon?.getAttribute('fill')).toBe('none');
+      expect(icon?.getAttribute('stroke')).toBe('currentColor');
+      expect(icon?.getAttribute('stroke-width')).toBe('2');
+      expect(icon?.querySelector('rect')?.getAttribute('width')).toBe('14');
     });
 
     it('should call onInterrupt when clicked', () => {

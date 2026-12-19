@@ -14,4 +14,5 @@ export const CLAUDE_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Obje
   supportsTurnSteer: false,
   reasoningControl: 'effort',
   planPathPrefix: '/.claude/plans/',
+  constitutionDelivery: 'system-prompt',
 });

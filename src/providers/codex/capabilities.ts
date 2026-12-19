@@ -14,4 +14,5 @@ export const CODEX_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Objec
   supportsSharedAgentSkills: true,
   supportsTurnSteer: true,
   reasoningControl: 'effort',
+  constitutionDelivery: 'system-prompt',
 });

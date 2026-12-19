@@ -44,7 +44,10 @@ export function buildAcpPromptText(
   }
 
   if (request.ambientContext) {
-    const ambientXml = formatAmbientContextXml(request.ambientContext, request.ambientBudgets);
+    const ambientXml = formatAmbientContextXml(request.ambientContext, {
+      ...request.ambientBudgets,
+      unchanged: request.ambientUnchanged,
+    });
     if (ambientXml) {
       prompt = `${prompt}\n\n${ambientXml}`;
     }

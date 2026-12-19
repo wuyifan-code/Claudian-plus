@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import { Component, MarkdownRenderer, MarkdownView, Menu, Modal, setIcon,Setting } from 'obsidian';
 
-import { renderStaticBlob } from '@/shared/blob/BlobRenderer';
+import { renderStaticCornerDots } from '@/shared/cornerDots/CornerDots';
 
 import { stripMemoryFences } from '../../../core/memory';
 import { DEFAULT_CHAT_PROVIDER_ID, type ProviderCapabilities } from '../../../core/providers/types';
@@ -642,6 +642,7 @@ export class MessageRenderer {
         });
       }
       newWelcomeEl.createDiv({ cls: 'claudian-plus-welcome-greeting', text: getGreeting() });
+      newWelcomeEl.createDiv({ cls: 'claudian-plus-welcome-hint', text: t('chat.welcomeHint') });
       return newWelcomeEl;
     }
 
@@ -652,6 +653,7 @@ export class MessageRenderer {
       cls: 'claudian-plus-welcome claudian-plus-hidden',
     });
     hiddenWelcomeEl.createDiv({ cls: 'claudian-plus-welcome-greeting', text: getGreeting() });
+    hiddenWelcomeEl.createDiv({ cls: 'claudian-plus-welcome-hint', text: t('chat.welcomeHint') });
 
     this.messageWindow.reset(messages);
 
@@ -1127,11 +1129,12 @@ export class MessageRenderer {
     const headerEl = wrapperEl.createDiv({ cls: 'claudian-plus-thinking-header' });
     headerEl.setAttribute('tabindex', '0');
     headerEl.setAttribute('role', 'button');
-    const blobHost = headerEl.createDiv({ cls: 'claudian-plus-thinking-blob' });
+    const dotsHost = headerEl.createDiv({
+      cls: 'claudian-plus-thinking-dots',
+      attr: { 'aria-hidden': 'true' },
+    });
     // Decorative static SVG: skipped in DOM-less test environments.
-    if (typeof document !== 'undefined') {
-      renderStaticBlob(blobHost, { size: 'small' });
-    }
+    renderStaticCornerDots(dotsHost, { state: 'default', size: 18 });
     const labelEl = headerEl.createSpan({ cls: 'claudian-plus-thinking-label' });
     labelEl.setText('Execution details');
     const bodyEl = wrapperEl.createDiv({ cls: 'claudian-plus-thinking-content' });
@@ -1906,87 +1909,105 @@ export class MessageRenderer {
   // Actionable Response Bar & Copy Button
   // ============================================
 
-  /**
-   * Adds actionable response buttons (Copy, Insert at cursor, Replace selection, Create note, Diff review)
-   * to an assistant text block.
-   */
-  addActionableResponseBar(textEl: HTMLElement, markdown: string): void {
-    const cleanMarkdown = stripMemoryFences(markdown);
+  /** Ensures a single shared footer action row beneath an assistant text block. */
+  private ensureTextActionsBar(textEl: HTMLElement): HTMLElement {
+    const existing = Array.from(textEl.children).find(child =>
+      child.hasClass?.('claudian-plus-text-actions-bar')
+      || child.className?.includes('claudian-plus-text-actions-bar'),
+    ) as HTMLElement | undefined;
+    if (existing) {
+      return existing;
+    }
     const actionsBar = textEl.createDiv({ cls: 'claudian-plus-text-actions-bar' });
-
-    // Prevent clicking on the action bar from collapsing active selection
+    // Prevent clicking action buttons from collapsing an active text selection.
     actionsBar.addEventListener('mousedown', (e) => {
       e.preventDefault();
     });
+    return actionsBar;
+  }
 
-    // Insert at Cursor
-    const insertBtn = actionsBar.createSpan({
-      cls: 'claudian-plus-action-btn claudian-plus-action-insert-btn',
+  /**
+   * Adds the "More actions" button opening an Obsidian native menu
+   * (Insert at cursor, Replace selection, Create linked note, Diff review)
+   * inside the same flat action row as Copy.
+   */
+  addActionableResponseBar(textEl: HTMLElement, markdown: string): void {
+    const cleanMarkdown = stripMemoryFences(markdown);
+    const actionsBar = this.ensureTextActionsBar(textEl);
+    const moreLabel = localeText('更多操作', 'More actions');
+
+    const moreBtn = actionsBar.createEl('button', {
+      cls: 'claudian-plus-action-btn claudian-plus-action-more-btn',
       attr: {
-        title: localeText('插入到光标处', 'Insert at cursor'),
-        'aria-label': localeText('插入到光标处', 'Insert at cursor'),
+        type: 'button',
+        'aria-haspopup': 'menu',
+        title: moreLabel,
+        'aria-label': moreLabel,
       },
     });
-    setIcon(insertBtn, 'corner-down-left');
-    insertBtn.addEventListener('click', (e) => {
+    setIcon(moreBtn, 'more-horizontal');
+
+    moreBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const selectedText = getSelectedTextWithin(textEl);
       const targetText = selectedText || cleanMarkdown;
-      insertAtCursor(this.plugin.app, targetText, { isSelection: !!selectedText });
-    });
+      const isSelection = !!selectedText;
 
-    // Replace Selection / Section
-    const replaceBtn = actionsBar.createSpan({
-      cls: 'claudian-plus-action-btn claudian-plus-action-replace-btn',
-      attr: {
-        title: localeText('替换选区或当前章节', 'Replace selection or active section'),
-        'aria-label': localeText('替换选区或当前章节', 'Replace selection or active section'),
-      },
-    });
-    setIcon(replaceBtn, 'file-edit');
-    replaceBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const selectedText = getSelectedTextWithin(textEl);
-      const targetText = selectedText || cleanMarkdown;
-      replaceSelection(this.plugin.app, targetText, null, { isSelection: !!selectedText });
-    });
+      const menu = new Menu();
+      menu.addItem((item) => {
+        item
+          .setTitle(localeText('插入到光标处', 'Insert at cursor'))
+          .setIcon('corner-down-left')
+          .onClick(() => {
+            insertAtCursor(this.plugin.app, targetText, { isSelection });
+          });
+      });
+      menu.addItem((item) => {
+        item
+          .setTitle(localeText('替换选区或当前章节', 'Replace selection or active section'))
+          .setIcon('file-edit')
+          .onClick(() => {
+            replaceSelection(this.plugin.app, targetText, null, { isSelection });
+          });
+      });
+      menu.addItem((item) => {
+        item
+          .setTitle(localeText('创建关联笔记', 'Create linked note'))
+          .setIcon('file-plus')
+          .onClick(() => {
+            void createLinkedNote(this.plugin.app, targetText);
+          });
+      });
+      menu.addItem((item) => {
+        item
+          .setTitle(localeText('Diff 审查与合并', 'Diff & merge review'))
+          .setIcon('split')
+          .onClick(() => {
+            openDiffReview(this.plugin.app, targetText);
+          });
+      });
 
-    // Create Linked Note
-    const noteBtn = actionsBar.createSpan({
-      cls: 'claudian-plus-action-btn claudian-plus-action-note-btn',
-      attr: {
-        title: localeText('创建关联笔记', 'Create linked note'),
-        'aria-label': localeText('创建关联笔记', 'Create linked note'),
-      },
-    });
-    setIcon(noteBtn, 'file-plus');
-    noteBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const selectedText = getSelectedTextWithin(textEl);
-      const targetText = selectedText || cleanMarkdown;
-      void createLinkedNote(this.plugin.app, targetText);
-    });
-
-    // Diff Review
-    const diffBtn = actionsBar.createSpan({
-      cls: 'claudian-plus-action-btn claudian-plus-action-diff-btn',
-      attr: {
-        title: localeText('Diff 审查与合并', 'Diff & merge review'),
-        'aria-label': localeText('Diff 审查与合并', 'Diff & merge review'),
-      },
-    });
-    setIcon(diffBtn, 'split');
-    diffBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const selectedText = getSelectedTextWithin(textEl);
-      const targetText = selectedText || cleanMarkdown;
-      openDiffReview(this.plugin.app, targetText);
+      const rect = moreBtn.getBoundingClientRect?.();
+      if (rect && (rect.width > 0 || rect.height > 0)) {
+        menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 });
+      } else {
+        menu.showAtMouseEvent(e);
+      }
     });
   }
 
   addTextCopyButton(textEl: HTMLElement, markdown: string): void {
     const cleanMarkdown = stripMemoryFences(markdown);
-    const copyBtn = textEl.createSpan({ cls: 'claudian-plus-text-copy-btn' });
+    const actionsBar = this.ensureTextActionsBar(textEl);
+    const copyLabel = localeText('复制', 'Copy');
+    const copyBtn = actionsBar.createEl('button', {
+      cls: 'claudian-plus-text-copy-btn',
+      attr: {
+        type: 'button',
+        title: copyLabel,
+        'aria-label': copyLabel,
+      },
+    });
     setIcon(copyBtn, 'copy');
     this.wireCopyFeedback(copyBtn, cleanMarkdown);
   }

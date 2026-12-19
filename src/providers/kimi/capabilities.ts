@@ -14,4 +14,5 @@ export const KIMI_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object
   supportsSharedAgentSkills: false,
   supportsTurnSteer: false,
   reasoningControl: 'none',
+  constitutionDelivery: 'first-turn',
 });

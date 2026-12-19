@@ -139,6 +139,10 @@ export interface DshLaunchOptions {
   parent?: string;
   /** Desktop provider/model patch entries copied verbatim into a second overlay layer. */
   inheritedOverlay?: string;
+  /** Optional user name and custom instructions appended to persona prefix. */
+  userPreferencesBlock?: string | null;
+  /** Optional serialized `<agent_constitution>` block appended to persona prefix. */
+  constitutionBlock?: string | null;
 }
 
 export async function prepareDshLaunch(cmdlineModule: string, options: DshLaunchOptions = {}): Promise<DshLaunchArtifacts> {
@@ -162,6 +166,13 @@ export function apply(ctx) {
 `;
   try {
     await writeFile(pluginPath, source, { mode: 0o600 });
+    const personaPrefixParts = ['You are a coding agent powered by the {{model}} model.'];
+    if (options.userPreferencesBlock?.trim()) {
+      personaPrefixParts.push(options.userPreferencesBlock.trim());
+    }
+    if (options.constitutionBlock?.trim()) {
+      personaPrefixParts.push(options.constitutionBlock.trim());
+    }
     await writeFile(patchPath, JSON.stringify([
       { id: 'session-title-llm', disabled: true },
       { id: 'web-runtime', config: { openBrowser: false, printUrl: false, surfaceContext: false, trustedHosts: [] } },
@@ -171,7 +182,7 @@ export function apply(ctx) {
           id: 'claudian-plus', name: 'Claudian Plus',
           plugins: [
             { name: '@deepseek-ai/dsh-persona', config: {
-              prefix: 'You are a coding agent powered by the {{model}} model.',
+              prefix: personaPrefixParts.join('\n\n'),
             } },
             { name: '@deepseek-ai/dsh-agent-instructions', config: { maxBytes: 65536 } },
             { name: process.platform === 'win32' ? '@deepseek-ai/dsh-tool-pwsh' : '@deepseek-ai/dsh-tool-bash' },

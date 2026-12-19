@@ -4,7 +4,7 @@ import { runColdStartQuery } from './claudeColdStartQuery';
 
 /**
  * AuxQueryRunner adapter for Claude, wrapping the lightweight cold-start query
- * so provider-neutral auxiliary services (title generation, dreaming) can call
+ * so provider-neutral auxiliary services (title generation, instruction refine) can call
  * Claude without touching the chat runtime.
  */
 export class ClaudeAuxQueryRunner implements AuxQueryRunner {

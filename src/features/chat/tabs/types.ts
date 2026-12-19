@@ -28,7 +28,9 @@ import type {
   ModelSelector,
   ModeSelector,
   PermissionToggle,
+  SendButton,
   ServiceTierToggle,
+  SessionConfigPopover,
   ThinkingBudgetSelector,
 } from '../ui/InputToolbar';
 import type { InstructionModeManager } from '../ui/InstructionModeManager';
@@ -147,12 +149,14 @@ export interface TabUIComponents {
   mcpServerSelector: McpServerSelector | null;
   permissionToggle: PermissionToggle | null;
   serviceTierToggle: ServiceTierToggle | null;
+  sessionConfigPopover?: SessionConfigPopover | null;
   slashCommandDropdown: SlashCommandDropdown | null;
   instructionModeManager: InstructionModeManager | null;
   bangBashModeManager: BangBashModeManager | null;
   contextUsageMeter: ContextUsageMeter | null;
   statusPanel: StatusPanel | null;
   turnNavigator: TurnNavigator | null;
+  sendButton: SendButton | null;
   interruptButton: InterruptButton | null;
 }
 

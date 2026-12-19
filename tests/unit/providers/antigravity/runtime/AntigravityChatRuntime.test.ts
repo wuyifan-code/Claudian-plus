@@ -1157,5 +1157,60 @@ describe('AntigravityChatRuntime', () => {
       expect(sentPrompt).toContain('```claudian-ui');
       expect(sentPrompt).toContain('\n\nRun checks\n\n[System Guidance:');
     });
+
+    it('omits unchanged memory and generative UI instructions on subsequent turns after conversation binding', async () => {
+      const harness = createHarness();
+      (harness.plugin.getMemoryInjectionText as jest.Mock).mockResolvedValue(
+        '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Use bun test\n</global_memory>',
+      );
+      (harness.plugin.getResponseFormatInjectionText as jest.Mock).mockResolvedValue(
+        '## Response form\nUse ```claudian-ui for interactive widgets.',
+      );
+
+      const q1 = collect(harness.runtime.query(makeTurn('First check')));
+      await waitForSubprocesses(harness.fakes, 1);
+      harness.fakes[0].playSuccessfulTurn('conv-dedupe-1', 'Done 1.');
+      await q1;
+
+      const q2 = collect(harness.runtime.query(makeTurn('Second check')));
+      await waitForSubprocesses(harness.fakes, 2);
+      harness.fakes[1].playSuccessfulTurn('conv-dedupe-1', 'Done 2.');
+      await q2;
+
+      const firstPrompt = harness.fakes[0].spec.args[harness.fakes[0].spec.args.indexOf('-p') + 1];
+      const secondPrompt = harness.fakes[1].spec.args[harness.fakes[1].spec.args.indexOf('-p') + 1];
+      expect(firstPrompt).toContain('<system_context>');
+      expect(secondPrompt).not.toContain('<system_context>');
+      expect(secondPrompt).toContain('Second check');
+    });
+
+    it('injects userName and systemPrompt into Antigravity before memory and deduplicates across turns', async () => {
+      const harness = createHarness();
+      harness.plugin.settings.userName = '零五';
+      harness.plugin.settings.systemPrompt = 'Always verify before editing.';
+      (harness.plugin.getMemoryInjectionText as jest.Mock).mockResolvedValue(
+        '<global_memory path="~/.claudian-plus/MEMORY.md">\n我叫伍一帆\n</global_memory>',
+      );
+
+      const q1 = collect(harness.runtime.query(makeTurn('Who am I?')));
+      await waitForSubprocesses(harness.fakes, 1);
+      harness.fakes[0].playSuccessfulTurn('conv-pref-1', '伍一帆');
+      await q1;
+
+      const q2 = collect(harness.runtime.query(makeTurn('Next step')));
+      await waitForSubprocesses(harness.fakes, 2);
+      harness.fakes[1].playSuccessfulTurn('conv-pref-1', 'OK');
+      await q2;
+
+      const firstPrompt = harness.fakes[0].spec.args[harness.fakes[0].spec.args.indexOf('-p') + 1];
+      const secondPrompt = harness.fakes[1].spec.args[harness.fakes[1].spec.args.indexOf('-p') + 1];
+      expect(firstPrompt).toContain('## User Context');
+      expect(firstPrompt).toContain('**零五**');
+      expect(firstPrompt).toContain('## Custom Instructions');
+      expect(firstPrompt).toContain('Always verify before editing.');
+      expect(firstPrompt.indexOf('## User Context')).toBeLessThan(firstPrompt.indexOf('<global_memory'));
+      expect(secondPrompt).not.toContain('## User Context');
+      expect(secondPrompt).not.toContain('## Custom Instructions');
+    });
   });
 });

@@ -2,8 +2,8 @@
  * Policy and budget for automatic background model requests (R1).
  *
  * The policy distinguishes the explicit `standard` / `economy` saving modes.
- * In economy mode automatic background tasks (AI titles, micro-dreams,
- * scheduled dreams) must not issue model requests; user-triggered operations
+ * In economy mode automatic background tasks (such as AI titles) must not
+ * issue model requests; user-triggered operations
  * never consult this policy, so chat, inline edit, and manual actions always
  * run. The decision is applied at the automatic-task scheduling boundary —
  * never inside a runner, so a blocked task degrades quietly instead of
@@ -15,7 +15,7 @@ import type { AuxiliarySavingMode } from '../types/settings';
 export type { AuxiliarySavingMode };
 
 /** Automatic (unsupervised) background tasks that may issue model requests. */
-export type AutomaticAuxiliaryTask = 'auto-title' | 'auto-micro-dream' | 'auto-dream';
+export type AutomaticAuxiliaryTask = 'auto-title';
 
 /** Why a background request was not issued. `null` from `tryBegin` means issued. */
 export type BackgroundRequestRejection = 'cancelled' | 'busy' | 'daily-limit-reached';

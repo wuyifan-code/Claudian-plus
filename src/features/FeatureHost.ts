@@ -27,6 +27,7 @@ export interface FeatureViewHost extends TabManagerViewHost {
   /** Re-applies the plugin-owned chat type size after the setting changes. */
   refreshChatFontSize?(): void;
   refreshOutlineSide?(): void;
+  refreshDualColumnLayout?(): void;
   /** Re-renders the empty-tab welcome animation after the mode setting changes. */
   refreshWelcomeAnimation?(): void;
   refreshPermissionToggle?(): void;

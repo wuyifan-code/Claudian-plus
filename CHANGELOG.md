@@ -6,6 +6,28 @@ English | [简体中文](CHANGELOG_ZH.md)
 
 Releases before 3.0.2 live in the git tags and the Releases page.
 
+## [3.2.10] - 2026-12-19
+
+### Added
+
+- **Vault-native three-file agent constitution (`Agent/SOUL.md`, `RULES.md`, `MEMORY.md`)**: added `ConstitutionStore`, `buildConstitutionBlock`, `correctionDetector`, and the `open-agent-constitution` command with delivery across all seven providers (`system-prompt`, `first-turn`, and `persona-config` adapters).
+- **Responsive right-side dual-column layout & session sections**: added a live `dualColumnEnabled` Appearance toggle (`>= 820px` container query) that docks the sessions rail on the right, plus collapsible Pinned / custom `group` / calendar-bucket sections persisted in session metadata without bumping `updatedAt` (10-locale parity).
+- **Progressive-disclosure composer toolbar & solid signal-bar effort control**: moved low-frequency controls into `SessionConfigPopover` (with animated `+` rotation), split `InputToolbar.ts` into `src/features/chat/ui/toolbar/*`, replaced the reasoning effort matrix with ascending solid signal bars matching each model's actual rungs (accent-colored apex), and aligned all bottom toolbar controls vertically at `26px`.
+- **Portable compiled Obsidian tool sidecars**: added `scripts/build-sidecars.mjs` and `src/core/obsidian/sidecar/` (`httpMcpEntry`, `stdioMcpEntry`, `piExtensionEntry`, `operations`, `toolDefinitions`).
+- **Inline edit diff hunks, note commands, and corner dots**: added `src/features/inline-edit/diffHunks.ts`, `src/features/notes/noteCommands.ts`, and `src/shared/cornerDots/` tool state indicators.
+
+### Changed
+
+- **Settings UI light-card refresh**: harmonized settings cards, inputs/selects (`30px`, wider minimum width), stacked full-width textareas, segmented top navigation with simplified `14px / 1.75px` linear icons (`settingsNavIcons.ts`), vendor brand SVG icons on CLI installation cards (`CliInstallationCard.ts`), and flattened `security.css` notice styling.
+- **Chat message bubbles & actions bar**: added subtle theme-adaptive user message tinting (`color-mix`) and merged assistant `Copy` + note actions into one normal-flow `.claudian-plus-text-actions-bar` (`Copy` + native `Menu` `⋯`).
+- **Context & session efficiency**: added `sessionAppendixDedupe.ts` and `ambientDedupe.ts` to skip unchanged session-stable appendices and ambient context on follow-up turns, removed legacy `ObsidianMcpServer.ts`, removed unused `three` / `@types/three` dependencies, and split `Tab.ts` helpers (`tabProviderProjection.ts`, `tabInputEvents.ts`).
+- **Welcome & empty states**: localized `BlobWelcomeView`, `SessionsView`, and `ComposerContextTray` copy across all 10 locales and wired first-run checklist guidance.
+
+### Fixed
+
+- **Cross-provider `userName` & `systemPrompt` injection and memory precedence**: added shared `buildUserPreferencesAppendix` with explicit memory-wins guidance on name conflicts (`<global_memory>` / `<agent_constitution>` overrides `userName`), wired injection into **Antigravity**, **Kimi** (fixing dead `promptKey`-only calculation), and **DeepSeek Harness** (`dsh-persona` prefix), prevented empty `Agent/MEMORY.md` files from silently shadowing `~/.claudian-plus/MEMORY.md` (`shouldConstitutionShadowGlobalMemory`), and added type guards for `userName`, `systemPrompt`, `constitutionEnabled`, and `constitutionFolder` in `ClaudianPlusSettingsStorage.ts`.
+- **Native button chrome**: cleared default Obsidian `<button>` box-shadows/bevels on toolbar, signal-bar, send, and interrupt buttons.
+
 ## [3.2.9] - 2026-12-12
 
 ### Added

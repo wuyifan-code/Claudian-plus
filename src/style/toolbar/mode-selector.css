@@ -7,8 +7,13 @@
   padding-right: var(--claudian-plus-space-sm);
 }
 
+.claudian-plus-permission-toggle:not(.claudian-plus-hidden) ~ .claudian-plus-mode-selector {
+  margin-left: var(--claudian-plus-space-xs);
+  padding-left: var(--claudian-plus-space-xs);
+}
+
 .claudian-plus-mode-label {
-  font-size: var(--claudian-plus-font-2xs);
+  font-size: var(--claudian-plus-font-caption);
   color: var(--text-muted);
   min-width: 32px;
 }

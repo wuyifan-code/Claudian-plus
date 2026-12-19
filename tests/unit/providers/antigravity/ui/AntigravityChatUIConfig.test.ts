@@ -152,7 +152,7 @@ describe('AntigravityChatUIConfig', () => {
         { value: 'low', label: 'Low' },
         { value: 'medium', label: 'Medium' },
         { value: 'high', label: 'High' },
-        { value: 'xhigh', label: 'xHigh' },
+        { value: 'xhigh', label: 'Extra High' },
       ]);
 
       expect(antigravityChatUIConfig.isAdaptiveReasoningModel('antigravity/gpt-oss-120b-medium', bag)).toBe(false);

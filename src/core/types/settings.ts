@@ -95,7 +95,7 @@ export type ProviderConfigMap = Partial<Record<string, Record<string, unknown>>>
 /**
  * Explicit saving mode for automatic background model requests.
  * `standard` keeps today's behavior; `economy` skips automatic background
- * requests (AI titles, micro-dreams, scheduled dreams) while manual,
+ * requests (such as AI titles) while manual,
  * user-triggered operations always run. Missing values resolve to `standard`
  * so upgrades never force-disable a feature the user had enabled.
  */
@@ -177,6 +177,8 @@ export interface ClaudianPlusSettings {
   messagesPaddingRight: number;
   enableAutoScroll: boolean;
   outlineSide: 'left' | 'right';
+  /** Show the sessions rail alongside chat when the panel is >= 820px wide. Defaults to true. */
+  dualColumnEnabled?: boolean;
   deferMathRenderingDuringStreaming: boolean;
   /**
    * Appends a streamed delta to the open block's paragraph while that block is
@@ -218,6 +220,10 @@ export interface ClaudianPlusSettings {
   // Global memory (~/.claudian-plus/MEMORY.md)
   memoryEnabled: boolean;
   memoryMaxLines: number;
+
+  // Vault-native three-file constitution (Agent/SOUL.md, RULES.md, MEMORY.md)
+  constitutionEnabled?: boolean;
+  constitutionFolder?: string;
 
   // Saving mode for automatic background requests (R1)
   /** Missing values are treated as `standard` for existing installs. */

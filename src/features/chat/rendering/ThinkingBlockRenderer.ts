@@ -1,9 +1,21 @@
-import { createBlobEngine } from '@/shared/blob/BlobEngine';
-import { renderStaticBlob } from '@/shared/blob/BlobRenderer';
+import {
+  CornerDots,
+  type DotStateInput,
+  renderStaticCornerDots,
+} from '@/shared/cornerDots/CornerDots';
 
+import { getActiveDocument } from '../../../utils/obsidianCompat';
 import { collapseElement, setupCollapsible } from './collapsible';
 
 export type RenderContentFn = (el: HTMLElement, markdown: string) => Promise<void>;
+
+const THINKING_DOTS_SIZE = 18;
+const FINALIZE_SETTLE_DELAY_MS = 600;
+
+function hasSvgDocument(host: HTMLElement): boolean {
+  const doc = (host as { ownerDocument?: Document | null }).ownerDocument ?? getActiveDocument();
+  return Boolean(doc && typeof doc.createElementNS === 'function');
+}
 
 export interface ThinkingBlockState {
   wrapperEl: HTMLElement;
@@ -14,9 +26,9 @@ export interface ThinkingBlockState {
   timerInterval: number | null;
   timerWindow: Window | null;
   isExpanded: boolean;
-  blobEngine?: ReturnType<typeof createBlobEngine> | null;
-  blobHost?: HTMLElement | null;
-  blobFinalizeTimer?: number | null;
+  dotsController?: CornerDots | null;
+  dotsHost?: HTMLElement | null;
+  dotsFinalizeTimer?: number | null;
 }
 
 export function createThinkingBlock(
@@ -32,9 +44,14 @@ export function createThinkingBlock(
   header.setAttribute('aria-expanded', 'false');
   header.setAttribute('aria-label', 'Execution details - click to expand');
 
-  // Blob animation (small, thinking state)
-  const blobHost = header.createDiv({ cls: 'claudian-plus-thinking-blob' });
-  const blobEngine = createBlobEngine(blobHost, { size: 'small', initialState: 'thinking' });
+  // CornerDots animation (thinking gyroscope ring)
+  const dotsHost = header.createDiv({
+    cls: 'claudian-plus-thinking-dots claudian-plus-thinking-dots--active',
+    attr: { 'aria-hidden': 'true' },
+  });
+  const dotsController = hasSvgDocument(dotsHost)
+    ? new CornerDots(dotsHost, { state: 'think', size: THINKING_DOTS_SIZE })
+    : null;
 
   // Label with timer
   const labelEl = header.createSpan({ cls: 'claudian-plus-thinking-label' });
@@ -61,14 +78,22 @@ export function createThinkingBlock(
     timerInterval,
     timerWindow,
     isExpanded: false,
-    blobEngine,
-    blobHost,
+    dotsController,
+    dotsHost,
   };
 
   // Setup collapsible behavior (handles click, keyboard, ARIA, CSS)
   setupCollapsible(wrapperEl, header, contentEl, state);
 
   return state;
+}
+
+export function updateThinkingBlockDotState(
+  state: ThinkingBlockState | null | undefined,
+  nextState: DotStateInput,
+  immediate = false
+): void {
+  state?.dotsController?.setState(nextState, immediate);
 }
 
 export async function appendThinkingContent(
@@ -86,22 +111,28 @@ export function finalizeThinkingBlock(state: ThinkingBlockState): number {
     (state.timerWindow ?? window).clearInterval(state.timerInterval);
     state.timerInterval = null;
   }
-  // Play a brief celebrate beat, then settle into a zero-cost static SVG.
+
+  // Smoothly collapse into the hub and bloom into default, then freeze to zero-rAF SVG.
   const finalizeWin = state.timerWindow ?? (state.wrapperEl?.ownerDocument?.defaultView ?? window);
   state.timerWindow = null;
-  if (state.blobEngine) {
-    state.blobEngine.setState('celebrate');
-    if (state.blobFinalizeTimer != null) {
-      finalizeWin.clearTimeout(state.blobFinalizeTimer);
+  if (state.dotsController) {
+    state.dotsController.setState('default', true);
+    if (state.dotsFinalizeTimer != null) {
+      finalizeWin.clearTimeout(state.dotsFinalizeTimer);
     }
-    state.blobFinalizeTimer = finalizeWin.setTimeout(() => {
-      state.blobFinalizeTimer = null;
-      state.blobEngine?.destroy();
-      state.blobEngine = null;
-      if (state.blobHost && typeof document !== 'undefined' && state.blobHost.isConnected !== false) {
-        renderStaticBlob(state.blobHost, { size: 'small' });
+    state.dotsFinalizeTimer = finalizeWin.setTimeout(() => {
+      state.dotsFinalizeTimer = null;
+      state.dotsController?.destroy();
+      state.dotsController = null;
+      if (state.dotsHost && state.dotsHost.isConnected !== false) {
+        state.dotsHost.removeClass('claudian-plus-thinking-dots--active');
+        if (hasSvgDocument(state.dotsHost)) {
+          renderStaticCornerDots(state.dotsHost, { state: 'default', size: THINKING_DOTS_SIZE });
+        }
       }
-    }, 1200);
+    }, FINALIZE_SETTLE_DELAY_MS);
+  } else {
+    state.dotsHost?.removeClass('claudian-plus-thinking-dots--active');
   }
 
   // Calculate final duration
@@ -125,17 +156,17 @@ export function cleanupThinkingBlock(state: ThinkingBlockState | null) {
     win.clearInterval(state.timerInterval);
     state.timerInterval = null;
   }
-  if (state?.blobFinalizeTimer !== null && state?.blobFinalizeTimer !== undefined) {
-    win.clearTimeout(state.blobFinalizeTimer);
-    state.blobFinalizeTimer = null;
+  if (state?.dotsFinalizeTimer !== null && state?.dotsFinalizeTimer !== undefined) {
+    win.clearTimeout(state.dotsFinalizeTimer);
+    state.dotsFinalizeTimer = null;
   }
   if (state) state.timerWindow = null;
-  state?.blobEngine?.destroy();
-  if (state?.blobHost) {
-    state.blobHost.remove();
-    state.blobHost = null;
+  state?.dotsController?.destroy();
+  if (state?.dotsHost) {
+    state.dotsHost.remove();
+    state.dotsHost = null;
   }
-  if (state) state.blobEngine = null;
+  if (state) state.dotsController = null;
 }
 
 export interface ThinkingSummaryOptions {
@@ -174,10 +205,13 @@ export function renderStoredThinkingBlock(
   header.setAttribute('aria-expanded', 'false');
   header.setAttribute('aria-label', 'Execution details - click to expand');
 
-  // Static SVG blob for stored block (zero rAF / observer overhead)
-  const blobHost = header.createDiv({ cls: 'claudian-plus-thinking-blob' });
-  if (typeof document !== 'undefined') {
-    renderStaticBlob(blobHost, { size: 'small' });
+  // Static CornerDots icon for stored block (zero rAF / observer overhead)
+  const dotsHost = header.createDiv({
+    cls: 'claudian-plus-thinking-dots',
+    attr: { 'aria-hidden': 'true' },
+  });
+  if (hasSvgDocument(dotsHost)) {
+    renderStaticCornerDots(dotsHost, { state: 'default', size: THINKING_DOTS_SIZE });
   }
 
   // Label with duration

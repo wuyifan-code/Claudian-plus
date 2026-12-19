@@ -27,6 +27,8 @@ import {
 import { extractToolResultContent } from '../../../core/tools/toolResultContent';
 import type { ChatMessage, StreamChunk, SubagentInfo, ToolCallInfo, UsageInfo } from '../../../core/types';
 import type { SDKToolUseResult } from '../../../core/types/diff';
+import { CornerDots, type DotState } from '../../../shared/cornerDots/CornerDots';
+import { resolveActiveTurnDotState } from '../../../shared/cornerDots/toolDotState';
 import {
   cancelScheduledAnimationFrame,
   scheduleAnimationFrame,
@@ -35,6 +37,7 @@ import {
 import { formatDurationMmSs } from '../../../utils/date';
 import { extractDiffData } from '../../../utils/diff';
 import { hasStreamingMathDelimiters } from '../../../utils/markdownMath';
+import { getActiveDocument } from '../../../utils/obsidianCompat';
 import { getVaultPath, normalizePathForVault } from '../../../utils/path';
 import type { FeatureAppHost } from '../../FeatureAppHost';
 import { FLAVOR_TEXTS } from '../constants';
@@ -130,6 +133,10 @@ export class StreamController {
   private activeToolGroup: LiveToolGroupState | null = null;
   private currentToolSequence: ToolCallInfo[] = [];
 
+  // Active turn semantic indicator state (CornerDots)
+  private activeToolNames = new Map<string, string>();
+  private thinkingIndicatorDots: CornerDots | null = null;
+
   constructor(deps: StreamControllerDeps) {
     this.deps = deps;
   }
@@ -185,6 +192,11 @@ export class StreamController {
         }
         await this.finalizeCurrentTextBlock(msg);
 
+        const subagentLifecycleAdapter = this.getSubagentLifecycleAdapter(chunk.name);
+        if (!subagentLifecycleAdapter?.isHiddenTool(chunk.name)) {
+          this.trackActiveToolDotState(chunk.id, chunk.name);
+        }
+
         if (isSubagentToolName(chunk.name)) {
           // Flush pending tools before Agent
           this.flushPendingTools();
@@ -198,7 +210,6 @@ export class StreamController {
           break;
         }
 
-        const subagentLifecycleAdapter = this.getSubagentLifecycleAdapter(chunk.name);
         if (subagentLifecycleAdapter?.isSpawnTool(chunk.name)) {
           this.flushPendingTools();
           this.finalizeActiveToolGroup();
@@ -215,12 +226,18 @@ export class StreamController {
       }
 
       case 'tool_result': {
+        this.releaseActiveToolDotState(chunk.id);
         await this.handleToolResult(chunk, msg);
         break;
       }
 
       case 'subagent_tool_use':
+        this.trackActiveToolDotState(chunk.id, chunk.name);
+        await this.handleSubagentChunk(chunk, msg);
+        break;
+
       case 'subagent_tool_result':
+        this.releaseActiveToolDotState(chunk.id);
         await this.handleSubagentChunk(chunk, msg);
         break;
 
@@ -242,6 +259,8 @@ export class StreamController {
         break;
 
       case 'done':
+        this.activeToolNames.clear();
+        this.syncThinkingDotsState();
         // Flush any remaining pending tools
         this.flushPendingTools();
         this.finalizeActiveToolGroup();
@@ -731,6 +750,7 @@ export class StreamController {
         subagentState.info.prompt = subagentInfo.prompt;
 
         if (subagentInfo.status === 'completed' || subagentInfo.status === 'error') {
+          this.releaseActiveToolDotState(spawnId);
           finalizeSubagentBlock(
             subagentState,
             subagentInfo.result || (subagentInfo.status === 'error' ? 'Error' : 'DONE'),
@@ -1699,6 +1719,49 @@ export class StreamController {
 
   /** Debounce delay before showing thinking indicator (ms). */
   private static readonly THINKING_INDICATOR_DELAY = 12000;
+  private static readonly INDICATOR_DOTS_SIZE = 16;
+
+  private getCurrentIndicatorDotState(): DotState {
+    return resolveActiveTurnDotState(this.activeToolNames.values());
+  }
+
+  private syncThinkingDotsState(): void {
+    if (!this.thinkingIndicatorDots || !this.deps.state.thinkingEl) return;
+    this.thinkingIndicatorDots.setState(this.getCurrentIndicatorDotState());
+  }
+
+  private trackActiveToolDotState(toolId: string, toolName: string): void {
+    this.activeToolNames.set(toolId, toolName);
+    this.syncThinkingDotsState();
+  }
+
+  private releaseActiveToolDotState(toolId: string): void {
+    if (this.activeToolNames.delete(toolId)) {
+      this.syncThinkingDotsState();
+    }
+  }
+
+  private mountThinkingIndicatorDots(thinkingEl: HTMLElement): void {
+    this.destroyThinkingIndicatorDots();
+    const doc = (thinkingEl as { ownerDocument?: Document | null }).ownerDocument ?? getActiveDocument();
+    if (!doc || typeof doc.createElementNS !== 'function') {
+      return;
+    }
+    const dotsHost = thinkingEl.createSpan({
+      cls: 'claudian-plus-thinking-dots claudian-plus-thinking-dots--active claudian-plus-thinking-indicator-dots',
+      attr: { 'aria-hidden': 'true' },
+    });
+    this.thinkingIndicatorDots = new CornerDots(dotsHost, {
+      state: this.getCurrentIndicatorDotState(),
+      size: StreamController.INDICATOR_DOTS_SIZE,
+    });
+  }
+
+  private destroyThinkingIndicatorDots(): void {
+    if (!this.thinkingIndicatorDots) return;
+    this.thinkingIndicatorDots.destroy();
+    this.thinkingIndicatorDots = null;
+  }
 
   /**
    * Schedules showing the thinking indicator after a delay.
@@ -1726,6 +1789,7 @@ export class StreamController {
     // If indicator already exists, just re-append it to the bottom
     if (state.thinkingEl) {
       state.currentContentEl.appendChild(state.thinkingEl);
+      this.syncThinkingDotsState();
       this.deps.updateQueueIndicator();
       return;
     }
@@ -1746,6 +1810,7 @@ export class StreamController {
 
       // Create timer span with initial value
       const timerSpan = state.thinkingEl.createSpan({ cls: 'claudian-plus-thinking-hint' });
+      this.mountThinkingIndicatorDots(state.thinkingEl);
       const updateTimer = () => {
         if (state.responseStartTime === null) return;
         // Check if element is still connected to DOM (prevents orphaned interval updates)
@@ -1782,6 +1847,7 @@ export class StreamController {
 
     // Clear timer interval (but preserve responseStartTime for duration capture)
     state.clearFlavorTimerInterval();
+    this.destroyThinkingIndicatorDots();
 
     if (state.thinkingEl) {
       state.thinkingEl.remove();
@@ -1910,6 +1976,7 @@ export class StreamController {
 
   resetStreamingState(): void {
     const { state } = this.deps;
+    this.activeToolNames.clear();
     this.cancelPendingTextRender();
     this.cancelPendingThinkingRender();
     this.lastTextRenderAtMs = Number.NEGATIVE_INFINITY;

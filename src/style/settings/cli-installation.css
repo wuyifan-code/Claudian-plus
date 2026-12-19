@@ -2,10 +2,10 @@
 
 .claudian-plus-cli-installation {
   margin: 0 0 var(--claudian-plus-space-lg);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--claudian-plus-radius-md);
-  background: var(--background-secondary);
-  box-shadow: var(--claudian-plus-shadow-sm);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+  border-radius: var(--claudian-plus-radius-lg);
+  background: var(--background-primary);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -85,6 +85,7 @@
 }
 
 .claudian-plus-cli-installation-icon svg {
+  display: block;
   width: 18px;
   height: 18px;
 }
@@ -95,7 +96,7 @@
   bottom: -3px;
   width: 10px;
   height: 10px;
-  border: 2px solid var(--background-secondary);
+  border: 2px solid var(--background-primary);
   border-radius: var(--claudian-plus-radius-full);
   background: var(--text-faint);
 }

@@ -341,7 +341,7 @@ describe('CodexChatUIConfig', () => {
         'xhigh',
         'max',
       ]);
-      expect(options.find(option => option.value === 'xhigh')?.label).toBe('xHigh');
+      expect(options.find(option => option.value === 'xhigh')?.label).toBe('Extra High');
     });
 
     it('uses the selected model effort levels from app-server', () => {

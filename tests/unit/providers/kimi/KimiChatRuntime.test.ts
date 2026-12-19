@@ -127,4 +127,84 @@ describe('KimiChatRuntime', () => {
     expect(textPayload).toContain('<global_memory path="~/.claudian-plus/MEMORY.md">');
     expect(textPayload).toContain('Check repo');
   });
+
+  it('omits unchanged memory and response format appendices on subsequent turns of the same Kimi session', async () => {
+    const plugin = createMockPlugin(
+      {
+        providerConfigs: {
+          kimi: { enabled: true },
+        },
+      },
+      {
+        getMemoryInjectionText: jest.fn().mockResolvedValue(
+          '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Answer in Chinese.\n</global_memory>',
+        ),
+        getResponseFormatInjectionText: jest.fn().mockResolvedValue(
+          '## Response form\nUse claudian-ui when helpful.',
+        ),
+      },
+    );
+    const runtime = new KimiChatRuntime(plugin);
+    const promptSpy = jest.fn().mockResolvedValue({ userMessageId: 'u-kimi-2' });
+    jest.spyOn(runtime, 'ensureReady').mockResolvedValue(true);
+    jest.spyOn(runtime as any, 'applySelectedModel').mockResolvedValue(undefined);
+    (runtime as any).ready = true;
+    (runtime as any).sessionId = 'kimi-session-dedupe';
+    (runtime as any).connection = { prompt: promptSpy };
+
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'Turn 1' }))) {
+      void chunk;
+    }
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'Turn 2' }))) {
+      void chunk;
+    }
+
+    expect(promptSpy).toHaveBeenCalledTimes(2);
+    const firstText = (promptSpy.mock.calls[0][0].prompt as Array<{ text?: string }>).map(b => b.text ?? '').join('\n');
+    const secondText = (promptSpy.mock.calls[1][0].prompt as Array<{ text?: string }>).map(b => b.text ?? '').join('\n');
+    expect(firstText).toContain('<system_context>');
+    expect(secondText).not.toContain('<system_context>');
+    expect(secondText).toBe('Turn 2');
+  });
+
+  it('injects userName and systemPrompt into Kimi prompt blocks with memory precedence and deduplicates across turns', async () => {
+    const plugin = createMockPlugin(
+      {
+        userName: '零五',
+        systemPrompt: 'Prefer concise Chinese answers.',
+        providerConfigs: {
+          kimi: { enabled: true },
+        },
+      },
+      {
+        getMemoryInjectionText: jest.fn().mockResolvedValue(
+          '<global_memory path="~/.claudian-plus/MEMORY.md">\n我叫伍一帆\n</global_memory>',
+        ),
+      },
+    );
+    const runtime = new KimiChatRuntime(plugin);
+    const promptSpy = jest.fn().mockResolvedValue({ userMessageId: 'u-kimi-pref' });
+    jest.spyOn(runtime, 'ensureReady').mockResolvedValue(true);
+    jest.spyOn(runtime as any, 'applySelectedModel').mockResolvedValue(undefined);
+    (runtime as any).ready = true;
+    (runtime as any).sessionId = 'kimi-session-pref';
+    (runtime as any).connection = { prompt: promptSpy };
+
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'Who am I?' }))) {
+      void chunk;
+    }
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'Follow up' }))) {
+      void chunk;
+    }
+
+    const firstText = (promptSpy.mock.calls[0][0].prompt as Array<{ text?: string }>).map(b => b.text ?? '').join('\n');
+    const secondText = (promptSpy.mock.calls[1][0].prompt as Array<{ text?: string }>).map(b => b.text ?? '').join('\n');
+    expect(firstText).toContain('## User Context');
+    expect(firstText).toContain('**零五**');
+    expect(firstText).toContain('## Custom Instructions');
+    expect(firstText).toContain('Prefer concise Chinese answers.');
+    expect(firstText.indexOf('## User Context')).toBeLessThan(firstText.indexOf('<global_memory'));
+    expect(secondText).not.toContain('## User Context');
+    expect(secondText).not.toContain('## Custom Instructions');
+  });
 });

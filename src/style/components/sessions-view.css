@@ -10,9 +10,57 @@
 }
 
 .claudian-plus-sessions-search-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--claudian-plus-space-xs);
   padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border-bottom: 1px solid var(--background-modifier-border);
   flex-shrink: 0;
+}
+
+.claudian-plus-sessions-search-header button.claudian-plus-sessions-new-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--claudian-plus-space-sm);
+  width: 100%;
+  height: 30px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--claudian-plus-space-sm);
+  border: none !important;
+  border-radius: var(--claudian-plus-radius-sm);
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--claudian-plus-font-body);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--claudian-plus-transition-fast);
+}
+
+.claudian-plus-sessions-search-header button.claudian-plus-sessions-new-btn:hover {
+  background: var(--background-modifier-hover) !important;
+  box-shadow: none !important;
+}
+
+.claudian-plus-sessions-search-header button.claudian-plus-sessions-new-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.claudian-plus-sessions-new-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.claudian-plus-sessions-new-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .claudian-plus-sessions-search-wrapper {
@@ -63,11 +111,98 @@
   padding: var(--claudian-plus-space-xs) 0;
 }
 
+.claudian-plus-sessions-list button.claudian-plus-sessions-section-header {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--claudian-plus-space-xs);
+  width: 100%;
+  height: 24px;
+  min-height: 0;
+  margin: var(--claudian-plus-space-xs) 0 var(--claudian-plus-space-2xs);
+  padding: 0 var(--claudian-plus-space-sm);
+  border: none !important;
+  border-radius: var(--claudian-plus-radius-xs);
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-faint);
+  font-family: var(--font-interface);
+  font-size: var(--claudian-plus-font-2xs);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast);
+}
+
+.claudian-plus-sessions-list button.claudian-plus-sessions-section-header:first-child {
+  margin-top: 0;
+}
+
+.claudian-plus-sessions-list button.claudian-plus-sessions-section-header:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover) !important;
+  box-shadow: none !important;
+}
+
+.claudian-plus-sessions-list button.claudian-plus-sessions-section-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.claudian-plus-sessions-section-chevron,
+.claudian-plus-sessions-section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.claudian-plus-sessions-section-chevron svg,
+.claudian-plus-sessions-section-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.claudian-plus-sessions-section-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-plus-sessions-section-count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
 .claudian-plus-sessions-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--claudian-plus-space-md);
   padding: var(--claudian-plus-space-2xl) var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
   font-size: var(--claudian-plus-font-body);
+}
+
+.claudian-plus-sessions-empty-cta {
+  padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-md);
+  border-radius: var(--claudian-plus-radius-sm);
+  border: 1px solid var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: var(--claudian-plus-font-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity var(--claudian-plus-transition-fast);
+}
+
+.claudian-plus-sessions-empty-cta:hover {
+  opacity: 0.92;
 }
 
 .claudian-plus-session-row {
@@ -155,23 +290,30 @@
   display: flex;
 }
 
+.claudian-plus-session-row button.claudian-plus-session-action-btn,
 .claudian-plus-session-action-btn {
+  appearance: none;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 22px;
   height: 22px;
+  min-height: 0;
+  margin: 0;
   padding: 0;
-  border: none;
-  background: transparent;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
   border-radius: var(--claudian-plus-radius-xs);
   color: var(--text-muted);
   cursor: pointer;
 }
 
+.claudian-plus-session-row button.claudian-plus-session-action-btn:hover,
 .claudian-plus-session-action-btn:hover {
   color: var(--text-normal);
-  background: var(--background-modifier-border);
+  background: var(--background-modifier-border) !important;
+  box-shadow: none !important;
 }
 
 .claudian-plus-session-action-btn svg {
@@ -192,4 +334,54 @@
   border: 1px solid var(--interactive-accent);
   background: var(--background-primary);
   color: var(--text-normal);
+}
+
+/* Compact rail treatment in wide dual-column mode */
+@container claudian-plus-chat (min-width: 820px) {
+  .claudian-plus-dual-column .claudian-plus-sessions-view {
+    background: var(--background-secondary);
+  }
+
+  .claudian-plus-dual-column .claudian-plus-sessions-search-header {
+    padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-sm) var(--claudian-plus-space-xs);
+    border-bottom: none;
+  }
+
+  .claudian-plus-dual-column .claudian-plus-sessions-list {
+    padding: var(--claudian-plus-space-xs);
+    gap: var(--claudian-plus-space-2xs);
+  }
+
+  .claudian-plus-dual-column .claudian-plus-session-row {
+    align-items: center;
+    padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm);
+    border-bottom: none;
+    border-radius: var(--claudian-plus-radius-sm);
+  }
+
+  .claudian-plus-dual-column .claudian-plus-session-row.is-active {
+    background: color-mix(in srgb, var(--text-normal) 7%, transparent);
+    border-left: none;
+  }
+
+  .claudian-plus-dual-column .claudian-plus-session-icon {
+    margin-top: 0;
+  }
+
+  .claudian-plus-dual-column .claudian-plus-session-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .claudian-plus-dual-column .claudian-plus-session-title {
+    font-weight: 450;
+  }
+
+  .claudian-plus-dual-column .claudian-plus-session-row.is-active .claudian-plus-session-title {
+    font-weight: 550;
+  }
+
+  .claudian-plus-dual-column .claudian-plus-session-preview {
+    display: none;
+  }
 }

@@ -1,5 +1,6 @@
 import { setIcon } from 'obsidian';
 
+import { t } from '../../../i18n/i18n';
 import {
   cancelScheduledAnimationFrame,
   scheduleAnimationFrame,
@@ -115,7 +116,7 @@ export class ComposerContextTray {
     moreButton.removeClass('claudian-plus-hidden');
     if (this.expanded) {
       this.containerEl.addClass('claudian-plus-context-row--expanded');
-      moreButton.textContent = 'Show less';
+      moreButton.textContent = t('chat.contextTray.showLess');
       moreButton.setAttribute('aria-expanded', 'true');
       return;
     }

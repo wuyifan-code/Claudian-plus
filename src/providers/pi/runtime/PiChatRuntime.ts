@@ -8,6 +8,7 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { SessionAppendixDeduplicator } from '../../../core/prompt/sessionAppendixDedupe';
 import { getProviderSettingsSnapshotWithModel } from '../../../core/providers/conversationModel';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
@@ -98,6 +99,7 @@ export class PiChatRuntime implements ChatRuntime {
   readonly providerId = 'pi' as const;
 
   private activeTurn: ActiveTurn | null = null;
+  private readonly appendixDedupe = new SessionAppendixDeduplicator();
   private conversationId: string | null = null;
   private conversationGeneration = 0;
   private currentLaunchKey: string | null = null;
@@ -205,6 +207,7 @@ export class PiChatRuntime implements ChatRuntime {
     this.pendingForkSourceSessionFile = nextPendingForkSourceSessionFile;
     this.sessionInvalidated = false;
     if (currentTargetKey !== nextTargetKey) {
+      this.appendixDedupe.reset();
       this.conversationGeneration += 1;
       if (this.readinessFlight) {
         void this.shutdownProcess();
@@ -277,7 +280,16 @@ export class PiChatRuntime implements ChatRuntime {
     }
 
     const hasSessionTarget = Boolean(this.sessionId || this.sessionFile);
-    const promptSettings = this.getSystemPromptSettings(cwd);
+    const constitutionBlock = await (
+      this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null)
+    );
+    if (!this.isReadinessCurrent(lifecycleGeneration, conversationGeneration)) {
+      return false;
+    }
+    const promptSettings = {
+      ...this.getSystemPromptSettings(cwd),
+      constitutionBlock,
+    };
     const systemPrompt = buildSystemPrompt(promptSettings);
     const obsidianBridge = this.plugin.ensureObsidianToolBridge
       ? await this.plugin.ensureObsidianToolBridge().catch(() => undefined)
@@ -416,11 +428,23 @@ export class PiChatRuntime implements ChatRuntime {
     const shouldBootstrapHistory = (conversationHistory?.length ?? 0) > 0
       && !this.sessionId
       && !this.sessionFile;
-    const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+    const [rawMemoryAppendix, rawResponseFormatAppendix] = await Promise.all([
       this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
       this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
     ]);
-    const appendices = [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[];
+    const sessionKey = this.sessionId ?? this.sessionFile ?? '__pi_live__';
+    const appendixResolution = turn.isCompact
+      ? null
+      : this.appendixDedupe.resolve({
+          sessionKey,
+          forceFull: shouldBootstrapHistory,
+          memoryText: rawMemoryAppendix,
+          responseFormatText: rawResponseFormatAppendix,
+        });
+    const appendices = [
+      appendixResolution?.memoryAppendix,
+      appendixResolution?.responseFormatAppendix,
+    ].filter(Boolean) as string[];
     const promptText = buildPiPromptText(
       turn.request,
       shouldBootstrapHistory ? conversationHistory : [],
@@ -446,6 +470,9 @@ export class PiChatRuntime implements ChatRuntime {
         yield chunk;
       }
       await runTurn;
+      if (!activeTurn.cancelled && !turn.isCompact) {
+        appendixResolution?.commit(this.sessionId ?? this.sessionFile ?? sessionKey);
+      }
     } finally {
       if (this.activeTurn === activeTurn) {
         this.transport?.send({ type: 'abort' });
@@ -492,6 +519,7 @@ export class PiChatRuntime implements ChatRuntime {
   }
 
   resetSession(): void {
+    this.appendixDedupe.reset();
     this.conversationGeneration += 1;
     const conversationGeneration = this.conversationGeneration;
     if (this.readinessFlight) {
@@ -686,6 +714,7 @@ export class PiChatRuntime implements ChatRuntime {
       }
 
       if (turn.isCompact) {
+        this.appendixDedupe.reset();
         await this.transport!.request('compact', {
           customInstructions: stripCompactCommand(turn.request.text),
         });
@@ -763,6 +792,7 @@ export class PiChatRuntime implements ChatRuntime {
   }
 
   private async doShutdownProcess(): Promise<void> {
+    this.appendixDedupe.reset();
     this.setReady(false);
     this.activeTurn?.cancel(new Error('Pi runtime stopped'));
     this.activeTurn?.queue.close();

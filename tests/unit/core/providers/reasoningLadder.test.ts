@@ -98,8 +98,8 @@ describe('reasoning ladder', () => {
       expect(result.map(option => option.label)).toEqual(['Low', 'High', 'Max']);
     });
 
-    it('keeps the xHigh spelling', () => {
-      expect(normalizeReasoningLabel({ value: 'xhigh', label: 'xhigh' })).toBe('xHigh');
+    it('formats xhigh as Extra High', () => {
+      expect(normalizeReasoningLabel({ value: 'xhigh', label: 'xhigh' })).toBe('Extra High');
     });
 
     it('fills a missing or blank label from the value', () => {
@@ -133,7 +133,7 @@ describe('reasoning ladder', () => {
       expect(three).toHaveLength(3);
       expect(nine).toHaveLength(9);
       expect(nine.map(option => option.label)).toEqual([
-        'None', 'Minimal', 'Light', 'Low', 'Medium', 'High', 'xHigh', 'Max', 'Ultra',
+        'None', 'Minimal', 'Light', 'Low', 'Medium', 'High', 'Extra High', 'Max', 'Ultra',
       ]);
     });
   });

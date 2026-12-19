@@ -6,17 +6,20 @@ import {
 import type { ProviderReasoningOption } from '../../../core/providers/types';
 import { t } from '../../../i18n/i18n';
 import { scheduleAnimationFrame } from '../../../utils/animationFrame';
-import { createEffortMatrix, type EffortMatrixHandle } from './effortMatrix';
+import {
+  getSignalBarHeightPercent,
+  getSignalBarState,
+  resolveIndexFromBarClick,
+  resolveIndexFromTrackRatio,
+} from './effortBars';
 
 const DRAG_THRESHOLD_PX = 3;
 const DETENT_RATIO = 0.8;
-const FALLBACK_KNOB_WIDTH = 16;
 /** Keeps a just-committed rung visible while settings round-trip back into the toolbar. */
 const PENDING_ECHO_MS = 12_000;
 /** Length of the label crossfade; mirrors --claudian-plus-effort-duration-move. */
 const SWAP_DURATION_MS = 200;
 const SWAP_FALLBACK_MS = SWAP_DURATION_MS + 16;
-
 
 export interface EffortSliderSource {
   options: readonly ProviderReasoningOption[];
@@ -41,7 +44,7 @@ function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
 }
 
-/** Detent curve: the knob eases into each rung instead of sliding linearly. */
+/** Detent curve retained as a pure exported math helper for smooth stepped controls. */
 export function applyDetent(travel: number, segment: number): number {
   if (segment <= 0) {
     return travel;
@@ -60,12 +63,9 @@ export function createEffortSlider(
 
   const head = root.createDiv({ cls: 'claudian-plus-effort-head' });
   head.createSpan({ cls: 'claudian-plus-effort-label', text: t('chat.effort.label') });
-  const valueEl = head.createSpan({ cls: 'claudian-plus-effort-value' });
-  const previewEl = head.createSpan({ cls: 'claudian-plus-effort-value-preview' });
-
-  const ends = root.createDiv({ cls: 'claudian-plus-effort-ends' });
-  ends.createSpan({ cls: 'claudian-plus-effort-end', text: t('chat.effort.faster') });
-  ends.createSpan({ cls: 'claudian-plus-effort-end', text: t('chat.effort.stronger') });
+  const valueWrap = head.createSpan({ cls: 'claudian-plus-effort-value-wrap' });
+  const valueEl = valueWrap.createSpan({ cls: 'claudian-plus-effort-value' });
+  const previewEl = valueWrap.createSpan({ cls: 'claudian-plus-effort-value-preview' });
 
   const track = root.createDiv({
     cls: 'claudian-plus-effort-track',
@@ -76,78 +76,31 @@ export function createEffortSlider(
       'aria-label': t('chat.effort.label'),
     },
   });
-  const fillEl = track.createDiv({ cls: 'claudian-plus-effort-fill' });
-  const ticksEl = track.createDiv({ cls: 'claudian-plus-effort-ticks' });
-  const matrixEl = track.createDiv({ cls: 'claudian-plus-effort-matrix' });
-  const knobEl = track.createDiv({ cls: 'claudian-plus-effort-knob' });
 
-  const matrix: EffortMatrixHandle = createEffortMatrix(track, matrixEl);
-
-  // The toolbar is built before the view is laid out, so the first measurement is
-  // zero width. Retry once the track actually has a width, and again on resize.
-  const ensureMatrix = (): void => {
-    if (root.getAttribute('data-apex') !== 'true') {
-      return;
-    }
-    const built = matrix.ensure();
-    if (!built && matrixEl.childElementCount === 0) {
-      scheduleAnimationFrame(() => {
-        if (root.getAttribute('data-apex') === 'true') {
-          matrix.ensure();
-        }
-      }, root.ownerDocument?.defaultView ?? null);
-    }
-  };
-
-  let matrixObserver: ResizeObserver | null = null;
-  if (typeof ResizeObserver === 'function') {
-    matrixObserver = new ResizeObserver(() => ensureMatrix());
-    matrixObserver.observe(track);
-  }
-
+  const ends = root.createDiv({ cls: 'claudian-plus-effort-ends' });
+  ends.createSpan({ cls: 'claudian-plus-effort-end', text: t('chat.effort.faster') });
+  ends.createSpan({ cls: 'claudian-plus-effort-end', text: t('chat.effort.stronger') });
 
   let steps: ProviderReasoningOption[] = [];
   let index = -1;
   let shownLabel = '';
   let swapTimer: number | null = null;
-  let ticksSignature = '';
+  let barsSignature = '';
+  let barSlots: HTMLElement[] = [];
+  let barEls: HTMLElement[] = [];
   let pressed = false;
   let dragging = false;
   let pressX = 0;
-  let pointerX: number | null = null;
+  let pendingTarget: number | null = null;
   let activePointerId: number | null = null;
   let pendingValue: string | null = null;
   let pendingUntil = 0;
 
   const ownerDocument = (): Document => track.ownerDocument ?? activeDocument;
 
-  const trackWidth = (): number => {
-    const measured = track.clientWidth || track.getBoundingClientRect?.().width || 0;
-    return Number.isFinite(measured) ? measured : 0;
-  };
-
-  const knobWidth = (): number => knobEl.offsetWidth || FALLBACK_KNOB_WIDTH;
-
-  const travelSpan = (): number => Math.max(0, trackWidth() - knobWidth());
-
-  const travelForIndex = (target: number): number => {
-    const span = travelSpan();
-    if (steps.length <= 1 || target < 0) {
-      return span;
-    }
-    return (target / (steps.length - 1)) * span;
-  };
-
-  const writeTravel = (travel: number): void => {
-    const clamped = clamp(travel, 0, travelSpan());
-    knobEl.setCssProps({ translate: `${clamped.toFixed(2)}px` });
-    fillEl.setCssProps({ width: `${(clamped + knobWidth() / 2).toFixed(2)}px` });
-  };
-
   const writeLabels = (base: string, preview: string): void => {
     valueEl.setText(base);
     previewEl.setText(preview);
-    previewEl.setCssProps({ left: `${valueEl.offsetLeft || 0}px` });
   };
 
   const writeSwapProgress = (progress: number, direction: number): void => {
@@ -175,7 +128,6 @@ export function createEffortSlider(
     }
   };
 
-  /** Crossfades the outgoing rung name into the incoming one. */
   const animateLabelTo = (label: string, direction: number): void => {
     if (!label || label === shownLabel) {
       return;
@@ -184,8 +136,6 @@ export function createEffortSlider(
     shownLabel = label;
     clearSwapTimer();
 
-    // A detached control has nothing to paint, and frames scheduled for it would
-    // outlive the owner.
     if (root.isConnected !== true) {
       writeAtRest(label);
       return;
@@ -211,25 +161,34 @@ export function createEffortSlider(
     }, root.ownerDocument?.defaultView ?? null);
   };
 
-  const localTravel = (clientX: number): number => {
-    const rect = track.getBoundingClientRect?.();
-    const left = rect?.left ?? 0;
-    const span = travelSpan();
-    return clamp(clientX - left - knobWidth() / 2, 0, span);
-  };
+  const renderBars = (): void => {
+    const signature = steps.map(step => step.value).join('|');
+    if (signature === barsSignature) {
+      return;
+    }
+    barsSignature = signature;
+    track.empty();
+    barSlots = [];
+    barEls = [];
 
-  const nearestIndex = (travel: number): number => {
-    if (steps.length === 0) {
-      return -1;
+    const state = getSignalBarState(steps, index);
+    for (let barIndex = 0; barIndex < state.totalBars; barIndex += 1) {
+      const slot = track.createDiv({
+        cls: 'claudian-plus-effort-bar-slot',
+        attr: { 'data-bar-index': String(barIndex) },
+      });
+      const stepIdx = state.barStepIndices[barIndex];
+      const step = stepIdx !== undefined ? steps[stepIdx] : undefined;
+      if (step) {
+        slot.setAttribute('title', step.label);
+      }
+      const bar = slot.createDiv({ cls: 'claudian-plus-effort-bar' });
+      bar.setCssProps({
+        height: `${getSignalBarHeightPercent(barIndex, state.totalBars)}%`,
+      });
+      barSlots.push(slot);
+      barEls.push(bar);
     }
-    if (steps.length === 1) {
-      return 0;
-    }
-    const span = travelSpan();
-    if (span <= 0) {
-      return index;
-    }
-    return clamp(Math.round((travel / span) * (steps.length - 1)), 0, steps.length - 1);
   };
 
   const paintState = (target: number = index): void => {
@@ -243,13 +202,18 @@ export function createEffortSlider(
       track.removeAttribute('aria-valuetext');
     }
 
-    const apex = steps.length > 1 && target === steps.length - 1;
-    root.toggleClass('is-apex', apex);
-    if (apex) {
+    const barState = getSignalBarState(steps, target);
+    root.toggleClass('is-apex', barState.isApex);
+    if (barState.isApex) {
       root.setAttribute('data-apex', 'true');
-      ensureMatrix();
     } else {
       root.removeAttribute('data-apex');
+    }
+
+    for (let i = 0; i < barEls.length; i += 1) {
+      const isLit = i < barState.litCount;
+      barEls[i].toggleClass('is-lit', isLit);
+      barEls[i].toggleClass('is-apex', isLit && barState.isApex);
     }
 
     const empty = steps.length === 0;
@@ -266,24 +230,27 @@ export function createEffortSlider(
     });
   };
 
-  const renderTicks = (): void => {
-    const signature = `${steps.map(step => step.value).join('|')}:${Math.round(trackWidth())}`;
-    if (signature === ticksSignature) {
-      return;
+  const indexFromRatio = (clientX: number): number => {
+    const rect = track.getBoundingClientRect?.();
+    const width = rect?.width ?? 0;
+    if (!Number.isFinite(width) || width <= 0) {
+      return index;
     }
-    ticksSignature = signature;
-    ticksEl.empty();
+    const left = rect?.left ?? 0;
+    return resolveIndexFromTrackRatio(steps, (clientX - left) / width);
+  };
 
-    if (steps.length <= 1) {
-      return;
+  const barIndexFromTarget = (target: EventTarget | null): number | null => {
+    if (!target) {
+      return null;
     }
-
-    const size = knobWidth();
-    steps.forEach((step, stepIndex) => {
-      const tick = ticksEl.createDiv({ cls: 'claudian-plus-effort-tick' });
-      tick.setAttribute('title', step.label);
-      tick.setCssProps({ left: `${(travelForIndex(stepIndex) + size / 2).toFixed(2)}px` });
-    });
+    for (let i = 0; i < barSlots.length; i += 1) {
+      const slot = barSlots[i];
+      if (target === slot || target === barEls[i] || slot.contains?.(target as Node)) {
+        return i;
+      }
+    }
+    return null;
   };
 
   const commit = (next: number): void => {
@@ -292,8 +259,7 @@ export function createEffortSlider(
     }
     const direction = next > index ? 1 : -1;
     index = next;
-    writeTravel(travelForIndex(index));
-    paintState();
+    paintState(index);
     animateLabelTo(steps[index].label, direction);
     pendingValue = steps[index].value;
     pendingUntil = Date.now() + PENDING_ECHO_MS;
@@ -312,6 +278,9 @@ export function createEffortSlider(
     if (event.button !== undefined && event.button !== 0) {
       return;
     }
+    if (steps.length === 0) {
+      return;
+    }
     event.preventDefault?.();
     event.stopPropagation?.();
 
@@ -320,8 +289,14 @@ export function createEffortSlider(
     pressX = event.clientX;
     activePointerId = typeof event.pointerId === 'number' ? event.pointerId : null;
     root.removeAttribute('data-dragging');
-    pointerX = localTravel(event.clientX);
-    writeTravel(pointerX);
+
+    const clickedBar = barIndexFromTarget(event.target);
+    pendingTarget = clickedBar !== null
+      ? resolveIndexFromBarClick(steps, clickedBar, index)
+      : indexFromRatio(event.clientX);
+    if (pendingTarget >= 0) {
+      paintState(pendingTarget);
+    }
 
     track.setPointerCapture?.(event.pointerId);
     ownerDocument().addEventListener?.('pointerup', onDocumentPointerUp as EventListener, true);
@@ -339,13 +314,9 @@ export function createEffortSlider(
       root.setAttribute('data-dragging', 'true');
     }
 
-    const span = travelSpan();
-    const segment = steps.length > 1 ? span / (steps.length - 1) : 0;
-    pointerX = localTravel(event.clientX);
-    writeTravel(applyDetent(pointerX, segment));
-
-    const hovered = nearestIndex(pointerX);
-    if (hovered !== index && hovered !== -1) {
+    const hovered = indexFromRatio(event.clientX);
+    if (hovered >= 0 && hovered !== pendingTarget) {
+      pendingTarget = hovered;
       animateLabelTo(steps[hovered].label, hovered > index ? 1 : -1);
       paintState(hovered);
     }
@@ -366,13 +337,11 @@ export function createEffortSlider(
       root.removeAttribute('data-dragging');
     }
 
-    const travel = pointerX ?? travelForIndex(index);
-    pointerX = null;
-    const next = nearestIndex(travel);
-    if (next !== index) {
+    const next = pendingTarget ?? index;
+    pendingTarget = null;
+    if (next >= 0 && next !== index) {
       commit(next);
     } else {
-      writeTravel(travelForIndex(index));
       paintState(index);
     }
   };
@@ -383,10 +352,10 @@ export function createEffortSlider(
     }
     pressed = false;
     dragging = false;
+    pendingTarget = null;
     root.removeAttribute('data-dragging');
     detachDocumentListener();
-    pointerX = null;
-    writeTravel(travelForIndex(index));
+    paintState(index);
   };
 
   const handleKeyDown = (event: KeyboardEvent): void => {
@@ -448,9 +417,8 @@ export function createEffortSlider(
 
     index = nextIndex;
     clearSwapTimer();
-    renderTicks();
-    writeTravel(travelForIndex(index));
-    paintState();
+    renderBars();
+    paintState(index);
     writeAtRest(steps[index]?.label ?? '');
   };
 
@@ -470,9 +438,8 @@ export function createEffortSlider(
     destroy(): void {
       clearSwapTimer();
       detachDocumentListener();
-      matrixObserver?.disconnect();
-      matrixObserver = null;
-      matrix.dispose();
+      barSlots = [];
+      barEls = [];
       track.removeEventListener('pointerdown', handlePointerDown as EventListener);
       track.removeEventListener('pointermove', handlePointerMove as EventListener);
       track.removeEventListener('pointerup', handlePointerUp as EventListener);

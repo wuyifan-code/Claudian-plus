@@ -31,6 +31,7 @@ import {
   wireTabInputEvents,
 } from '@/features/chat/tabs/Tab';
 import { TEXTAREA_BASE_MIN_HEIGHT } from '@/features/chat/ui/textareaResize';
+import { t } from '@/i18n/i18n';
 import { feedbackBus } from '@/shared/feedback/FeedbackBus';
 import * as envUtils from '@/utils/env';
 
@@ -311,6 +312,10 @@ jest.mock('@/features/chat/ui/InputToolbar', () => ({
       mcpServerSelector: mockMcpServerSelector,
       permissionToggle: mockPermissionToggle,
       serviceTierToggle: mockServiceTierToggle,
+      sendButton: {
+        updateDisplay: jest.fn(),
+        destroy: jest.fn(),
+      },
       interruptButton: {
         updateDisplay: jest.fn(),
         setVisible: jest.fn(),
@@ -4963,5 +4968,47 @@ describe('Tab - InputController getTabProviderId wiring', () => {
     // For a blank tab with default model, should resolve to claude
     const result = config.getTabProviderId();
     expect(result).toBe('claude');
+  });
+});
+
+describe('Tab - Localized Placeholder & SendButton Wiring', () => {
+  it('uses localized composer placeholder and wires SendButton reactivity', async () => {
+    const plugin = createMockPlugin();
+    const tab = createTab(createMockOptions({ plugin }));
+    expect(tab.dom.inputEl.getAttribute('placeholder')).toBe(t('chat.input.placeholder'));
+
+    initializeTabUI(tab, plugin);
+    tab.controllers.inputController = {
+      sendMessage: jest.fn(),
+      cancelStreaming: jest.fn(),
+      dismissPendingApproval: jest.fn(),
+      handleResumeKeydown: jest.fn().mockReturnValue(false),
+      isResumeDropdownVisible: jest.fn().mockReturnValue(false),
+      destroyResumeDropdown: jest.fn(),
+    } as any;
+    wireTabInputEvents(tab, plugin);
+
+    const { createInputToolbar } = jest.requireMock('@/features/chat/ui/InputToolbar') as { createInputToolbar: jest.Mock };
+    const callbacks = createInputToolbar.mock.calls[createInputToolbar.mock.calls.length - 1][1];
+    expect(callbacks.canSend()).toBe(false);
+
+    const sendButton = tab.ui.sendButton!;
+    expect(sendButton).not.toBeNull();
+    (sendButton.updateDisplay as jest.Mock).mockClear();
+
+    tab.dom.inputEl.value = 'Hello world';
+    expect(callbacks.canSend()).toBe(true);
+    tab.dom.inputEl.dispatchEvent({ type: 'input' } as any);
+    expect(sendButton.updateDisplay).toHaveBeenCalled();
+
+    tab.state.isStreaming = true;
+    expect(sendButton.updateDisplay).toHaveBeenCalledWith(true);
+
+    callbacks.onSend();
+    expect(tab.controllers.inputController?.sendMessage).toHaveBeenCalledTimes(1);
+
+    await destroyTab(tab);
+    expect(sendButton.destroy).toHaveBeenCalledTimes(1);
+    expect(tab.ui.sendButton).toBeNull();
   });
 });

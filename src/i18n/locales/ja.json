@@ -66,6 +66,12 @@
       "label": "停止",
       "tooltip": "生成を停止 (Esc)"
     },
+    "welcomeHint": "@ でノート参照、/ でコマンド、Enter で送信",
+    "input": {
+      "placeholder": "今日はどのようなお手伝いができますか？",
+      "send": "メッセージを送信",
+      "sendTooltip": "メッセージを送信 (Enter)"
+    },
     "rewind": {
       "confirmMessage": "この時点に巻き戻しますか？このメッセージ以降のファイル変更が元に戻されます。手動またはbashで編集されたファイルには影響しません。",
       "confirmMessageConversationOnly": "会話をこの時点に巻き戻しますか？ファイル変更は保持されます。",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "セッション設定",
+      "sessionConfigTitle": "セッション設定",
+      "sessionConfigActive": "{count} 件有効",
+      "reasoning": "推論レベル",
+      "mode": "モード",
+      "serviceTier": "サービスティア",
+      "externalDirs": "外部フォルダ",
+      "mcpServers": "MCP サーバー",
+      "contextWindow": "コンテキスト上限"
+    },
+    "welcome": {
+      "morning": "おはようございます、{vault}",
+      "afternoon": "こんにちは、{vault}",
+      "evening": "こんばんは、{vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "セッションを検索...",
+      "empty": "チャットセッションはまだありません",
+      "noMatches": "一致するセッションがありません",
+      "startFirst": "新しいチャットを開始",
+      "openInNewTab": "新しいタブで開く",
+      "openInCurrentTab": "現在のタブで開く",
+      "rename": "名前を変更",
+      "renameSession": "セッション名を変更",
+      "delete": "削除",
+      "deleteSession": "セッションを削除",
+      "untitled": "無題",
+      "pin": "ピン留め",
+      "unpin": "ピン留め解除",
+      "moveToGroup": "セクションへ移動",
+      "newGroup": "新規セクション…",
+      "removeFromGroup": "セクションから外す",
+      "groupPlaceholder": "セクション名",
+      "sectionPinned": "ピン留め",
+      "sectionToday": "今日",
+      "sectionYesterday": "昨日",
+      "sectionLast7Days": "過去 7 日間",
+      "sectionLast30Days": "過去 30 日間",
+      "sectionOlder": "それ以前"
+    },
+    "contextTray": {
+      "showLess": "折りたたむ"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "設定を検索…",
       "empty": "一致する設定が見つかりません"
+    },
+    "dualColumn": {
+      "name": "2 カラムレイアウト",
+      "desc": "パネル幅が 820px 以上のとき、右側に会話一覧レールを並べて表示します。"
     }
+  },
+  "inlineEdit": {
+    "title": "AI インライン編集",
+    "closeAria": "閉じる",
+    "selectedLines": "選択行数: {count}",
+    "cursorInsertion": "カーソル挿入位置",
+    "modelLabel": "モデル",
+    "inputPlaceholder": "変更内容や生成したいテキストを入力...（Enter で生成、Shift+Enter で改行）",
+    "cancel": "キャンセル (Esc)",
+    "generate": "生成 (Enter)",
+    "accept": "適用 (Mod+Enter)",
+    "acceptPartial": "{accepted}/{total} 件の変更を適用 (Mod+Enter)",
+    "generating": "差分を生成中...",
+    "ready": "差分プレビューの準備完了。Mod+Enter で適用します。",
+    "error": "エラー: {message}",
+    "hunkLabel": "変更 #{index}",
+    "hunkKeep": "採用",
+    "hunkSkip": "スキップ"
+  },
+  "commands": {
+    "createMocPlaceholder": "MOC を作成するトピックを入力（例: \"プロジェクト管理\", \"Rust\"）",
+    "applyTagsPlaceholder": "Frontmatter に追加するタグを入力（例: #research, #obsidian）",
+    "applyTagsSuccess": "Frontmatter のタグを更新しました（{count} 件）",
+    "applyTagsEmpty": "有効なタグが指定されていません。",
+    "openNoteFirst": "先に Markdown ノートを開いてください。",
+    "constitutionInitialized": "{folder}/ に Agent 憲法の準備ができました"
   }
 }

@@ -2,9 +2,11 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
 import {
+  buildUserPreferencesAppendix,
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { SessionAppendixDeduplicator } from '../../../core/prompt/sessionAppendixDedupe';
 import { sameStringList } from '../../../core/providers/compareCollections';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
@@ -95,6 +97,7 @@ export class KimiChatRuntime implements ChatRuntime {
   readonly providerId = 'kimi' as const;
 
   private activeTurn: ActiveTurn | null = null;
+  private readonly appendixDedupe = new SessionAppendixDeduplicator();
   private approvalCallback: ApprovalCallback | null = null;
   private connection: AcpClientConnection | null = null;
   private connectionGeneration = 0;
@@ -177,6 +180,7 @@ export class KimiChatRuntime implements ChatRuntime {
     this.conversationId = nextConversationId;
     this.sessionId = effectiveSessionId;
     if (targetChanged) {
+      this.appendixDedupe.reset();
       this.conversationGeneration += 1;
       if (this.readinessFlight) {
         void this.shutdownProcess();
@@ -461,19 +465,39 @@ export class KimiChatRuntime implements ChatRuntime {
       return;
     }
 
-    const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+    const [rawMemoryAppendix, rawResponseFormatAppendix, rawConstitution] = await Promise.all([
       this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
       this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+      this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null),
     ]);
+    const userPreferencesText = buildUserPreferencesAppendix({
+      userName: typeof this.plugin.settings.userName === 'string' ? this.plugin.settings.userName : undefined,
+      customPrompt: typeof this.plugin.settings.systemPrompt === 'string' ? this.plugin.settings.systemPrompt : undefined,
+    });
+    const appendixResolution = this.appendixDedupe.resolve({
+      sessionKey: sessionId,
+      forceFull: shouldBootstrapHistory,
+      memoryText: rawMemoryAppendix,
+      responseFormatText: rawResponseFormatAppendix,
+      constitutionText: rawConstitution,
+      userPreferencesText,
+    });
+    const appendices = [
+      appendixResolution.userPreferencesAppendix,
+      appendixResolution.constitutionAppendix,
+      appendixResolution.memoryAppendix,
+      appendixResolution.responseFormatAppendix,
+    ].filter(Boolean) as string[];
 
     const promptPromise = this.connection.prompt({
       prompt: buildKimiPromptBlocks(
         turn.request,
         shouldBootstrapHistory ? previousMessages : [],
-        [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[],
+        appendices,
       ),
       sessionId,
     }).then((response) => {
+      appendixResolution.commit(sessionId);
       if (response.userMessageId) {
         this.currentTurnMetadata.userMessageId = response.userMessageId;
       }
@@ -711,6 +735,7 @@ export class KimiChatRuntime implements ChatRuntime {
   }
 
   private async shutdownProcess(): Promise<void> {
+    this.appendixDedupe.reset();
     this.connectionGeneration += 1;
     this.currentBaseLaunchKey = null;
     this.currentLaunchKey = null;
@@ -1303,6 +1328,7 @@ export class KimiChatRuntime implements ChatRuntime {
   }
 
   private clearActiveSession(): void {
+    this.appendixDedupe.reset();
     this.sessionId = null;
     this.loadedSessionId = null;
     this.currentSessionModelId = null;

@@ -6,6 +6,7 @@ import {
   isBuiltInCommandSupported,
 } from '../../../core/commands/builtInCommands';
 import type { ActiveContextObserver } from '../../../core/context/ActiveContextObserver';
+import { AmbientContextDeduplicator, type AmbientDedupeResolution } from '../../../core/context/ambientDedupe';
 import { extractMemoryOperations, type MemoryDirectiveOp } from '../../../core/memory';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import {
@@ -27,6 +28,7 @@ import type {
   ApprovalDecisionOption,
   ChatRuntimeQueryOptions,
   ChatTurnRequest,
+  PreparedChatTurn,
 } from '../../../core/runtime/types';
 import type { AgentRole,AgentSkillContext } from '../../../core/skills/AgentSkillContext';
 import type { AgentSkillRegistry } from '../../../core/skills/AgentSkillRegistry';
@@ -170,6 +172,7 @@ export class InputController {
   }> = [];
   private sawInitialProviderUserMessage = false;
   private awaitingProviderAssistantStart = false;
+  private readonly ambientDedupe = new AmbientContextDeduplicator();
   private readonly turnCoordinator: TurnCoordinator<SendMessageOptions>;
 
   constructor(deps: InputControllerDeps) {
@@ -427,6 +430,9 @@ export class InputController {
     let wasInvalidated = false;
     let didEnqueueToSdk = false;
     let planCompleted = false;
+    let turnFailed = false;
+    let preparedTurn: PreparedChatTurn | null = null;
+    let ambientResolution: AmbientDedupeResolution | null = null;
 
     // Lazy initialization: ensure service is ready before first query
     if (this.deps.ensureServiceInitialized) {
@@ -458,6 +464,7 @@ export class InputController {
       if (conv?.resumeAtMessageId) {
         if (this.isResumeSessionAtStillNeeded(conv.resumeAtMessageId, state.messages.slice(0, -2))) {
           agentService.setResumeCheckpoint(conv.resumeAtMessageId);
+          this.ambientDedupe.reset();
         } else {
           try {
             await plugin.updateConversation(conversationIdForSend, { resumeAtMessageId: undefined });
@@ -470,15 +477,26 @@ export class InputController {
 
     try {
       await agentService.prepareForTurn?.();
-      const preparedTurn = agentService.prepareTurn(turnRequest);
+      // Pass history WITHOUT current turn (userMsg + assistantMsg we just added)
+      // This prevents duplication when rebuilding context for new sessions
+      const previousMessages = state.messages.slice(0, -2);
+      ambientResolution = isCompact
+        ? null
+        : this.ambientDedupe.resolve({
+            conversationId: state.currentConversationId,
+            historyLength: previousMessages.length,
+            snapshot: turnRequest.ambientContext,
+            budgets: turnRequest.ambientBudgets,
+          });
+      const effectiveTurnRequest = ambientResolution?.unchanged
+        ? { ...turnRequest, ambientUnchanged: true }
+        : turnRequest;
+      preparedTurn = agentService.prepareTurn(effectiveTurnRequest);
       userMsg.content = preparedTurn.persistedContent;
       userMsg.currentNote = preparedTurn.isCompact
         ? undefined
         : preparedTurn.request.currentNotePath;
 
-      // Pass history WITHOUT current turn (userMsg + assistantMsg we just added)
-      // This prevents duplication when rebuilding context for new sessions
-      const previousMessages = state.messages.slice(0, -2);
       const selectedModel = this.getAuxiliaryModel();
       const queryOptions: ChatRuntimeQueryOptions | undefined = selectedModel
         ? { model: selectedModel }
@@ -494,6 +512,8 @@ export class InputController {
         }
 
         if (chunk.type === 'error' && chunk.code === 'provider_session_missing') {
+          turnFailed = true;
+          this.ambientDedupe.reset();
           const retryMessage = this.createQueuedMessage(displayContent, {
             ...turnRequest,
             images: imagesForMessage ?? turnRequest.images,
@@ -531,6 +551,10 @@ export class InputController {
           break;
         }
 
+        if (chunk.type === 'error') {
+          turnFailed = true;
+        }
+
         if (await this.handleProviderMessageBoundaryChunk(chunk)) {
           continue;
         }
@@ -550,6 +574,7 @@ export class InputController {
       } else if (state.cancelRequested) {
         wasInterrupted = true;
       } else {
+        turnFailed = true;
         const errorMsg = error instanceof Error ? error.message : 'Unknown error';
         await streamController.appendText(`\n\n**Error:** ${errorMsg}`);
       }
@@ -580,6 +605,11 @@ export class InputController {
 
         // Capture response duration before resetting state (skip for interrupted responses and compaction)
         const hasCompactBoundary = finalAssistantMsg.contentBlocks?.some(b => b.type === 'context_compacted');
+        if (preparedTurn?.isCompact || hasCompactBoundary) {
+          this.ambientDedupe.reset();
+        } else if (!didCancelThisTurn && !turnFailed) {
+          ambientResolution?.commit(state.currentConversationId);
+        }
         if (!didCancelThisTurn && !hasCompactBoundary) {
           const durationSeconds = state.responseStartTime
             ? Math.floor((performance.now() - state.responseStartTime) / 1000)

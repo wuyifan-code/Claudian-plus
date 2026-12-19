@@ -64,3 +64,14 @@
   order: 2;
   opacity: 0.92;
 }
+
+.claudian-plus-welcome-hint {
+  order: 3;
+  font-family: var(--font-interface);
+  font-size: var(--claudian-plus-font-caption);
+  color: var(--text-faint);
+  line-height: 1.45;
+  max-width: 340px;
+  overflow-wrap: break-word;
+  opacity: 0.88;
+}

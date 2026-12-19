@@ -1,5 +1,7 @@
 export type ProviderId = string;
 
+export type ConstitutionDelivery = 'system-prompt' | 'first-turn' | 'persona-config';
+
 export interface ProviderCapabilities {
   providerId: ProviderId;
   supportsPersistentRuntime: boolean;
@@ -15,6 +17,7 @@ export interface ProviderCapabilities {
   supportsTurnSteer?: boolean;
   reasoningControl: 'effort' | 'token-budget' | 'none';
   planPathPrefix?: string;
+  constitutionDelivery?: ConstitutionDelivery;
 }
 
 export interface ProviderCliResolutionContext {

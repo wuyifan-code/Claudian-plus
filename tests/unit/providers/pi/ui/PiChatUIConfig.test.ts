@@ -102,7 +102,7 @@ describe('PiChatUIConfig', () => {
       { label: 'Off', value: 'off' },
       { label: 'Medium', value: 'medium' },
       { label: 'High', value: 'high' },
-      { label: 'xHigh', value: 'xhigh' },
+      { label: 'Extra High', value: 'xhigh' },
     ]);
     expect(piChatUIConfig.getDefaultReasoningValue('pi:anthropic/claude-sonnet-4', settings)).toBe('high');
   });

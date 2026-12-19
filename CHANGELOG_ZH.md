@@ -6,6 +6,28 @@ Claudian Plus 的发布历史，自 3.0.2 起。[Releases 页面](https://github
 
 3.0.2 之前的历史保留在 git tag 与 Releases 页面。
 
+## [3.2.10] - 2026-12-19
+
+### 新增
+
+- **库内三文件 Agent 宪法（`Agent/SOUL.md`、`RULES.md`、`MEMORY.md`）**：新增 `ConstitutionStore`、`buildConstitutionBlock`、`correctionDetector` 与 `open-agent-constitution` 命令，覆盖全部 7 家 Provider 的投递适配（`system-prompt` / `first-turn` / `persona-config`）。
+- **右侧响应式双栏布局与会话分区**：外观设置新增 `dualColumnEnabled` 实时开关（容器宽度 `>= 820px` 时会话栏停靠右侧），会话列表支持置顶、自定义分组 `group` 与本地日历时间桶折叠分区，持久化且不刷新 `updatedAt`（10 语同步）。
+- **输入工具栏渐进披露与阶梯信号格思考强度**：低频控件收纳进 `SessionConfigPopover`（`+` 展开旋转动画），`InputToolbar.ts` 拆分为 `src/features/chat/ui/toolbar/*`；思考强度改为匹配模型真实档位数的实心递增信号格（满格主题色），底部工具栏控件统一 `26px` 垂直居中对齐。
+- **便携编译型 Obsidian 工具 Sidecar**：新增 `scripts/build-sidecars.mjs` 与 `src/core/obsidian/sidecar/`（HTTP/stdio MCP 入口、Pi 扩展入口、工具定义与操作实现）。
+- **行内编辑分段 Diff、笔记命令与状态圆点**：新增 `src/features/inline-edit/diffHunks.ts`、`src/features/notes/noteCommands.ts` 与 `src/shared/cornerDots/`。
+
+### 变更
+
+- **设置页清爽轻卡片风改版**：统一卡片表面、输入框与下拉框尺寸（`30px` 高并加宽最小宽度）、多行文本域通栏布局、顶部导航精简线性 `14px / 1.75px` 图标（`settingsNavIcons.ts`）、CLI 安装卡片厂商 SVG 图标（`CliInstallationCard.ts`），并将安全与权限协议卡片提示条改为无紫边通栏浅底说明带。
+- **消息气泡与操作栏**：为用户消息补充适配明暗主题的柔和底色（`color-mix`），将助手消息的复制与笔记操作合并为平铺的 `.claudian-plus-text-actions-bar`（`Copy` + 原生菜单 `⋯`）。
+- **上下文去重与包体瘦身**：新增 `sessionAppendixDedupe.ts` 与 `ambientDedupe.ts` 避免重复投递未变上下文；下线旧 `ObsidianMcpServer.ts`，移除未使用的 `three` / `@types/three` 依赖，并拆出 `Tab.ts` 辅助模块（`tabProviderProjection.ts`、`tabInputEvents.ts`）。
+- **欢迎页与空态本地化**：完善 `BlobWelcomeView`、`SessionsView` 与 `ComposerContextTray` 的 10 语本地化与首开清单引导。
+
+### 修复
+
+- **跨 Provider 称呼 / 系统提示词注入加固与记忆优先**：新增共享 `buildUserPreferencesAppendix` 并明确冲突规则（`<global_memory>` / `<agent_constitution>` 优先于 `userName`）；补齐 **Antigravity**、**Kimi**（修复仅计算 `promptKey` 重启却未传入的问题）和 **DeepSeek Harness**（`dsh-persona` 前缀）的 `userName` 与 `systemPrompt` 注入；修复空 `Agent/MEMORY.md` 静默遮蔽 `~/.claudian-plus/MEMORY.md`（`shouldConstitutionShadowGlobalMemory`）；在 `ClaudianPlusSettingsStorage.ts` 为 `userName`、`systemPrompt`、`constitutionEnabled`、`constitutionFolder` 增加类型守卫。
+- **去除原生按钮阴影边框**：清除 Obsidian 默认 `<button>` 阴影/浮雕对工具栏、信号格、发送与中断按钮的干扰。
+
 ## [3.2.9] - 2026-12-12
 
 ### 新增

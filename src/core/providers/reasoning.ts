@@ -90,7 +90,7 @@ export function formatReasoningValueLabel(value: string): string {
   }
 
   if (trimmed.toLowerCase() === 'xhigh') {
-    return 'xHigh';
+    return 'Extra High';
   }
 
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);

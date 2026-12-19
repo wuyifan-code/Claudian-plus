@@ -106,6 +106,10 @@ function parseSessionMetadata(value: unknown, expectedId: string): SessionMetada
   if (typeof value.resumeAtMessageId === 'string') {
     metadata.resumeAtMessageId = value.resumeAtMessageId;
   }
+  if (value.pinned === true) metadata.pinned = true;
+  if (typeof value.group === 'string' && value.group.trim().length > 0) {
+    metadata.group = value.group.trim();
+  }
   if (isUiStateMap(value.uiState)) metadata.uiState = value.uiState;
 
   return metadata;
@@ -319,6 +323,8 @@ export class SessionStorage {
       enabledMcpServers: conversation.enabledMcpServers,
       usage: conversation.usage,
       resumeAtMessageId: conversation.resumeAtMessageId,
+      ...(conversation.pinned ? { pinned: true } : {}),
+      ...(conversation.group?.trim() ? { group: conversation.group.trim() } : {}),
     };
   }
 

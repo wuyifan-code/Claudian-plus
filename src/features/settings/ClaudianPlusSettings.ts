@@ -20,6 +20,7 @@ import {
   renderProvidersOverviewCategory,
   renderWorkspaceSettingsCategory,
 } from './sections/WorkspaceAdvancedSections';
+import { renderSettingsNavIcon } from './settingsNavIcons';
 import { searchSettings, type SettingsSearchEntry } from './settingsSearch';
 import { buildSettingsTree, resolveSelectedCategory, type SettingsCategoryNode } from './settingsTree';
 import { WorkspaceResourcesSettings } from './WorkspaceResourcesSettings';
@@ -227,7 +228,7 @@ export class ClaudianPlusSettingTab extends PluginSettingTab {
 
     if (node.icon && !isChild) {
       const iconEl = itemEl.createSpan({ cls: 'claudian-plus-settings-nav-icon' });
-      setIcon(iconEl, node.icon);
+      renderSettingsNavIcon(iconEl, node.id, node.icon);
     }
 
     itemEl.createSpan({ text: node.label });

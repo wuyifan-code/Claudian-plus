@@ -66,6 +66,12 @@
       "label": "Detener",
       "tooltip": "Detener generación (Esc)"
     },
+    "welcomeHint": "Escribe @ para citar notas, / para comandos o Enter para enviar",
+    "input": {
+      "placeholder": "¿En qué puedo ayudarte hoy?",
+      "send": "Enviar mensaje",
+      "sendTooltip": "Enviar mensaje (Enter)"
+    },
     "rewind": {
       "confirmMessage": "¿Rebobinar a este punto? Los cambios de archivos después de este mensaje serán revertidos. El rebobinado no afecta archivos editados manualmente o mediante bash.",
       "confirmMessageConversationOnly": "¿Rebobinar la conversación hasta este punto? Se conservarán los cambios de archivos.",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "Opciones de sesión",
+      "sessionConfigTitle": "Configuración de sesión",
+      "sessionConfigActive": "{count} activas",
+      "reasoning": "Razonamiento",
+      "mode": "Modo",
+      "serviceTier": "Nivel de servicio",
+      "externalDirs": "Carpetas externas",
+      "mcpServers": "Servidores MCP",
+      "contextWindow": "Ventana de contexto"
+    },
+    "welcome": {
+      "morning": "Buenos días, {vault}",
+      "afternoon": "Buenas tardes, {vault}",
+      "evening": "Buenas noches, {vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "Buscar sesiones...",
+      "empty": "Aún no hay sesiones de chat",
+      "noMatches": "No hay sesiones coincidentes",
+      "startFirst": "Iniciar nuevo chat",
+      "openInNewTab": "Abrir en una pestaña nueva",
+      "openInCurrentTab": "Abrir en la pestaña actual",
+      "rename": "Renombrar",
+      "renameSession": "Renombrar sesión",
+      "delete": "Eliminar",
+      "deleteSession": "Eliminar sesión",
+      "untitled": "Sin título",
+      "pin": "Fijar",
+      "unpin": "Desfijar",
+      "moveToGroup": "Mover a sección",
+      "newGroup": "Nueva sección…",
+      "removeFromGroup": "Quitar de sección",
+      "groupPlaceholder": "Nombre de sección",
+      "sectionPinned": "Fijadas",
+      "sectionToday": "Hoy",
+      "sectionYesterday": "Ayer",
+      "sectionLast7Days": "Últimos 7 días",
+      "sectionLast30Days": "Últimos 30 días",
+      "sectionOlder": "Anteriores"
+    },
+    "contextTray": {
+      "showLess": "Mostrar menos"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "Buscar ajustes…",
       "empty": "No se encontraron ajustes"
+    },
+    "dualColumn": {
+      "name": "Diseño de dos columnas",
+      "desc": "Muestra la barra de conversaciones a la derecha del chat cuando el panel tiene al menos 820px de ancho."
     }
+  },
+  "inlineEdit": {
+    "title": "Edición en línea con IA",
+    "closeAria": "Cerrar",
+    "selectedLines": "Líneas seleccionadas: {count}",
+    "cursorInsertion": "Punto de inserción del cursor",
+    "modelLabel": "Modelo",
+    "inputPlaceholder": "Describe cambios o texto a generar... (Enter: generar, Shift+Enter: nueva línea)",
+    "cancel": "Cancelar (Esc)",
+    "generate": "Generar (Enter)",
+    "accept": "Aceptar (Mod+Enter)",
+    "acceptPartial": "Aceptar {accepted}/{total} bloques (Mod+Enter)",
+    "generating": "Generando diferencias...",
+    "ready": "Vista previa lista. Pulsa Mod+Enter para aceptar.",
+    "error": "Error: {message}",
+    "hunkLabel": "Cambio #{index}",
+    "hunkKeep": "Mantener",
+    "hunkSkip": "Omitido"
+  },
+  "commands": {
+    "createMocPlaceholder": "Introduce el tema para el MOC (p. ej., \"Gestión de proyectos\", \"Rust\")",
+    "applyTagsPlaceholder": "Introduce etiquetas para el frontmatter (p. ej., #research, #obsidian)",
+    "applyTagsSuccess": "Etiquetas del frontmatter actualizadas ({count})",
+    "applyTagsEmpty": "No se proporcionaron etiquetas válidas.",
+    "openNoteFirst": "Abre primero una nota Markdown.",
+    "constitutionInitialized": "Constitución del agente lista en {folder}/"
   }
 }

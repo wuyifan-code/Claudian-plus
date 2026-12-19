@@ -40,6 +40,7 @@ export interface QueryOptionsContext {
   mcpManager: McpServerManager;
   pluginManager: AppPluginManager;
   appendices?: string[];
+  constitutionBlock?: string | null;
   /** Built-in in-process tools for the current Obsidian vault. */
   obsidianMcpServer?: McpSdkServerConfigWithInstance;
 }
@@ -105,6 +106,7 @@ export class QueryOptionsBuilder {
     const systemPromptSettings: SystemPromptSettings = {
       mediaFolder: ctx.settings.mediaFolder,
       customPrompt: ctx.settings.systemPrompt,
+      constitutionBlock: ctx.constitutionBlock,
       vaultPath: ctx.vaultPath,
       userName: ctx.settings.userName,
     };
@@ -296,6 +298,7 @@ export class QueryOptionsBuilder {
     const systemPromptSettings: SystemPromptSettings = {
       mediaFolder: ctx.settings.mediaFolder,
       customPrompt: ctx.settings.systemPrompt,
+      constitutionBlock: ctx.constitutionBlock,
       vaultPath: ctx.vaultPath,
       userName: ctx.settings.userName,
     };

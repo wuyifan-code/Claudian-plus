@@ -1,12 +1,12 @@
 /**
  * Shared removal of prompt-injected reference material from user-visible text.
  *
- * Memory and awareness appendices are injected per turn. Providers split into
- * two injection styles: Claude and Codex put them in the system prompt, while
- * the ACP family (Kimi, OpenCode, Pi) and DeepSeek prepend a `<system_context>`
- * block to the user turn. Whatever the transport stores is later echoed back as
- * a user message or replayed from native history, so every visible copy has to
- * be cleaned here or the injected text reads as if the user typed it.
+ * Initial session appendices (memory and, for providers without a session-level
+ * system prompt channel, generative UI response-format guidance) and mid-session
+ * memory deltas travel inside a `<system_context>` block prepended to the user
+ * turn so dynamic updates never alter cached system prompt keys. Whatever the
+ * transport stores is later echoed back as a user message or replayed from
+ * native history, so every visible copy is stripped uniformly here.
  */
 
 // The client separates the block from the user's prompt with one blank line;

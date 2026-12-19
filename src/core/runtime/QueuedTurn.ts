@@ -9,6 +9,7 @@ export interface QueuedChatTurn {
 export function cloneChatTurnRequest(request: ChatTurnRequest): ChatTurnRequest {
   return {
     ...request,
+    ambientUnchanged: undefined,
     images: cloneImages(request.images),
     externalContextPaths: request.externalContextPaths
       ? [...request.externalContextPaths]
@@ -37,6 +38,7 @@ export function mergeQueuedChatTurns(
     displayContent: mergeText(existing.displayContent, incoming.displayContent),
     request: {
       ...cloneChatTurnRequest(incomingRequest),
+      ambientUnchanged: undefined,
       text: mergeText(existingRequest.text, incomingRequest.text),
       images: mergeImages(existingRequest.images, incomingRequest.images),
       currentNotePath: incomingRequest.currentNotePath ?? existingRequest.currentNotePath,

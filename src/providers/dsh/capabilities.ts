@@ -14,4 +14,5 @@ export const dshProviderCapabilities: Readonly<ProviderCapabilities> = Object.fr
   supportsSharedAgentSkills: false,
   supportsTurnSteer: false,
   reasoningControl: 'effort',
+  constitutionDelivery: 'persona-config',
 });

@@ -22,7 +22,7 @@ export const opencodeProviderRegistration: ProviderModule = {
   createTitleGenerationService: (plugin) => new OpencodeTitleGenerationService(plugin),
   createAuxQueryRunner: (plugin) => new OpencodeAuxQueryRunner(plugin, {
     agentProfile: 'passive',
-    artifactPurpose: 'dream',
+    artifactPurpose: 'inline',
   }),
   displayName: 'OpenCode',
   environmentKeyPatterns: [/^OPENCODE_/i],

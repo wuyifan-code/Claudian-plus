@@ -843,6 +843,43 @@ describe('ClaudianPlusSettingsStorage', () => {
     });
   });
 
+  describe('prompt and memory preservation', () => {
+    it('preserves userName, systemPrompt, memory, and constitution fields across upgrades and resets corrupted types', async () => {
+      mockAdapter.exists.mockResolvedValue(true);
+      mockAdapter.read.mockResolvedValue(JSON.stringify({
+        userName: '零五',
+        systemPrompt: 'Keep answers grounded.',
+        memoryEnabled: true,
+        memoryMaxLines: 250,
+        constitutionEnabled: true,
+        constitutionFolder: 'Agent',
+      }));
+
+      const preserved = await storage.load();
+      expect(preserved.userName).toBe('零五');
+      expect(preserved.systemPrompt).toBe('Keep answers grounded.');
+      expect(preserved.memoryEnabled).toBe(true);
+      expect(preserved.memoryMaxLines).toBe(250);
+      expect(preserved.constitutionEnabled).toBe(true);
+      expect(preserved.constitutionFolder).toBe('Agent');
+
+      mockAdapter.read.mockResolvedValue(JSON.stringify({
+        userName: 123,
+        systemPrompt: { bad: true },
+        memoryEnabled: 'yes',
+        constitutionEnabled: 'on',
+        constitutionFolder: '   ',
+      }));
+
+      const normalized = await storage.load();
+      expect(normalized.userName).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.userName);
+      expect(normalized.systemPrompt).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.systemPrompt);
+      expect(normalized.memoryEnabled).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.memoryEnabled);
+      expect(normalized.constitutionEnabled).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.constitutionEnabled);
+      expect(normalized.constitutionFolder).toBe(DEFAULT_CLAUDIAN_PLUS_SETTINGS.constitutionFolder);
+    });
+  });
+
   describe('update', () => {
     it('should merge updates with existing settings', async () => {
       mockAdapter.exists.mockResolvedValue(true);

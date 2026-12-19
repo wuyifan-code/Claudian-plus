@@ -27,6 +27,7 @@ import { Notice } from 'obsidian';
 
 import type { McpServerManager } from '../../../core/mcp/McpServerManager';
 import { prependSystemContext } from '../../../core/prompt/injectedContext';
+import { SessionAppendixDeduplicator } from '../../../core/prompt/sessionAppendixDedupe';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type {
@@ -164,6 +165,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
 
   // Modular components
   private sessionManager = new SessionManager();
+  private readonly appendixDedupe = new SessionAppendixDeduplicator();
   private mcpManager: McpServerManager;
   private obsidianMcpServer: McpSdkServerConfigWithInstance | null = null;
   private obsidianMcpServerPromise: Promise<McpSdkServerConfigWithInstance | null> | null = null;
@@ -711,6 +713,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
    */
   closePersistentQuery(_reason?: string, options?: ClosePersistentQueryOptions): void {
     this.persistentQueryGeneration += 1;
+    this.appendixDedupe.reset();
     if (!this.persistentQuery) {
       return;
     }
@@ -815,9 +818,10 @@ export class ClaudeChatRuntime implements ChatRuntime {
       secretId => this.plugin.app.secretStorage.getSecret(secretId),
     );
     const enhancedPath = getEnhancedPath(customEnv.PATH, cliPath);
-    const responseFormatAppendix = await (
-      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null)
-    );
+    const [responseFormatAppendix, constitutionBlock] = await Promise.all([
+      this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
+      this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null),
+    ]);
     const obsidianMcpServer = await this.ensureObsidianMcpServer();
 
     return {
@@ -829,6 +833,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
       mcpManager: this.mcpManager,
       pluginManager: this.requirePluginManager(),
       appendices: responseFormatAppendix ? [responseFormatAppendix] : undefined,
+      constitutionBlock,
       obsidianMcpServer: obsidianMcpServer ?? undefined,
     };
   }
@@ -1390,10 +1395,12 @@ export class ClaudeChatRuntime implements ChatRuntime {
       forceColdStart = true;
     }
 
-    const memoryInjection = normalized.encodedTurn.isCompact
+    const rawMemoryInjection = normalized.encodedTurn.isCompact
       ? null
       : await (this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null));
-    promptToSend = prependSystemContext(promptToSend, [memoryInjection]);
+    if (normalized.encodedTurn.isCompact) {
+      this.appendixDedupe.reset();
+    }
 
     const effectiveQueryOptions = forceColdStart
       ? { ...queryOptions, forceColdStart: true }
@@ -1419,27 +1426,70 @@ export class ClaudeChatRuntime implements ChatRuntime {
       }
 
       if (this.persistentQuery && !this.shuttingDown) {
+        const persistentSessionKey = `persistent:${this.persistentQueryGeneration}`;
+        const appendixResolution = normalized.encodedTurn.isCompact
+          ? null
+          : this.appendixDedupe.resolve({
+              sessionKey: persistentSessionKey,
+              memoryText: rawMemoryInjection,
+            });
+        const persistentPrompt = prependSystemContext(
+          promptToSend,
+          [appendixResolution?.memoryAppendix ?? null],
+        );
         // Use persistent query path
         try {
-          yield* this.queryViaPersistent(promptToSend, images, vaultPath, resolvedClaudePath, effectiveQueryOptions);
+          let sawPersistentError = false;
+          for await (const chunk of this.queryViaPersistent(
+            persistentPrompt,
+            images,
+            vaultPath,
+            resolvedClaudePath,
+            effectiveQueryOptions,
+          )) {
+            if (chunk.type === 'error') {
+              sawPersistentError = true;
+            }
+            yield chunk;
+          }
+          if (!sawPersistentError) {
+            appendixResolution?.commit(persistentSessionKey);
+          }
           return;
         } catch (error) {
           if (isSessionExpiredError(error) && conversationHistory && conversationHistory.length > 0) {
             this.sessionManager.invalidateSession();
+            this.appendixDedupe.reset();
             const retryRequest = this.buildHistoryRebuildRequest(prompt, conversationHistory);
 
             this.coldStartInProgress = true;
             this.abortController = new AbortController();
 
             try {
-              yield* this.queryViaSDK(
-                prependSystemContext(retryRequest.prompt, [memoryInjection]),
+              const coldRetryResolution = normalized.encodedTurn.isCompact
+                ? null
+                : this.appendixDedupe.resolve({
+                    sessionKey: null,
+                    forceFull: true,
+                    memoryText: rawMemoryInjection,
+                  });
+              let sawRetryError = false;
+              for await (const chunk of this.queryViaSDK(
+                prependSystemContext(retryRequest.prompt, [coldRetryResolution?.memoryAppendix ?? null]),
                 vaultPath,
                 resolvedClaudePath,
                 // Use current message's images, fallback to history images
                 images ?? retryRequest.images,
                 effectiveQueryOptions
-              );
+              )) {
+                if (chunk.type === 'error') {
+                  sawRetryError = true;
+                }
+                yield chunk;
+              }
+              if (!sawRetryError) {
+                coldRetryResolution?.commit(this.sessionManager.getSessionId());
+              }
             } catch (retryError) {
               const missingSessionChunk = this.toProviderSessionMissingChunk(retryError);
               yield missingSessionChunk ?? {
@@ -1469,22 +1519,61 @@ export class ClaudeChatRuntime implements ChatRuntime {
     this.coldStartInProgress = true;
     this.abortController = new AbortController();
 
+    const coldSessionKey = forceColdStart ? null : this.sessionManager.getSessionId();
+    const coldAppendixResolution = normalized.encodedTurn.isCompact
+      ? null
+      : this.appendixDedupe.resolve({
+          sessionKey: coldSessionKey,
+          forceFull: forceColdStart,
+          memoryText: rawMemoryInjection,
+        });
+    const coldPrompt = prependSystemContext(
+      promptToSend,
+      [coldAppendixResolution?.memoryAppendix ?? null],
+    );
+
     try {
-      yield* this.queryViaSDK(promptToSend, vaultPath, resolvedClaudePath, images, effectiveQueryOptions);
+      let sawColdError = false;
+      for await (const chunk of this.queryViaSDK(coldPrompt, vaultPath, resolvedClaudePath, images, effectiveQueryOptions)) {
+        if (chunk.type === 'error') {
+          sawColdError = true;
+        }
+        yield chunk;
+      }
+      if (!sawColdError) {
+        coldAppendixResolution?.commit(this.sessionManager.getSessionId());
+      }
     } catch (error) {
       if (isSessionExpiredError(error) && conversationHistory && conversationHistory.length > 0) {
         this.sessionManager.invalidateSession();
+        this.appendixDedupe.reset();
         const retryRequest = this.buildHistoryRebuildRequest(prompt, conversationHistory);
 
         try {
-          yield* this.queryViaSDK(
-            prependSystemContext(retryRequest.prompt, [memoryInjection]),
+          const retryAppendixResolution = normalized.encodedTurn.isCompact
+            ? null
+            : this.appendixDedupe.resolve({
+                sessionKey: null,
+                forceFull: true,
+                memoryText: rawMemoryInjection,
+              });
+          let sawRetryError = false;
+          for await (const chunk of this.queryViaSDK(
+            prependSystemContext(retryRequest.prompt, [retryAppendixResolution?.memoryAppendix ?? null]),
             vaultPath,
             resolvedClaudePath,
             // Use current message's images, fallback to history images
             images ?? retryRequest.images,
             effectiveQueryOptions
-          );
+          )) {
+            if (chunk.type === 'error') {
+              sawRetryError = true;
+            }
+            yield chunk;
+          }
+          if (!sawRetryError) {
+            retryAppendixResolution?.commit(this.sessionManager.getSessionId());
+          }
         } catch (retryError) {
           const missingSessionChunk = this.toProviderSessionMissingChunk(retryError);
           yield missingSessionChunk ?? {
@@ -1890,6 +1979,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
   resetSession() {
     // Close persistent query (new session will use cold-start resume)
     this.closePersistentQuery('session reset');
+    this.appendixDedupe.reset();
 
     // Reset crash recovery for fresh start
     this.crashRecoveryAttempted = false;
@@ -1970,6 +2060,7 @@ export class ClaudeChatRuntime implements ChatRuntime {
     // Close synchronously when session changes
     if (sessionChanged) {
       this.closePersistentQuery('session switch');
+      this.appendixDedupe.reset();
       this.crashRecoveryAttempted = false;
     }
 

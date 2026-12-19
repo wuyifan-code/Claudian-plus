@@ -2,6 +2,7 @@ import {
   buildGlobalMemoryInjection,
   escapePromptTagCloser,
   MEMORY_DIRECTIVE_INSTRUCTION,
+  shouldConstitutionShadowGlobalMemory,
 } from '@/core/prompt/globalMemory';
 
 describe('globalMemory prompt', () => {
@@ -49,5 +50,13 @@ describe('globalMemory prompt', () => {
   it('escapes closing tags case-insensitively with optional whitespace', () => {
     expect(escapePromptTagCloser('a </GLOBAL_MEMORY > b', 'global_memory'))
       .toBe('a &lt;/global_memory&gt; b');
+  });
+
+  it('only lets constitution MEMORY.md shadow global MEMORY.md when it has non-empty content', () => {
+    expect(shouldConstitutionShadowGlobalMemory(false, 'anything')).toBe(false);
+    expect(shouldConstitutionShadowGlobalMemory(true, null)).toBe(false);
+    expect(shouldConstitutionShadowGlobalMemory(true, '')).toBe(false);
+    expect(shouldConstitutionShadowGlobalMemory(true, '   \n\t  ')).toBe(false);
+    expect(shouldConstitutionShadowGlobalMemory(true, '我叫伍一帆')).toBe(true);
   });
 });

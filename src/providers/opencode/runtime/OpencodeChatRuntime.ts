@@ -5,6 +5,7 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { SessionAppendixDeduplicator } from '../../../core/prompt/sessionAppendixDedupe';
 import { sameStringList, sameStringMap } from '../../../core/providers/compareCollections';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
@@ -127,6 +128,7 @@ export class OpencodeChatRuntime implements ChatRuntime {
   private connectionGeneration = 0;
   private conversationId: string | null = null;
   private conversationGeneration = 0;
+  private readonly appendixDedupe = new SessionAppendixDeduplicator();
   private contextUsage: AcpUsageUpdate | null = null;
   private currentDatabasePath: string | null = null;
   private currentLaunchKey: string | null = null;
@@ -202,6 +204,7 @@ export class OpencodeChatRuntime implements ChatRuntime {
       || nextSessionId !== this.sessionId
       || nextDatabasePath !== this.currentDatabasePath;
     if (this.sessionId !== nextSessionId) {
+      this.appendixDedupe.reset();
       this.currentSessionEffortConfigId = null;
       this.currentSessionEffortValue = null;
       this.currentSessionEffortValues = new Set<string>();
@@ -327,7 +330,16 @@ export class OpencodeChatRuntime implements ChatRuntime {
       runtimeEnv.CLAUDIAN_PLUS_OBSIDIAN_BRIDGE_URL = obsidianBridge.url;
       runtimeEnv.CLAUDIAN_PLUS_OBSIDIAN_BRIDGE_TOKEN = obsidianBridge.token;
     }
-    const promptSettings = this.getSystemPromptSettings(cwd);
+    const constitutionBlock = await (
+      this.plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null)
+    );
+    if (!this.isReadinessCurrent(lifecycleGeneration, conversationGeneration)) {
+      return false;
+    }
+    const promptSettings = {
+      ...this.getSystemPromptSettings(cwd),
+      constitutionBlock,
+    };
     const artifacts = await prepareOpencodeLaunchArtifacts({
       runtimeEnv,
       nodeExecutable,
@@ -506,11 +518,20 @@ export class OpencodeChatRuntime implements ChatRuntime {
       return;
     }
 
-    const [memoryAppendix, responseFormatAppendix] = await Promise.all([
+    const [rawMemoryAppendix, rawResponseFormatAppendix] = await Promise.all([
       this.plugin.getMemoryInjectionText?.() ?? Promise.resolve(null),
       this.plugin.getResponseFormatInjectionText?.() ?? Promise.resolve(null),
     ]);
-    const appendices = [memoryAppendix, responseFormatAppendix].filter(Boolean) as string[];
+    const appendixResolution = this.appendixDedupe.resolve({
+      sessionKey: sessionId,
+      forceFull: shouldBootstrapHistory,
+      memoryText: rawMemoryAppendix,
+      responseFormatText: rawResponseFormatAppendix,
+    });
+    const appendices = [
+      appendixResolution.memoryAppendix,
+      appendixResolution.responseFormatAppendix,
+    ].filter(Boolean) as string[];
 
     const promptPromise = this.connection.prompt({
       prompt: buildOpencodePromptBlocks(
@@ -520,6 +541,7 @@ export class OpencodeChatRuntime implements ChatRuntime {
       ),
       sessionId,
     }).then((response) => {
+      appendixResolution.commit(sessionId);
       if (response.userMessageId) {
         this.currentTurnMetadata.userMessageId = response.userMessageId;
       }
@@ -771,6 +793,7 @@ export class OpencodeChatRuntime implements ChatRuntime {
   }
 
   private async shutdownProcess(): Promise<void> {
+    this.appendixDedupe.reset();
     this.connectionGeneration += 1;
     this.setReady(false);
     this.settleActiveTurn();
@@ -1624,6 +1647,7 @@ export class OpencodeChatRuntime implements ChatRuntime {
   }
 
   private clearActiveSession(): void {
+    this.appendixDedupe.reset();
     this.currentDatabasePath = null;
     this.sessionId = null;
     this.loadedSessionId = null;

@@ -1,8 +1,9 @@
 /* Sandbox permission selector (read only / workspace write / full access) */
 .claudian-plus-permission-toggle {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  height: 26px;
   margin-left: auto;
   padding-left: var(--claudian-plus-space-md);
   padding-right: var(--claudian-plus-space-sm);
@@ -11,8 +12,11 @@
 .claudian-plus-permission-button {
   display: inline-flex;
   align-items: center;
-  gap: var(--claudian-plus-space-2xs);
-  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-sm);
+  box-sizing: border-box;
+  height: 26px;
+  line-height: 1;
+  gap: var(--claudian-plus-space-xs);
+  padding: 0 var(--claudian-plus-space-sm);
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   color: var(--claudian-plus-text-muted);
@@ -38,12 +42,14 @@
 }
 
 .claudian-plus-permission-icon svg {
+  display: block;
   width: 14px;
   height: 14px;
 }
 
 .claudian-plus-permission-label {
   font-size: var(--claudian-plus-font-caption);
+  line-height: 1;
   color: var(--claudian-plus-text-muted);
   white-space: nowrap;
 }
@@ -56,6 +62,7 @@
 }
 
 .claudian-plus-permission-chevron svg {
+  display: block;
   width: 12px;
   height: 12px;
 }
@@ -138,4 +145,16 @@
 .claudian-plus-permission-option-check svg {
   width: 14px;
   height: 14px;
+}
+
+@container (max-width: 419px) {
+  .claudian-plus-permission-toggle {
+    padding-left: var(--claudian-plus-space-xs);
+    padding-right: var(--claudian-plus-space-xs);
+  }
+
+  .claudian-plus-permission-label,
+  .claudian-plus-permission-chevron {
+    display: none;
+  }
 }

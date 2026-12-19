@@ -12,7 +12,7 @@
   flex-direction: column;
   width: 100%;
   min-height: 100%;
-  gap: var(--claudian-plus-space-md);
+  gap: var(--claudian-plus-space-lg);
 }
 
 .claudian-plus-settings-sidebar {
@@ -21,8 +21,8 @@
   gap: var(--claudian-plus-space-sm);
   width: 100%;
   min-width: 0;
-  padding-bottom: var(--claudian-plus-space-xs);
-  border-bottom: 1px solid var(--background-modifier-border);
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 /* ── Search header ── */
@@ -52,11 +52,12 @@
 
 .claudian-plus-settings input.claudian-plus-settings-search-input[type="text"] {
   width: 100%;
-  height: 32px;
+  height: 34px;
   padding: 0 var(--claudian-plus-space-md) 0 var(--claudian-plus-space-3xl) !important;
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 85%, transparent);
   border-radius: var(--claudian-plus-radius-md);
-  background: var(--background-modifier-form-field);
+  background: var(--background-primary);
+  box-shadow: none;
   color: var(--text-normal);
   font-family: var(--font-interface);
   font-size: var(--claudian-plus-font-body);
@@ -76,9 +77,9 @@
   align-items: center;
   gap: var(--claudian-plus-space-2xs);
   width: 100% !important;
-  padding: var(--claudian-plus-space-xs);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
+  padding: var(--claudian-plus-space-2xs);
+  background: color-mix(in srgb, var(--text-normal) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
   border-radius: var(--claudian-plus-radius-md);
   box-sizing: border-box;
   overflow-x: auto;
@@ -147,13 +148,32 @@ button.claudian-plus-settings-tree-item {
   box-shadow: var(--claudian-plus-shadow-sm) !important;
 }
 
-.claudian-plus-settings-nav-icon svg,
 .claudian-plus-settings-tree-item svg {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
   color: inherit;
   opacity: 0.85;
+}
+
+.claudian-plus-settings-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.claudian-plus-settings-nav-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.claudian-plus-settings-nav-item.is-active .claudian-plus-settings-nav-icon svg {
+  opacity: 1;
 }
 
 /* ── Secondary Tier: Sub-Segmented Pill Bar (Providers) ── */
@@ -176,18 +196,18 @@ button.claudian-plus-settings-tree-item {
 .claudian-plus-settings button.claudian-plus-settings-subnav-item,
 button.claudian-plus-settings-subnav-item {
   flex: 0 0 auto !important;
-  height: 25px !important;
-  min-height: 25px !important;
-  max-height: 25px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
   padding: 0 var(--claudian-plus-space-md) !important;
   border-radius: var(--claudian-plus-radius-full) !important;
-  border: 1px solid var(--background-modifier-border) !important;
-  background-color: var(--background-secondary) !important;
-  background: var(--background-secondary) !important;
+  border: 1px solid transparent !important;
+  background-color: transparent !important;
+  background: transparent !important;
   box-shadow: none !important;
   color: var(--text-muted) !important;
   font-family: var(--font-interface);
-  font-size: var(--claudian-plus-font-2xs);
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 500;
   cursor: pointer;
   user-select: none;
@@ -202,17 +222,17 @@ button.claudian-plus-settings-subnav-item {
 .claudian-plus-settings .claudian-plus-settings-subnav button.claudian-plus-settings-subnav-item:hover {
   background-color: var(--background-modifier-hover) !important;
   color: var(--text-normal) !important;
-  border-color: var(--background-modifier-border-hover) !important;
+  border-color: transparent !important;
   box-shadow: none !important;
 }
 
 .claudian-plus-settings .claudian-plus-settings-subnav button.claudian-plus-settings-subnav-item.is-active {
-  background-color: var(--interactive-accent) !important;
-  background: var(--interactive-accent) !important;
-  color: var(--text-on-accent) !important;
-  border-color: var(--interactive-accent) !important;
+  background-color: color-mix(in srgb, var(--interactive-accent) 12%, transparent) !important;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent) !important;
+  color: var(--interactive-accent) !important;
+  border-color: color-mix(in srgb, var(--interactive-accent) 28%, transparent) !important;
   font-weight: 600;
-  box-shadow: var(--claudian-plus-shadow-accent) !important;
+  box-shadow: none !important;
 }
 
 /* ── Search Results Overlay ── */

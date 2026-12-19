@@ -11,8 +11,9 @@ import { fileURLToPath } from 'url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 
-// Run CSS build silently
+// Run CSS build and compiled sidecars silently
 execSync('node scripts/build-css.mjs', { cwd: ROOT, stdio: 'inherit' });
+execSync('node scripts/build-sidecars.mjs', { cwd: ROOT, stdio: 'inherit' });
 
 // Run esbuild with args passed through
 const args = process.argv.slice(2).join(' ');

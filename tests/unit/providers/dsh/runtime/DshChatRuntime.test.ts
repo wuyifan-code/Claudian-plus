@@ -28,7 +28,7 @@ function fixture() {
   };
   const lease = { client, home: 'C:\\DSH', ready: jest.fn(async () => {}), claim: jest.fn((_id: string, handler: typeof interaction) => { interaction = handler; }), release: jest.fn() };
   const host = { acquire: jest.fn(async () => lease) };
-  const plugin = { app: {}, settings: { model: 'dsh/default', permissionMode: 'normal', providerConfigs: { dsh: { enabled: true, models: [] } } } as Record<string, unknown>, getMemoryInjectionText: jest.fn(async () => null), getConsciousnessInjectionText: jest.fn(async () => null) };
+  const plugin = { app: {}, settings: { model: 'dsh/default', permissionMode: 'normal', providerConfigs: { dsh: { enabled: true, models: [] } } } as Record<string, unknown>, getMemoryInjectionText: jest.fn(async () => null) };
   const runtime = new DshChatRuntime(plugin as unknown as ProviderHost, host as unknown as DshHost, () => 'C:\\Vault');
   const collect = async () => {
     const chunks: StreamChunk[] = [];
@@ -305,6 +305,43 @@ describe('DshChatRuntime native lifecycle', () => {
     f.event('assistant/message', { turn: 1, step: 1, message: { id: 'assistant-1', role: 'assistant', content: [{ type: 'text', text: 'ok' }] } });
     f.event('turn/end', { turn: 1, reason: { kind: 'completed' } });
     expect(await result).toEqual([{ type: 'text', content: 'ok' }, { type: 'done' }]);
+    f.runtime.cleanup();
+  });
+
+  test('omits unchanged memory appendix on subsequent turns of the same DSH session', async () => {
+    const f = fixture();
+    (f.plugin.getMemoryInjectionText as jest.Mock).mockResolvedValue(
+      '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Prefer concise answers.\n</global_memory>',
+    );
+
+    const runOne = async (text: string, turnNum: number) => {
+      const p = (async () => {
+        const chunks: StreamChunk[] = [];
+        for await (const chunk of f.runtime.query(f.runtime.prepareTurn({ text }))) chunks.push(chunk);
+        return chunks;
+      })();
+      const requestId = await f.untilPrompt();
+      f.event('turn/start', { turn: turnNum });
+      f.event('user/message', { id: `user-${turnNum}`, source: { kind: 'user', rpcId: requestId }, content: [] });
+      f.event('assistant/message', { turn: turnNum, step: 1, message: { id: `assistant-${turnNum}`, role: 'assistant', content: [{ type: 'text', text: `ok-${turnNum}` }] } });
+      f.event('turn/end', { turn: turnNum, reason: { kind: 'completed' } });
+      return p;
+    };
+
+    await runOne('first turn', 1);
+    const firstCalls = f.client.call.mock.calls.filter(([method]) => method === 'session/prompt');
+    expect(firstCalls).toHaveLength(1);
+    const firstText = firstCalls[0][1].request.content[0].text as string;
+    f.client.call.mockClear();
+
+    await runOne('second turn', 2);
+    const secondCalls = f.client.call.mock.calls.filter(([method]) => method === 'session/prompt');
+    expect(secondCalls).toHaveLength(1);
+    const secondText = secondCalls[0][1].request.content[0].text as string;
+
+    expect(firstText).toContain('<system_context>');
+    expect(secondText).not.toContain('<system_context>');
+    expect(secondText).toBe('second turn');
     f.runtime.cleanup();
   });
 });

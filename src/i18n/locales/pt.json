@@ -66,6 +66,12 @@
       "label": "Parar",
       "tooltip": "Parar geração (Esc)"
     },
+    "welcomeHint": "Digite @ para citar notas, / para comandos ou Enter para enviar",
+    "input": {
+      "placeholder": "Como posso ajudar hoje?",
+      "send": "Enviar mensagem",
+      "sendTooltip": "Enviar mensagem (Enter)"
+    },
     "rewind": {
       "confirmMessage": "Retroceder até este ponto? As alterações de arquivos após esta mensagem serão revertidas. O retrocesso não afeta arquivos editados manualmente ou via bash.",
       "confirmMessageConversationOnly": "Retroceder a conversa até este ponto? As alterações de arquivos serão mantidas.",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "Opções da sessão",
+      "sessionConfigTitle": "Configuração da sessão",
+      "sessionConfigActive": "{count} ativos",
+      "reasoning": "Raciocínio",
+      "mode": "Modo",
+      "serviceTier": "Nível de serviço",
+      "externalDirs": "Pastas externas",
+      "mcpServers": "Servidores MCP",
+      "contextWindow": "Janela de contexto"
+    },
+    "welcome": {
+      "morning": "Bom dia, {vault}",
+      "afternoon": "Boa tarde, {vault}",
+      "evening": "Boa noite, {vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "Pesquisar sessões...",
+      "empty": "Nenhuma sessão de chat ainda",
+      "noMatches": "Nenhuma sessão correspondente",
+      "startFirst": "Iniciar novo chat",
+      "openInNewTab": "Abrir em nova aba",
+      "openInCurrentTab": "Abrir na aba atual",
+      "rename": "Renomear",
+      "renameSession": "Renomear sessão",
+      "delete": "Excluir",
+      "deleteSession": "Excluir sessão",
+      "untitled": "Sem título",
+      "pin": "Fixar",
+      "unpin": "Desafixar",
+      "moveToGroup": "Mover para seção",
+      "newGroup": "Nova seção…",
+      "removeFromGroup": "Remover da seção",
+      "groupPlaceholder": "Nome da seção",
+      "sectionPinned": "Fixadas",
+      "sectionToday": "Hoje",
+      "sectionYesterday": "Ontem",
+      "sectionLast7Days": "Últimos 7 dias",
+      "sectionLast30Days": "Últimos 30 dias",
+      "sectionOlder": "Anteriores"
+    },
+    "contextTray": {
+      "showLess": "Mostrar menos"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "Pesquisar definições…",
       "empty": "Nenhuma definição correspondente"
+    },
+    "dualColumn": {
+      "name": "Layout em duas colunas",
+      "desc": "Exibe a barra de conversas à direita do chat quando o painel tem pelo menos 820px de largura."
     }
+  },
+  "inlineEdit": {
+    "title": "Edição inline com IA",
+    "closeAria": "Fechar",
+    "selectedLines": "Linhas selecionadas: {count}",
+    "cursorInsertion": "Ponto de inserção do cursor",
+    "modelLabel": "Modelo",
+    "inputPlaceholder": "Descreva alterações ou texto para gerar... (Enter: gerar, Shift+Enter: nova linha)",
+    "cancel": "Cancelar (Esc)",
+    "generate": "Gerar (Enter)",
+    "accept": "Aceitar (Mod+Enter)",
+    "acceptPartial": "Aceitar {accepted}/{total} blocos (Mod+Enter)",
+    "generating": "Gerando diff...",
+    "ready": "Prévia pronta. Pressione Mod+Enter para aceitar.",
+    "error": "Erro: {message}",
+    "hunkLabel": "Alteração #{index}",
+    "hunkKeep": "Manter",
+    "hunkSkip": "Ignorado"
+  },
+  "commands": {
+    "createMocPlaceholder": "Digite o tópico do MOC (ex.: \"Gestão de Projetos\", \"Rust\")",
+    "applyTagsPlaceholder": "Digite as tags para o frontmatter (ex.: #research, #obsidian)",
+    "applyTagsSuccess": "Tags do frontmatter atualizadas ({count})",
+    "applyTagsEmpty": "Nenhuma tag válida informada.",
+    "openNoteFirst": "Abra primeiro uma nota Markdown.",
+    "constitutionInitialized": "Constituição do agente pronta em {folder}/"
   }
 }

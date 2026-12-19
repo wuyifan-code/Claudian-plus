@@ -3,7 +3,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  margin-left: var(--claudian-plus-space-sm);
+  margin-left: var(--claudian-plus-space-xs);
 }
 
 .claudian-plus-external-context-icon-wrapper {

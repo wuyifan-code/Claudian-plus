@@ -58,6 +58,8 @@ export interface ChatTurnRequest {
     maxOutlineEntries?: number;
     maxLinks?: number;
   };
+  /** When true, encoders emit a compact unchanged anchor instead of the full snapshot. */
+  ambientUnchanged?: boolean;
   externalContextPaths?: string[];
   enabledMcpServers?: Set<string>;
   agentSkillContext?: AgentSkillContext;

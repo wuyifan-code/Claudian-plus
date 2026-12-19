@@ -100,6 +100,7 @@ Return ONLY the replacement text for the selection. Do not include markdown code
     const finalOutput = await runner.query(
       {
         systemPrompt,
+        model: request.model,
         abortController: options?.abortController,
         onTextChunk: (accumulated) => {
           if (options?.onChunk) {

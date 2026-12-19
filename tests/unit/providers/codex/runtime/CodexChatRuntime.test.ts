@@ -656,6 +656,27 @@ describe('CodexChatRuntime', () => {
       }
     });
 
+    it('omits <system_context> on subsequent turns of the same Codex thread when global memory is unchanged', async () => {
+      const plugin = createMockPlugin();
+      plugin.getMemoryInjectionText.mockResolvedValue(
+        '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Stable rule\n</global_memory>',
+      );
+      const memRuntime = new CodexChatRuntime(plugin);
+
+      try {
+        await collectChunks(memRuntime.query(createTurn('turn one')));
+        await collectChunks(memRuntime.query(createTurn('turn two')));
+
+        const turnStartCalls = mockTransportRequest.mock.calls.filter(([method]) => method === 'turn/start');
+        expect(turnStartCalls).toHaveLength(2);
+        expect(turnStartCalls[0][1].input[0].text).toContain('<system_context>');
+        expect(turnStartCalls[1][1].input[0].text).not.toContain('<system_context>');
+        expect(turnStartCalls[1][1].input[0].text).toBe('turn two');
+      } finally {
+        memRuntime.cleanup();
+      }
+    });
+
     it('registers the workspace dependency tool when the bundled runtime is available', async () => {
       const workspaceRuntime = createTestWorkspaceRuntime();
       useTestWorkspaceRuntime(workspaceRuntime);

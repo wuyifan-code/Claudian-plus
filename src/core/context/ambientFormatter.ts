@@ -4,6 +4,7 @@ export interface AmbientFormatBudgetOptions {
   maxContentChars?: number;
   maxOutlineEntries?: number;
   maxLinks?: number;
+  unchanged?: boolean;
 }
 
 const DEFAULT_MAX_CONTENT_CHARS = 32_000; // ~8,000 tokens
@@ -29,6 +30,15 @@ export function formatAmbientContextXml(
   const maxLinks = options.maxLinks ?? DEFAULT_MAX_LINKS;
 
   const isCanvas = snapshot.document?.extension === 'canvas' || snapshot.focus?.type === 'canvas_node';
+
+  if (options.unchanged === true) {
+    if (isCanvas) {
+      const canvasPath = snapshot.document?.path ?? 'Active Canvas';
+      return `<${AMBIENT_CONTEXT_TAG}>\n<active_canvas path="${escapeXmlAttr(canvasPath)}" unchanged="true" />\n</${AMBIENT_CONTEXT_TAG}>`;
+    }
+    const docPath = snapshot.document?.path ?? 'Active Document';
+    return `<${AMBIENT_CONTEXT_TAG}>\n<active_document path="${escapeXmlAttr(docPath)}" unchanged="true" />\n</${AMBIENT_CONTEXT_TAG}>`;
+  }
 
   if (isCanvas) {
     return formatCanvasAmbientContext(snapshot, maxContentChars, maxLinks);

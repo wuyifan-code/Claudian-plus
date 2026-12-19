@@ -2,7 +2,7 @@ import { Notice } from 'obsidian';
 
 import { parseClipboardConfig, tryParseClipboardConfig } from '@/core/mcp/McpConfigParser';
 import type { VaultFileAdapter } from '@/core/storage/VaultFileAdapter';
-import { McpStorage } from '@/providers/claude/storage/McpStorage';
+import { cleanupLegacyLoopbackObsidianMcp, McpStorage } from '@/providers/claude/storage/McpStorage';
 
 /** Mock adapter with exposed store for test assertions. */
 type MockAdapter = VaultFileAdapter & { _store: Record<string, string> };
@@ -619,6 +619,84 @@ describe('McpStorage', () => {
       const text = '  \n  ' + JSON.stringify({ command: 'node' }) + '  \n';
       const result = tryParseClipboardConfig(text);
       expect(result).not.toBeNull();
+    });
+  });
+
+  describe('cleanupLegacyLoopbackObsidianMcp', () => {
+    it('removes a legacy loopback SSE obsidian entry while preserving sibling servers and _claudian metadata', async () => {
+      const config = {
+        mcpServers: {
+          obsidian: { url: 'http://127.0.0.1:49152/sse' },
+          github: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'] },
+        },
+        _claudian: {
+          servers: {
+            github: { enabled: true },
+          },
+        },
+      };
+      const adapter = createMockAdapter({
+        '.claude/mcp.json': JSON.stringify(config, null, 2),
+      });
+
+      const cleaned = await cleanupLegacyLoopbackObsidianMcp(adapter);
+
+      expect(cleaned).toBe(true);
+      const saved = JSON.parse(adapter._store['.claude/mcp.json']);
+      expect(saved.mcpServers.obsidian).toBeUndefined();
+      expect(saved.mcpServers.github).toEqual(config.mcpServers.github);
+      expect(saved._claudian).toEqual(config._claudian);
+    });
+
+    it('preserves user-defined obsidian MCP servers and custom URLs', async () => {
+      const commandConfig = {
+        mcpServers: {
+          obsidian: { command: 'npx', args: ['custom-obsidian-mcp'] },
+        },
+      };
+      const adapterA = createMockAdapter({
+        '.claude/mcp.json': JSON.stringify(commandConfig),
+      });
+      expect(await cleanupLegacyLoopbackObsidianMcp(adapterA)).toBe(false);
+      expect(JSON.parse(adapterA._store['.claude/mcp.json'])).toEqual(commandConfig);
+
+      const customUrlConfig = {
+        mcpServers: {
+          obsidian: { type: 'sse', url: 'https://example.com/sse' },
+        },
+      };
+      const adapterB = createMockAdapter({
+        '.claude/mcp.json': JSON.stringify(customUrlConfig),
+      });
+      expect(await cleanupLegacyLoopbackObsidianMcp(adapterB)).toBe(false);
+      expect(JSON.parse(adapterB._store['.claude/mcp.json'])).toEqual(customUrlConfig);
+
+      const withHeadersConfig = {
+        mcpServers: {
+          obsidian: { url: 'http://127.0.0.1:49152/sse', headers: { Authorization: 'Bearer user' } },
+        },
+      };
+      const adapterC = createMockAdapter({
+        '.claude/mcp.json': JSON.stringify(withHeadersConfig),
+      });
+      expect(await cleanupLegacyLoopbackObsidianMcp(adapterC)).toBe(false);
+      expect(JSON.parse(adapterC._store['.claude/mcp.json'])).toEqual(withHeadersConfig);
+    });
+
+    it('leaves malformed JSON untouched without writing or showing Notice', async () => {
+      jest.mocked(Notice).mockClear();
+      const malformed = '{ invalid json';
+      const adapter = createMockAdapter({
+        '.claude/mcp.json': malformed,
+      });
+      const writeSpy = jest.spyOn(adapter, 'write');
+
+      const cleaned = await cleanupLegacyLoopbackObsidianMcp(adapter);
+
+      expect(cleaned).toBe(false);
+      expect(writeSpy).not.toHaveBeenCalled();
+      expect(adapter._store['.claude/mcp.json']).toBe(malformed);
+      expect(Notice).not.toHaveBeenCalled();
     });
   });
 });

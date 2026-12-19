@@ -36,7 +36,10 @@ export function encodeClaudeTurn(
   let prompt = mcpManager.transformMentions(persistedContent);
 
   if (!isCompact && request.ambientContext) {
-    const ambientXml = formatAmbientContextXml(request.ambientContext, request.ambientBudgets);
+    const ambientXml = formatAmbientContextXml(request.ambientContext, {
+      ...request.ambientBudgets,
+      unchanged: request.ambientUnchanged,
+    });
     if (ambientXml) {
       prompt = prompt ? `${prompt}\n\n${ambientXml}` : ambientXml;
     }

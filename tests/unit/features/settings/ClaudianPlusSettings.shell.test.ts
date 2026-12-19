@@ -156,6 +156,16 @@ describe('ClaudianPlusSettingTab Shell', () => {
 
     const searchInput = container.querySelector('.claudian-plus-settings-search-input');
     expect(searchInput).not.toBeNull();
+
+    const navIcons = container.querySelectorAll('.claudian-plus-settings-nav-icon');
+    expect(navIcons).toHaveLength(7);
+    for (const iconWrap of navIcons) {
+      const icon = iconWrap.querySelector('svg');
+      expect(icon).not.toBeNull();
+      expect(icon?.getAttribute('fill')).toBe('none');
+      expect(icon?.getAttribute('stroke')).toBe('currentColor');
+      expect(icon?.getAttribute('viewBox')).toBe('0 0 24 24');
+    }
   });
 
   it('selects category and marks tree item active', () => {

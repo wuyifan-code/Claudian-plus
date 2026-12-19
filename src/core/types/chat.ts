@@ -91,6 +91,10 @@ export interface Conversation {
   resumeAtMessageId?: string;
   /** Whether reading mode (collapsed tools/thinking) is active for this conversation. */
   readingMode?: boolean;
+  /** Whether the conversation is pinned to the top section of the sessions rail. */
+  pinned?: boolean;
+  /** Optional user-defined section/group label in the sessions rail. */
+  group?: string;
 }
 
 /** Lightweight conversation metadata for the history dropdown. */
@@ -108,6 +112,10 @@ export interface ConversationMeta {
   searchText?: string;
   /** Status of AI title generation. */
   titleGenerationStatus?: 'pending' | 'success' | 'failed';
+  /** Whether the conversation is pinned to the top section of the sessions rail. */
+  pinned?: boolean;
+  /** Optional user-defined section/group label in the sessions rail. */
+  group?: string;
 }
 
 /**
@@ -138,6 +146,10 @@ export interface SessionMetadata {
   resumeAtMessageId?: string;
   /** Whether reading mode (collapsed tools/thinking) is active for this conversation. */
   readingMode?: boolean;
+  /** Whether the conversation is pinned to the top section of the sessions rail. */
+  pinned?: boolean;
+  /** Optional user-defined section/group label in the sessions rail. */
+  group?: string;
   /**
    * Generated-UI widget state: blockKey (`messageId:fenceIndex`) -> state
    * name -> JSON-safe value. Private persistence channel; never sent to the

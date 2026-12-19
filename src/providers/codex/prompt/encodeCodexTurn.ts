@@ -44,7 +44,10 @@ export function encodeCodexTurn(request: ChatTurnRequest): PreparedChatTurn {
   }
 
   if (request.ambientContext) {
-    const ambientXml = formatAmbientContextXml(request.ambientContext, request.ambientBudgets);
+    const ambientXml = formatAmbientContextXml(request.ambientContext, {
+      ...request.ambientBudgets,
+      unchanged: request.ambientUnchanged,
+    });
     if (ambientXml) {
       sections.push(`\n\n${ambientXml}`);
     }

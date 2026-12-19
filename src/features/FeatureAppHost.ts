@@ -1,5 +1,4 @@
 import type { AppTabManagerState } from '../core/bootstrap/storage';
-import type { ObsidianMcpServerHandle } from '../core/mcp/ObsidianMcpServer';
 import type { GlobalMemoryStore } from '../core/memory';
 import type { ProviderHost } from '../core/providers/ProviderHost';
 import type { AgentSkillRegistry } from '../core/skills/AgentSkillRegistry';
@@ -30,9 +29,6 @@ export interface FeatureAppHost extends ProviderHost {
 
   /** Get active chat context including current provider, model, and active file. */
   getActiveChatContext?(): { providerId: ProviderId; model: string | null; activeFilePath?: string } | null;
-
-  /** Expose native Obsidian tools via local SSE MCP server for Claude Code. */
-  ensureObsidianMcpServer?(): Promise<ObsidianMcpServerHandle>;
 
   getActiveEnvironmentVariables(providerId?: ProviderId): string;
 

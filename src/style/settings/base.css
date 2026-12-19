@@ -9,15 +9,15 @@
 .claudian-plus-settings-card {
   margin: 0 0 var(--claudian-plus-space-lg);
   padding: 0;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--claudian-plus-radius-md);
-  background: var(--background-secondary);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+  border-radius: var(--claudian-plus-radius-lg);
+  background: var(--background-primary);
   overflow: hidden;
-  box-shadow: var(--claudian-plus-shadow-sm);
+  box-shadow: none;
 }
 
 .claudian-plus-settings-card:hover {
-  border-color: var(--background-modifier-border-hover);
+  border-color: var(--background-modifier-border);
 }
 
 .claudian-plus-settings-card-header {
@@ -25,14 +25,14 @@
   align-items: center;
   gap: var(--claudian-plus-space-sm);
   margin: 0;
-  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg);
-  background: color-mix(in srgb, var(--background-modifier-hover) 35%, var(--background-secondary));
-  border-bottom: 1px solid var(--background-modifier-border);
-  color: var(--text-normal);
+  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg) var(--claudian-plus-space-sm);
+  background: transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+  color: var(--text-muted);
   font-family: var(--font-interface);
-  font-size: var(--claudian-plus-font-body);
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.02em;
 }
 
 /* Setting items inside an explicit .claudian-plus-settings-card are flattened
@@ -144,15 +144,15 @@ body.obsidian-app .claudian-plus-settings .setting-item-heading .setting-item-na
   letter-spacing: -0.01em !important;
 }
 
-/* ── Grouped Setting Items (Kimi Code Card Paradigm) ── */
+/* ── Grouped Setting Items (Light Card Paradigm) ── */
 body.obsidian-app .claudian-plus-settings .setting-item:not(.setting-item-heading),
 .claudian-plus-settings .setting-item:not(.setting-item-heading) {
-  border: 1px solid var(--background-modifier-border) !important;
-  border-radius: var(--claudian-plus-radius-md) !important;
-  background: var(--background-secondary) !important;
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent) !important;
+  border-radius: var(--claudian-plus-radius-lg) !important;
+  background: var(--background-primary) !important;
   margin: 0 0 var(--claudian-plus-space-sm) 0 !important;
   padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg) !important;
-  box-shadow: var(--claudian-plus-shadow-sm) !important;
+  box-shadow: none !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -163,8 +163,8 @@ body.obsidian-app .claudian-plus-settings .setting-item:not(.setting-item-headin
 
 body.obsidian-app .claudian-plus-settings .setting-item:not(.setting-item-heading):hover,
 .claudian-plus-settings .setting-item:not(.setting-item-heading):hover {
-  background: var(--background-modifier-hover) !important;
-  border-color: var(--background-modifier-border-hover) !important;
+  background: color-mix(in srgb, var(--text-normal) 2.5%, var(--background-primary)) !important;
+  border-color: var(--background-modifier-border) !important;
 }
 
 /* Seamless consecutive grouping into a single unified card container with 1px dividers */
@@ -208,12 +208,12 @@ body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-
 body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading):hover,
 .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading):hover {
   border: none !important;
-  background: color-mix(in srgb, var(--background-modifier-hover) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--text-normal) 2.5%, transparent) !important;
 }
 
 body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading) ~ .setting-item:not(.setting-item-heading),
 .claudian-plus-settings .claudian-plus-settings-card .setting-item:not(.setting-item-heading) ~ .setting-item:not(.setting-item-heading) {
-  border-top: 1px solid var(--background-modifier-border) !important;
+  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent) !important;
   border-bottom: none !important;
   border-radius: 0 !important;
   margin: 0 !important;
@@ -239,8 +239,8 @@ body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-
 .claudian-plus-settings .setting-item-info {
   flex: 1 1 auto !important;
   min-width: 0 !important;
-  max-width: calc(100% - 190px) !important;
-  padding-right: var(--claudian-plus-space-lg) !important;
+  max-width: none !important;
+  padding-right: var(--claudian-plus-space-md) !important;
 }
 
 .claudian-plus-settings .setting-item:has(> .setting-item-control:empty) > .setting-item-info {
@@ -290,7 +290,7 @@ body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-
 
 .claudian-plus-settings .setting-item-control {
   flex: 0 0 auto !important;
-  max-width: 45% !important;
+  max-width: 52% !important;
   margin-left: auto !important;
   display: flex !important;
   align-items: center !important;
@@ -298,23 +298,77 @@ body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-
   gap: var(--claudian-plus-space-sm) !important;
 }
 
+/* Stack multiline textarea settings vertically so prompts get full card width */
+body.obsidian-app .claudian-plus-settings .setting-item:not(.setting-item-heading):has(textarea),
+.claudian-plus-settings .setting-item:not(.setting-item-heading):has(textarea) {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: var(--claudian-plus-space-sm) !important;
+}
+
+.claudian-plus-settings .setting-item:has(textarea) > .setting-item-info {
+  padding-right: 0 !important;
+}
+
+.claudian-plus-settings .setting-item:has(textarea) > .setting-item-control {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  justify-content: stretch !important;
+}
+
 /* Controls Refinement (Inputs, Selects, Textareas, Toggles) */
 .claudian-plus-settings select.dropdown,
-.claudian-plus-settings input[type="text"],
+.claudian-plus-settings input[type="text"]:not(.claudian-plus-settings-search-input),
 .claudian-plus-settings input[type="search"],
 .claudian-plus-settings textarea {
+  box-sizing: border-box !important;
   border-radius: var(--claudian-plus-radius-sm) !important;
-  border: 1px solid var(--background-modifier-border) !important;
-  background-color: var(--background-primary) !important;
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 90%, transparent) !important;
+  background-color: var(--background-modifier-form-field) !important;
+  box-shadow: none !important;
   color: var(--text-normal) !important;
   font-size: var(--claudian-plus-font-caption) !important;
   padding: var(--claudian-plus-space-xs) var(--claudian-plus-space-sm) !important;
-  transition: border-color var(--claudian-plus-transition-normal), box-shadow var(--claudian-plus-transition-normal);
+  transition: border-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
+}
+
+.claudian-plus-settings select.dropdown,
+.claudian-plus-settings input[type="text"]:not(.claudian-plus-settings-search-input),
+.claudian-plus-settings input[type="search"] {
+  height: 30px;
+  min-width: min(220px, 100%);
 }
 
 .claudian-plus-settings select.dropdown {
-  min-width: 180px;
   padding-inline-end: var(--claudian-plus-space-2xl) !important;
+}
+
+.claudian-plus-settings .setting-item textarea {
+  width: 100% !important;
+  min-height: 92px;
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md) !important;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+@container (max-width: 560px) {
+  body.obsidian-app .claudian-plus-settings .setting-item:not(.setting-item-heading),
+  .claudian-plus-settings .setting-item:not(.setting-item-heading) {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: var(--claudian-plus-space-sm) !important;
+  }
+
+  .claudian-plus-settings .setting-item-info {
+    padding-right: 0 !important;
+  }
+
+  .claudian-plus-settings .setting-item-control {
+    max-width: none !important;
+    margin-left: 0 !important;
+    justify-content: flex-start !important;
+  }
 }
 
 .claudian-plus-settings select.dropdown:focus,
@@ -391,24 +445,27 @@ body.obsidian-app .claudian-plus-settings .claudian-plus-settings-card .setting-
 
 /* Unified icon action buttons for settings */
 .claudian-plus-settings-action-btn {
+  appearance: none;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
-  border-radius: var(--claudian-plus-radius-md);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   color: var(--text-muted);
-  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
+  transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast);
 }
 
 .claudian-plus-settings-action-btn:hover {
-  background: var(--interactive-accent);
+  background: var(--interactive-accent) !important;
   color: var(--claudian-plus-text-on-accent);
-  border-color: var(--interactive-accent);
+  border-color: var(--interactive-accent) !important;
+  box-shadow: none !important;
 }
 
 .claudian-plus-settings-action-btn svg {

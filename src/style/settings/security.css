@@ -5,39 +5,55 @@
 }
 
 .claudian-plus-security-notice {
-  margin-top: var(--claudian-plus-space-sm);
-  margin-bottom: var(--claudian-plus-space-lg);
-  padding: var(--claudian-plus-space-md);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-left: 3px solid var(--interactive-accent);
-  border-radius: var(--claudian-plus-radius-sm);
+  margin: 0;
+  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg);
+  background: color-mix(in srgb, var(--text-normal) 2.5%, transparent);
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+  border-radius: 0;
   font-size: var(--claudian-plus-font-caption);
-  line-height: 1.5;
-  color: var(--text-normal);
+  line-height: 1.55;
+  color: var(--text-muted);
 }
 
 .claudian-plus-security-notice strong {
-  color: var(--text-accent);
+  color: var(--text-normal);
+  font-weight: 600;
   display: block;
-  margin-bottom: var(--claudian-plus-space-xs);
+  margin-bottom: var(--claudian-plus-space-2xs);
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-security-card .setting-item.setting-item-heading,
+.claudian-plus-settings .claudian-plus-security-card .setting-item.setting-item-heading {
+  padding: var(--claudian-plus-space-md) var(--claudian-plus-space-lg) var(--claudian-plus-space-xs) !important;
+  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent) !important;
+}
+
+.claudian-approved-container {
+  padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-lg) var(--claudian-plus-space-lg);
+}
+
+body.obsidian-app .claudian-plus-settings .claudian-plus-security-card .claudian-approved-container .setting-item,
+.claudian-plus-settings .claudian-plus-security-card .claudian-approved-container .setting-item {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 0 !important;
 }
 
 .claudian-approved-empty {
-  padding: var(--claudian-plus-space-xl) var(--claudian-plus-space-lg);
+  padding: var(--claudian-plus-space-lg);
   text-align: center;
   color: var(--text-muted);
-  background: var(--background-secondary);
-  border: 1px dashed var(--background-modifier-border);
+  background: color-mix(in srgb, var(--text-normal) 2.5%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
   border-radius: var(--claudian-plus-radius-md);
   font-size: var(--claudian-plus-font-caption);
   line-height: 1.5;
-  margin-bottom: var(--claudian-plus-space-lg);
+  margin: 0;
 }
 
 .claudian-approved-list {
-  margin-top: var(--claudian-plus-space-sm);
-  margin-bottom: var(--claudian-plus-space-lg);
+  margin: 0 0 var(--claudian-plus-space-md);
   display: flex;
   flex-direction: column;
   gap: var(--claudian-plus-space-sm);
@@ -48,14 +64,15 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
   border-radius: var(--claudian-plus-radius-sm);
-  transition: border-color var(--claudian-plus-transition-fast);
+  transition: border-color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast);
 }
 
 .claudian-approved-item:hover {
-  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--text-normal) 2.5%, var(--background-primary));
+  border-color: var(--background-modifier-border);
 }
 
 .claudian-approved-item-info {

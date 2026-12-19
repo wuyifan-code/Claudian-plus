@@ -1,6 +1,7 @@
 export interface SystemPromptSettings {
   mediaFolder?: string;
   customPrompt?: string;
+  constitutionBlock?: string | null;
   vaultPath?: string;
   userName?: string;
 }
@@ -25,15 +26,37 @@ function getPathRules(vaultPath?: string): string {
 **External context paths**: When external directories are selected, use absolute paths to access files there. These directories are explicitly granted for the current session.`;
 }
 
+function formatUserContextSection(userName?: string): string | null {
+  const trimmedUserName = userName?.trim();
+  if (!trimmedUserName) {
+    return null;
+  }
+  return `## User Context\n\nYou are collaborating with **${trimmedUserName}**. If \`<global_memory>\` or \`<agent_constitution>\` specifies a different name or preferred form of address, follow the memory file.`;
+}
+
+export function buildUserPreferencesAppendix(settings: {
+  userName?: string;
+  customPrompt?: string;
+}): string | null {
+  const sections: string[] = [];
+  const userContext = formatUserContextSection(settings.userName);
+  if (userContext) {
+    sections.push(userContext);
+  }
+  const trimmedCustomPrompt = settings.customPrompt?.trim();
+  if (trimmedCustomPrompt) {
+    sections.push(`## Custom Instructions\n\n${trimmedCustomPrompt}`);
+  }
+  return sections.length > 0 ? sections.join('\n\n') : null;
+}
+
 function getBaseSystemPrompt(
   vaultPath?: string,
   userName?: string,
 ): string {
   const vaultInfo = vaultPath ? `\n\nVault absolute path: ${vaultPath}` : '';
-  const trimmedUserName = userName?.trim();
-  const userContext = trimmedUserName
-    ? `## User Context\n\nYou are collaborating with **${trimmedUserName}**.\n\n`
-    : '';
+  const userContextSection = formatUserContextSection(userName);
+  const userContext = userContextSection ? `${userContextSection}\n\n` : '';
   const pathRules = getPathRules(vaultPath);
 
   return `${userContext}## Time Context
@@ -183,6 +206,10 @@ export function buildSystemPrompt(
 
   prompt += getAppendixSections(options.appendices);
 
+  if (settings.constitutionBlock?.trim()) {
+    prompt += `\n\n${settings.constitutionBlock.trim()}`;
+  }
+
   if (settings.customPrompt?.trim()) {
     prompt += `\n\n## Custom Instructions\n\n${settings.customPrompt.trim()}`;
   }
@@ -205,6 +232,11 @@ export function computeSystemPromptKey(
     settings.vaultPath || '',
     (settings.userName || '').trim(),
   ];
+
+  const constitution = settings.constitutionBlock?.trim();
+  if (constitution) {
+    parts.push(constitution);
+  }
 
   if (appendixKey) {
     parts.push(appendixKey);

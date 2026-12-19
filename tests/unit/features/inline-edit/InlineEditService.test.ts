@@ -104,5 +104,26 @@ describe('InlineEditService', () => {
         })
       );
     });
+
+    it('forwards selected model override to the auxiliary query runner', async () => {
+      mockRunner.query.mockResolvedValue('updated');
+
+      await service.generateEdit({
+        instruction: 'polish wording',
+        model: 'claude-sonnet-4-5',
+        context: {
+          notePath: 'test.md',
+          mode: 'selection',
+          selectedText: 'draft',
+        },
+      });
+
+      expect(mockRunner.query).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: 'claude-sonnet-4-5',
+        }),
+        expect.any(String),
+      );
+    });
   });
 });

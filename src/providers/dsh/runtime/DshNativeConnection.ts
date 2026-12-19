@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { buildUserPreferencesAppendix } from '../../../core/prompt/mainAgent';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { getHostnameKey, parseEnvironmentVariables } from '../../../utils/env';
 import { getVaultPath } from '../../../utils/path';
@@ -44,7 +45,16 @@ export async function createNativeDshConnection(plugin: ProviderHost, signal?: A
   const configuredPath = (settings.cliPathsByHost[getHostnameKey()] ?? settings.cliPath).trim();
   if (signal?.aborted) throw new Error('DeepSeek Harness startup cancelled.');
   const target = await resolveDshLaunchTarget({ configuredPath, env, home });
-  const artifacts = await prepareDshLaunch(target.cmdlineModule, { inheritedOverlay: target.inheritedOverlay });
+  const userPreferencesBlock = buildUserPreferencesAppendix({
+    userName: typeof plugin.settings.userName === 'string' ? plugin.settings.userName : undefined,
+    customPrompt: typeof plugin.settings.systemPrompt === 'string' ? plugin.settings.systemPrompt : undefined,
+  });
+  const constitutionBlock = await (plugin.getConstitutionInjectionText?.() ?? Promise.resolve(null));
+  const artifacts = await prepareDshLaunch(target.cmdlineModule, {
+    inheritedOverlay: target.inheritedOverlay,
+    userPreferencesBlock,
+    constitutionBlock,
+  });
   const runner = new DshSubprocess({
     command: target.command,
     args: buildDshLaunchArgs(target, artifacts.patchPaths),

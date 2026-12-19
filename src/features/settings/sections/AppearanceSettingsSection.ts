@@ -146,6 +146,31 @@ export function renderAppearanceSettingsCategory(
     targetEl: outlineSetting.settingEl,
   });
 
+  // Dual-column layout
+  const dualColumnSetting = new Setting(card)
+    .setName(t('settings.dualColumn.name'))
+    .setDesc(t('settings.dualColumn.desc'))
+    .addToggle((toggle) =>
+      toggle
+        .setValue(ctx.plugin.settings.dualColumnEnabled !== false)
+        .onChange(async (value) => {
+          await ctx.plugin.mutateSettings((settings) => {
+            settings.dualColumnEnabled = value;
+          });
+          for (const view of ctx.plugin.getAllViews()) {
+            view.refreshDualColumnLayout?.();
+          }
+        })
+    );
+  ctx.registerSearchEntry({
+    categoryId: 'appearance',
+    categoryLabel: 'Appearance',
+    settingKey: 'dual-column',
+    name: t('settings.dualColumn.name'),
+    desc: t('settings.dualColumn.desc'),
+    targetEl: dualColumnSetting.settingEl,
+  });
+
   // Welcome Animation
   const animSetting = new Setting(card)
     .setName(t('settings.welcomeAnimation.name'))

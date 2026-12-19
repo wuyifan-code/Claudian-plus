@@ -1,19 +1,24 @@
 /* Model selector */
 .claudian-plus-model-selector {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
 }
 
 .claudian-plus-model-btn {
   display: inline-flex;
   align-items: center;
+  box-sizing: border-box;
   gap: var(--claudian-plus-space-xs);
-  height: 24px;
-  padding: 0 var(--claudian-plus-space-sm);
+  height: 26px;
+  line-height: 1;
+  padding: 0 var(--claudian-plus-space-xs);
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
-  color: var(--text-muted);
+  color: var(--text-normal);
   font-family: var(--claudian-plus-font-sans);
-  font-size: var(--claudian-plus-font-2xs);
+  font-size: var(--claudian-plus-font-caption);
   font-weight: 500;
   transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast), border-color var(--claudian-plus-transition-fast);
   user-select: none;
@@ -39,8 +44,15 @@
   align-items: center;
 }
 
+.claudian-plus-model-btn-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
 .claudian-plus-model-label {
   font-weight: 500;
+  line-height: 1;
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -51,8 +63,13 @@
   display: flex;
   align-items: center;
   font-size: var(--claudian-plus-font-micro);
+  line-height: 1;
   opacity: 0.7;
   transition: transform var(--claudian-plus-transition-fast);
+}
+
+.claudian-plus-model-chevron svg {
+  display: block;
 }
 
 .claudian-plus-model-selector.is-open .claudian-plus-model-chevron {
@@ -264,4 +281,10 @@
 .claudian-plus-model-badge--default {
   background-color: var(--background-secondary);
   color: var(--text-faint);
+}
+
+@container (max-width: 419px) {
+  .claudian-plus-model-label {
+    max-width: 108px;
+  }
 }

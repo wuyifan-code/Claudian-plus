@@ -84,7 +84,31 @@
   margin-inline-start: auto;
   padding: var(--claudian-plus-space-sm) var(--claudian-plus-space-md);
   border-radius: var(--claudian-plus-radius-md);
-  background: var(--claudian-plus-surface-secondary);
+  background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+}
+
+/* Keep list markers and text clear of pane edges and dividers in wide dual-column mode,
+   and align the user bubble's trailing edge with the centered assistant column. */
+@container claudian-plus-chat (min-width: 820px) {
+  .claudian-plus-dual-column .claudian-plus-chat-main .claudian-plus-messages {
+    padding-inline-start: calc(var(--claudian-plus-messages-pad-start, 0px) + var(--claudian-plus-space-xl));
+    padding-inline-end: calc(var(--claudian-plus-messages-pad-end, 0px) + var(--claudian-plus-space-xl));
+  }
+
+  .claudian-plus-dual-column .claudian-plus-chat-main .claudian-plus-messages-wrapper.claudian-plus-has-nav-sidebar .claudian-plus-messages {
+    padding-inline-start: calc(var(--claudian-plus-messages-pad-start, 0px) + 48px);
+    padding-inline-end: calc(var(--claudian-plus-messages-pad-end, 0px) + var(--claudian-plus-space-xl));
+  }
+
+  .claudian-plus-dual-column .claudian-plus-chat-main .claudian-plus-messages-wrapper.claudian-plus-has-nav-sidebar.claudian-plus-nav-outline-right
+    .claudian-plus-messages {
+    padding-inline-start: calc(var(--claudian-plus-messages-pad-start, 0px) + var(--claudian-plus-space-xl));
+    padding-inline-end: calc(var(--claudian-plus-messages-pad-end, 0px) + 48px);
+  }
+
+  .claudian-plus-dual-column .claudian-plus-message-user {
+    margin-inline-end: max(0px, calc((100% - 760px) / 2));
+  }
 }
 
 /* Text selection in user messages - visible highlight */
@@ -121,39 +145,7 @@
   margin: 0;
 }
 
-.claudian-plus-text-copy-btn {
-  position: absolute;
-  bottom: 0;
-  inset-inline-end: 0;
-  border: none;
-  color: var(--text-faint);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--claudian-plus-transition-fast), color var(--claudian-plus-transition-fast);
-  z-index: var(--claudian-plus-z-raised);
-  display: flex;
-  align-items: center;
-  gap: var(--claudian-plus-space-xs);
-}
-
-.claudian-plus-text-copy-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
-.claudian-plus-text-block:hover .claudian-plus-text-copy-btn {
-  opacity: 1;
-}
-
-.claudian-plus-text-copy-btn:hover {
-  color: var(--text-normal);
-}
-
-.claudian-plus-text-copy-btn.copied {
-  color: var(--text-accent);
-  font-size: var(--claudian-plus-font-2xs);
-  font-family: var(--font-monospace);
-}
+/* Copy button styling lives alongside the shared row in actionable-response.css. */
 
 .claudian-plus-text-block+.claudian-plus-tool-call {
   margin-top: var(--claudian-plus-space-sm);

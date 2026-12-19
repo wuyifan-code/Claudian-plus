@@ -4451,5 +4451,44 @@ describe('ClaudeChatRuntime', () => {
       await collectChunks(service.query(service.prepareTurn({ text: '/compact' })));
       expect((mockPlugin.getMemoryInjectionText as jest.Mock).mock.calls.length).toBe(callsBeforeCompact);
     });
+
+    it('omits <system_context> on subsequent persistent turns when global memory is unchanged', async () => {
+      sdkMock.setMockMessages([
+        { type: 'system', subtype: 'init', session_id: 'mem-dedupe-session' },
+        { type: 'assistant', message: { content: [{ type: 'text', text: 'Reply' }] } },
+      ]);
+
+      let messageChannel!: MessageChannel;
+      const startSpy = jest.spyOn(service as any, 'startPersistentQuery');
+      startSpy.mockImplementation(async (...args: unknown[]) => {
+        const [vaultPath, cliPath] = args as [string, string];
+        messageChannel = new MessageChannel();
+        (service as any).messageChannel = messageChannel;
+        (service as any).persistentQuery = sdkMock.query({
+          prompt: messageChannel,
+          options: { cwd: vaultPath, pathToClaudeCodeExecutable: cliPath } as any,
+        });
+        (service as any).currentConfig = await (service as any).buildPersistentQueryConfig(vaultPath, cliPath, []);
+        (service as any).startResponseConsumer();
+      });
+
+      await service.ensureReady();
+      const enqueueSpy = jest.spyOn(messageChannel, 'enqueue');
+
+      (mockPlugin.getMemoryInjectionText as jest.Mock).mockResolvedValue(
+        '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Same rule\n</global_memory>',
+      );
+
+      await collectChunks(service.query(service.prepareTurn({ text: 'Turn 1' })));
+      await collectChunks(service.query(service.prepareTurn({ text: 'Turn 2' })));
+
+      expect(enqueueSpy).toHaveBeenCalledTimes(2);
+      const firstContent = String((enqueueSpy.mock.calls[0][0] as any).message.content);
+      const secondContent = String((enqueueSpy.mock.calls[1][0] as any).message.content);
+      expect(firstContent).toContain('<system_context>');
+      expect(firstContent).toContain('Same rule');
+      expect(secondContent).not.toContain('<system_context>');
+      expect(secondContent).toBe('Turn 2');
+    });
   });
 });

@@ -124,4 +124,5 @@ export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> =
   supportsSharedAgentSkills: false,
   supportsTurnSteer: false,
   reasoningControl: 'effort',
+  constitutionDelivery: 'first-turn',
 });

@@ -1,4 +1,5 @@
-/* Interrupt / Stop Generation Button */
+/* Send & Interrupt / Stop Generation Buttons */
+.claudian-plus-send-btn-wrapper,
 .claudian-plus-interrupt-btn-wrapper {
   margin-left: auto;
   display: inline-flex;
@@ -8,38 +9,113 @@
   flex-shrink: 0;
 }
 
+.claudian-plus-permission-toggle:not(.claudian-plus-hidden) ~ .claudian-plus-send-btn-wrapper,
+.claudian-plus-mode-selector:not(.claudian-plus-hidden) ~ .claudian-plus-send-btn-wrapper,
+.claudian-plus-permission-toggle:not(.claudian-plus-hidden) ~ .claudian-plus-interrupt-btn-wrapper,
+.claudian-plus-mode-selector:not(.claudian-plus-hidden) ~ .claudian-plus-interrupt-btn-wrapper {
+  margin-left: var(--claudian-plus-space-xs);
+}
+
+.claudian-plus-send-btn-wrapper.claudian-plus-hidden,
 .claudian-plus-interrupt-btn-wrapper.claudian-plus-hidden {
   display: none !important;
 }
 
-.claudian-plus-interrupt-btn {
+.claudian-plus-send-btn-wrapper button.claudian-plus-send-btn {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
   padding: 0;
+  margin: 0;
   border-radius: var(--claudian-plus-radius-full);
-  cursor: pointer;
-  background: var(--claudian-plus-stop-btn-bg);
-  color: var(--claudian-plus-stop-btn-fg);
-  border: none;
-  box-shadow: var(--claudian-plus-shadow-sm);
-  transition: transform var(--claudian-plus-transition-fast), opacity var(--claudian-plus-transition-fast), box-shadow var(--claudian-plus-transition-fast);
+  border: 1px solid var(--background-modifier-border) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-faint);
+  cursor: default;
+  opacity: 0.72;
+  transition:
+    background var(--claudian-plus-transition-fast),
+    border-color var(--claudian-plus-transition-fast),
+    color var(--claudian-plus-transition-fast),
+    opacity var(--claudian-plus-transition-fast),
+    transform var(--claudian-plus-transition-fast);
   user-select: none;
 }
 
-.claudian-plus-interrupt-btn:hover {
-  opacity: 0.9;
-  transform: scale(1.06);
-  box-shadow: var(--claudian-plus-shadow-md);
+.claudian-plus-send-btn-wrapper button.claudian-plus-send-btn.is-ready {
+  border-color: var(--interactive-accent) !important;
+  background: var(--interactive-accent) !important;
+  color: var(--text-on-accent);
+  cursor: pointer;
+  opacity: 1;
+  box-shadow: none !important;
 }
 
-.claudian-plus-interrupt-btn:active {
+.claudian-plus-send-btn-wrapper button.claudian-plus-send-btn.is-ready:hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent)) !important;
+  border-color: var(--interactive-accent-hover, var(--interactive-accent)) !important;
+  transform: scale(1.06);
+  box-shadow: var(--claudian-plus-shadow-sm) !important;
+}
+
+.claudian-plus-send-btn-wrapper button.claudian-plus-send-btn.is-ready:active {
   transform: scale(0.94);
-  opacity: 0.8;
+}
+
+.claudian-plus-send-btn-wrapper button.claudian-plus-send-btn:focus-visible,
+.claudian-plus-interrupt-btn-wrapper button.claudian-plus-interrupt-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.claudian-plus-send-icon {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+  transform: translate(-0.5px, 0.5px);
+}
+
+.claudian-plus-interrupt-btn-wrapper button.claudian-plus-interrupt-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  margin: 0;
+  border-radius: var(--claudian-plus-radius-full);
+  cursor: pointer;
+  background: transparent !important;
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border) !important;
+  box-shadow: none !important;
+  transition:
+    background var(--claudian-plus-transition-fast),
+    border-color var(--claudian-plus-transition-fast),
+    color var(--claudian-plus-transition-fast),
+    transform var(--claudian-plus-transition-fast);
+  user-select: none;
+}
+
+.claudian-plus-interrupt-btn-wrapper button.claudian-plus-interrupt-btn:hover {
+  background: rgba(var(--claudian-plus-error-rgb), 0.12) !important;
+  border-color: rgba(var(--claudian-plus-error-rgb), 0.45) !important;
+  color: var(--claudian-plus-error);
+  transform: scale(1.06);
+  box-shadow: none !important;
+}
+
+.claudian-plus-interrupt-btn-wrapper button.claudian-plus-interrupt-btn:active {
+  transform: scale(0.94);
 }
 
 .claudian-plus-interrupt-icon {

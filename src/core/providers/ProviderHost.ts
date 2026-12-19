@@ -54,6 +54,9 @@ export interface ProviderHost {
   /** Get the global memory instruction and snapshot for this turn, or null if disabled. */
   getMemoryInjectionText?(): Promise<string | null>;
 
+  /** Get the vault-native three-file constitution (`Agent/SOUL.md`, `RULES.md`, `MEMORY.md`) block. */
+  getConstitutionInjectionText?(): Promise<string | null>;
+
   /** Start the loopback native Obsidian bridge for external providers, when available. */
   ensureObsidianToolBridge?(): Promise<ObsidianToolBridgeHandle>;
 

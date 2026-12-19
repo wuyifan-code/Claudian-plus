@@ -1,6 +1,8 @@
 import { setIcon, Setting, type ToggleComponent } from 'obsidian';
 
+import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { t } from '../../i18n/i18n';
+import { createProviderIconSvg } from '../icons';
 import type { CliInstallationInfo } from './cliInstallationInspector';
 import {
   type ProviderCliPathSettingHandle,
@@ -61,6 +63,30 @@ function formatStatusLabel(info: CliInstallationInfo): string {
     ? t('settings.cliInstallation.custom')
     : t('settings.cliInstallation.auto');
   return info.detail ? `${base} · ${info.detail}` : base;
+}
+
+function renderProviderBrandIcon(
+  iconWrap: HTMLElement,
+  providerId: string,
+  fallbackIcon: string,
+): void {
+  try {
+    const icon = ProviderRegistry.getChatUIConfig(providerId).getProviderIcon?.();
+    if (icon && typeof iconWrap.createSvg === 'function') {
+      createProviderIconSvg(icon, {
+        dataProvider: providerId,
+        height: 18,
+        parent: iconWrap,
+        width: 18,
+      });
+      return;
+    }
+  } catch {
+    // Unregistered provider IDs (e.g. isolated unit tests) fall back to Lucide.
+  }
+  if (typeof setIcon === 'function') {
+    setIcon(iconWrap, fallbackIcon);
+  }
 }
 
 /**
@@ -129,9 +155,7 @@ export function renderCliInstallationCard(
     cls: 'claudian-plus-cli-installation-icon',
     attr: { 'aria-hidden': 'true' },
   });
-  if (typeof setIcon === 'function') {
-    setIcon(iconWrap, options.icon ?? 'terminal');
-  }
+  renderProviderBrandIcon(iconWrap, providerId, options.icon ?? 'terminal');
   const statusDot = iconWrap.createSpan({ cls: 'claudian-plus-cli-installation-dot' });
   statusDot.setAttribute?.('data-state', 'checking');
 

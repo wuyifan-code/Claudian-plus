@@ -56,50 +56,74 @@
 }
 
 .claudian-plus-text-actions-bar {
-  position: absolute;
-  bottom: 2px;
-  inset-inline-end: 4px;
   display: flex;
   align-items: center;
   gap: var(--claudian-plus-space-2xs);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--claudian-plus-radius-md);
-  padding: var(--claudian-plus-space-2xs) var(--claudian-plus-space-xs);
+  margin-top: var(--claudian-plus-space-xs);
+  min-height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--claudian-plus-transition-fast), transform var(--claudian-plus-transition-fast);
-  transform: translateY(2px);
-  z-index: var(--claudian-plus-z-sticky);
-  box-shadow: var(--claudian-plus-shadow-sm);
+  transition: opacity var(--claudian-plus-transition-fast);
 }
 
-.claudian-plus-text-block:hover .claudian-plus-text-actions-bar {
+.claudian-plus-text-block:hover .claudian-plus-text-actions-bar,
+.claudian-plus-text-block:focus-within .claudian-plus-text-actions-bar,
+.claudian-plus-text-actions-bar:has(.copied) {
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(0);
 }
 
-.claudian-plus-action-btn {
+.claudian-plus-text-actions-bar button.claudian-plus-action-btn,
+.claudian-plus-text-actions-bar button.claudian-plus-text-copy-btn {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  gap: var(--claudian-plus-space-2xs);
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none !important;
   border-radius: var(--claudian-plus-radius-sm);
-  color: var(--text-muted);
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-faint);
   cursor: pointer;
   transition: color var(--claudian-plus-transition-fast), background-color var(--claudian-plus-transition-fast);
 }
 
-.claudian-plus-action-btn:hover {
+.claudian-plus-text-actions-bar button.claudian-plus-action-btn:hover,
+.claudian-plus-text-actions-bar button.claudian-plus-text-copy-btn:hover {
   color: var(--text-normal);
-  background-color: var(--background-modifier-hover);
+  background: var(--background-modifier-hover) !important;
+  box-shadow: none !important;
 }
 
-.claudian-plus-action-btn svg {
+.claudian-plus-text-actions-bar button.claudian-plus-action-btn:focus-visible,
+.claudian-plus-text-actions-bar button.claudian-plus-text-copy-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.claudian-plus-text-actions-bar button.claudian-plus-action-btn svg,
+.claudian-plus-text-actions-bar button.claudian-plus-text-copy-btn svg {
   width: 14px;
   height: 14px;
+}
+
+.claudian-plus-text-actions-bar button.claudian-plus-text-copy-btn.copied {
+  width: auto;
+  padding: 0 var(--claudian-plus-space-xs);
+  color: var(--text-accent);
+  font-size: var(--claudian-plus-font-2xs);
+  font-family: var(--font-monospace);
 }
 
 /* Diff Review Modal */

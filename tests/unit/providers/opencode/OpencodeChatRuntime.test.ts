@@ -1267,4 +1267,46 @@ describe('OpencodeChatRuntime', () => {
     expect(firstText).toContain('Memory v1');
     expect(secondText).toContain('Memory v2');
   });
+
+  it('omits unchanged memory and response format appendices on subsequent turns of the same OpenCode session', async () => {
+    const getMemoryInjectionText = jest.fn().mockResolvedValue(
+      '<global_memory path="~/.claudian-plus/MEMORY.md">\n- Stable rule\n</global_memory>',
+    );
+    const getResponseFormatInjectionText = jest.fn().mockResolvedValue(
+      '## Response form\nUse claudian-ui when helpful.',
+    );
+    const plugin = createMockPlugin({
+      getMemoryInjectionText,
+      getResponseFormatInjectionText,
+      settings: {
+        providerConfigs: {
+          opencode: { enabled: true },
+        },
+      },
+    });
+    const runtime = new OpencodeChatRuntime(plugin);
+    const promptSpy = jest.fn().mockResolvedValue({ userMessageId: 'u-oc-2' });
+    jest.spyOn(runtime, 'ensureReady').mockResolvedValue(true);
+    jest.spyOn(runtime as any, 'applySelectedMode').mockResolvedValue(undefined);
+    jest.spyOn(runtime as any, 'applySelectedModel').mockResolvedValue(undefined);
+    jest.spyOn(runtime as any, 'applySelectedEffort').mockResolvedValue(undefined);
+    (runtime as any).ready = true;
+    (runtime as any).sessionId = 'opencode-session-dedupe';
+    (runtime as any).connection = { prompt: promptSpy };
+
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'Turn 1' }))) {
+      void chunk;
+    }
+    for await (const chunk of runtime.query(runtime.prepareTurn({ text: 'Turn 2' }))) {
+      void chunk;
+    }
+
+    expect(promptSpy).toHaveBeenCalledTimes(2);
+    const firstText = promptSpy.mock.calls[0][0].prompt.map((b: any) => b.text ?? '').join('\n');
+    const secondText = promptSpy.mock.calls[1][0].prompt.map((b: any) => b.text ?? '').join('\n');
+    expect(firstText).toContain('<system_context>');
+    expect(firstText).toContain('Stable rule');
+    expect(secondText).not.toContain('<system_context>');
+    expect(secondText).toBe('Turn 2');
+  });
 });

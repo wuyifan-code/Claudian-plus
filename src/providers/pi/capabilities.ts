@@ -14,4 +14,5 @@ export const PI_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object.f
   supportsSharedAgentSkills: true,
   supportsTurnSteer: true,
   reasoningControl: 'effort',
+  constitutionDelivery: 'system-prompt',
 });

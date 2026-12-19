@@ -66,6 +66,12 @@
       "label": "중지",
       "tooltip": "생성 중지 (Esc)"
     },
+    "welcomeHint": "@로 노트 참조, /로 명령 실행, Enter로 전송",
+    "input": {
+      "placeholder": "오늘 무엇을 도와드릴까요?",
+      "send": "메시지 보내기",
+      "sendTooltip": "메시지 보내기 (Enter)"
+    },
     "rewind": {
       "confirmMessage": "이 시점으로 되감으시겠습니까? 이 메시지 이후의 파일 변경 사항이 되돌려집니다. 수동으로 또는 bash를 통해 편집된 파일에는 영향을 미치지 않습니다.",
       "confirmMessageConversationOnly": "대화를 이 시점으로 되감으시겠습니까? 파일 변경 사항은 유지됩니다.",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "세션 옵션",
+      "sessionConfigTitle": "세션 구성",
+      "sessionConfigActive": "{count}개 활성",
+      "reasoning": "추론 수준",
+      "mode": "모드",
+      "serviceTier": "서비스 등급",
+      "externalDirs": "외부 폴더",
+      "mcpServers": "MCP 서버",
+      "contextWindow": "컨텍스트 창"
+    },
+    "welcome": {
+      "morning": "좋은 아침입니다, {vault}",
+      "afternoon": "안녕하세요, {vault}",
+      "evening": "좋은 저녁입니다, {vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "세션 검색...",
+      "empty": "아직 채팅 세션이 없습니다",
+      "noMatches": "일치하는 세션이 없습니다",
+      "startFirst": "새 채팅 시작",
+      "openInNewTab": "새 탭에서 열기",
+      "openInCurrentTab": "현재 탭에서 열기",
+      "rename": "이름 바꾸기",
+      "renameSession": "세션 이름 바꾸기",
+      "delete": "삭제",
+      "deleteSession": "세션 삭제",
+      "untitled": "제목 없음",
+      "pin": "고정",
+      "unpin": "고정 해제",
+      "moveToGroup": "섹션으로 이동",
+      "newGroup": "새 섹션…",
+      "removeFromGroup": "섹션에서 제거",
+      "groupPlaceholder": "섹션 이름",
+      "sectionPinned": "고정됨",
+      "sectionToday": "오늘",
+      "sectionYesterday": "어제",
+      "sectionLast7Days": "최근 7일",
+      "sectionLast30Days": "최근 30일",
+      "sectionOlder": "이전"
+    },
+    "contextTray": {
+      "showLess": "접기"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "설정 검색…",
       "empty": "일치하는 설정이 없습니다"
+    },
+    "dualColumn": {
+      "name": "2열 레이아웃",
+      "desc": "패널 너비가 820px 이상일 때 오른쪽에 대화 목록 레일을 나란히 표시합니다."
     }
+  },
+  "inlineEdit": {
+    "title": "AI 인라인 편집",
+    "closeAria": "닫기",
+    "selectedLines": "선택한 줄: {count}",
+    "cursorInsertion": "커서 삽입 위치",
+    "modelLabel": "모델",
+    "inputPlaceholder": "원하는 수정이나 생성 내용을 입력하세요... (Enter: 생성, Shift+Enter: 줄바꿈)",
+    "cancel": "취소 (Esc)",
+    "generate": "생성 (Enter)",
+    "accept": "적용 (Mod+Enter)",
+    "acceptPartial": "{accepted}/{total}개 변경 적용 (Mod+Enter)",
+    "generating": "변경 사항 생성 중...",
+    "ready": "변경 미리보기가 준비되었습니다. Mod+Enter로 적용하세요.",
+    "error": "오류: {message}",
+    "hunkLabel": "변경 #{index}",
+    "hunkKeep": "적용",
+    "hunkSkip": "건너뜀"
+  },
+  "commands": {
+    "createMocPlaceholder": "MOC를 생성할 주제를 입력하세요 (예: \"프로젝트 관리\", \"Rust\")",
+    "applyTagsPlaceholder": "Frontmatter에 추가할 태그를 입력하세요 (예: #research, #obsidian)",
+    "applyTagsSuccess": "Frontmatter 태그가 업데이트되었습니다 ({count}개)",
+    "applyTagsEmpty": "유효한 태그가 없습니다.",
+    "openNoteFirst": "먼저 Markdown 노트를 여세요.",
+    "constitutionInitialized": "{folder}/에 Agent 헌법 파일이 준비되었습니다"
   }
 }

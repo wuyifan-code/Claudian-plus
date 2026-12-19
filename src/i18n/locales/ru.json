@@ -66,6 +66,12 @@
       "label": "Стоп",
       "tooltip": "Остановить генерацию (Esc)"
     },
+    "welcomeHint": "@ для ссылки на заметку, / для команд, Enter для отправки",
+    "input": {
+      "placeholder": "Чем я могу помочь вам сегодня?",
+      "send": "Отправить сообщение",
+      "sendTooltip": "Отправить сообщение (Enter)"
+    },
     "rewind": {
       "confirmMessage": "Откатить до этой точки? Изменения файлов после этого сообщения будут отменены. Откат не затрагивает файлы, отредактированные вручную или через bash.",
       "confirmMessageConversationOnly": "Откатить разговор до этой точки? Изменения файлов будут сохранены.",
@@ -174,6 +180,50 @@
         "fullConfirm": "Full access lets the agent run commands and change files without asking. Only use it when you trust the current task.",
         "fullConfirmAccept": "Enable full access"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "Параметры сессии",
+      "sessionConfigTitle": "Конфигурация сессии",
+      "sessionConfigActive": "Активно: {count}",
+      "reasoning": "Глубина рассуждений",
+      "mode": "Режим",
+      "serviceTier": "Уровень сервиса",
+      "externalDirs": "Внешние папки",
+      "mcpServers": "Серверы MCP",
+      "contextWindow": "Окно контекста"
+    },
+    "welcome": {
+      "morning": "Доброе утро, {vault}",
+      "afternoon": "Добрый день, {vault}",
+      "evening": "Добрый вечер, {vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "Поиск сессий...",
+      "empty": "Сессий чата пока нет",
+      "noMatches": "Подходящих сессий нет",
+      "startFirst": "Начать новый чат",
+      "openInNewTab": "Открыть в новой вкладке",
+      "openInCurrentTab": "Открыть в текущей вкладке",
+      "rename": "Переименовать",
+      "renameSession": "Переименовать сессию",
+      "delete": "Удалить",
+      "deleteSession": "Удалить сессию",
+      "untitled": "Без названия",
+      "pin": "Закрепить",
+      "unpin": "Открепить",
+      "moveToGroup": "Переместить в раздел",
+      "newGroup": "Новый раздел…",
+      "removeFromGroup": "Убрать из раздела",
+      "groupPlaceholder": "Название раздела",
+      "sectionPinned": "Закреплённые",
+      "sectionToday": "Сегодня",
+      "sectionYesterday": "Вчера",
+      "sectionLast7Days": "За 7 дней",
+      "sectionLast30Days": "За 30 дней",
+      "sectionOlder": "Ранее"
+    },
+    "contextTray": {
+      "showLess": "Свернуть"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "Поиск настроек…",
       "empty": "Подходящие настройки не найдены"
+    },
+    "dualColumn": {
+      "name": "Двухколоночный режим",
+      "desc": "Показывать панель диалогов справа от чата, когда ширина панели не менее 820px."
     }
+  },
+  "inlineEdit": {
+    "title": "Встроенное редактирование с ИИ",
+    "closeAria": "Закрыть",
+    "selectedLines": "Выбрано строк: {count}",
+    "cursorInsertion": "Точка вставки курсора",
+    "modelLabel": "Модель",
+    "inputPlaceholder": "Опишите изменения или текст... (Enter: создать, Shift+Enter: перенос строки)",
+    "cancel": "Отмена (Esc)",
+    "generate": "Создать (Enter)",
+    "accept": "Принять (Mod+Enter)",
+    "acceptPartial": "Принять {accepted}/{total} фрагментов (Mod+Enter)",
+    "generating": "Генерация diff...",
+    "ready": "Предпросмотр готов. Нажмите Mod+Enter, чтобы принять.",
+    "error": "Ошибка: {message}",
+    "hunkLabel": "Изменение #{index}",
+    "hunkKeep": "Сохранить",
+    "hunkSkip": "Пропущено"
+  },
+  "commands": {
+    "createMocPlaceholder": "Введите тему для MOC (например: \"Управление проектами\", \"Rust\")",
+    "applyTagsPlaceholder": "Введите теги для frontmatter (например: #research, #obsidian)",
+    "applyTagsSuccess": "Теги frontmatter обновлены ({count})",
+    "applyTagsEmpty": "Не указано ни одного корректного тега.",
+    "openNoteFirst": "Сначала откройте заметку Markdown.",
+    "constitutionInitialized": "Конституция агента готова в {folder}/"
   }
 }

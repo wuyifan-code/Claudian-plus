@@ -27,6 +27,7 @@ describe('Antigravity provider capabilities', () => {
       supportsSharedAgentSkills: false,
       supportsTurnSteer: false,
       reasoningControl: 'effort',
+      constitutionDelivery: 'first-turn',
     });
   });
 

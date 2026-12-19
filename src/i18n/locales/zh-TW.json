@@ -66,6 +66,12 @@
       "label": "中斷",
       "tooltip": "中斷生成 (Esc)"
     },
+    "welcomeHint": "輸入 @ 引用筆記，/ 呼叫命令，Enter 傳送",
+    "input": {
+      "placeholder": "今天有什麼可以幫你的？",
+      "send": "傳送訊息",
+      "sendTooltip": "傳送訊息 (Enter)"
+    },
     "rewind": {
       "confirmMessage": "回退到此處？此訊息之後的檔案變更將被還原。回退不會影響手動或透過 bash 編輯的檔案。",
       "confirmMessageConversationOnly": "將對話回退到此處？檔案變更將保留。",
@@ -174,6 +180,50 @@
         "fullConfirm": "啟用完全權限後，智慧體將減少確認步驟，並且可以直接執行更多操作，包括敏感操作、檔案修改或外部命令。僅建議在你信任目前任務時使用。",
         "fullConfirmAccept": "啟用完全權限"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "工作階段選項",
+      "sessionConfigTitle": "工作階段設定",
+      "sessionConfigActive": "{count} 項已啟用",
+      "reasoning": "推理深度",
+      "mode": "模式",
+      "serviceTier": "服務層級",
+      "externalDirs": "外部資料夾",
+      "mcpServers": "MCP 伺服器",
+      "contextWindow": "上下文視窗"
+    },
+    "welcome": {
+      "morning": "早安，{vault}",
+      "afternoon": "午安，{vault}",
+      "evening": "晚安，{vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "搜尋工作階段...",
+      "empty": "尚無聊天工作階段",
+      "noMatches": "沒有符合的工作階段",
+      "startFirst": "開始新對話",
+      "openInNewTab": "在新分頁開啟",
+      "openInCurrentTab": "在目前分頁開啟",
+      "rename": "重新命名",
+      "renameSession": "重新命名工作階段",
+      "delete": "刪除",
+      "deleteSession": "刪除工作階段",
+      "untitled": "未命名",
+      "pin": "置頂",
+      "unpin": "取消置頂",
+      "moveToGroup": "移至分區",
+      "newGroup": "新增分區…",
+      "removeFromGroup": "移出分區",
+      "groupPlaceholder": "輸入分區名稱",
+      "sectionPinned": "已置頂",
+      "sectionToday": "今天",
+      "sectionYesterday": "昨天",
+      "sectionLast7Days": "近 7 天",
+      "sectionLast30Days": "近 30 天",
+      "sectionOlder": "更早"
+    },
+    "contextTray": {
+      "showLess": "收合"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "搜尋設定…",
       "empty": "找不到符合的設定項目"
+    },
+    "dualColumn": {
+      "name": "開啟雙欄版面",
+      "desc": "面板寬度達到 820px 及以上時，在右側並排顯示對話清單欄。"
     }
+  },
+  "inlineEdit": {
+    "title": "行內 AI 編輯",
+    "closeAria": "關閉",
+    "selectedLines": "已選行數：{count}",
+    "cursorInsertion": "游標插入位置",
+    "modelLabel": "模型",
+    "inputPlaceholder": "描述想要的修改或生成內容...（Enter 生成，Shift+Enter 換行）",
+    "cancel": "取消 (Esc)",
+    "generate": "生成 (Enter)",
+    "accept": "採納並套用 (Mod+Enter)",
+    "acceptPartial": "採納 {accepted}/{total} 處修改 (Mod+Enter)",
+    "generating": "正在生成修改建議...",
+    "ready": "修改預覽已就緒，按 Mod+Enter 採納。",
+    "error": "生成出錯：{message}",
+    "hunkLabel": "修改 #{index}",
+    "hunkKeep": "保留",
+    "hunkSkip": "已略過"
+  },
+  "commands": {
+    "createMocPlaceholder": "輸入要建立 MOC 的主題（例如：「專案管理」「Rust 程式設計」）",
+    "applyTagsPlaceholder": "輸入要寫入 Frontmatter 的標籤（例如：#研究, #obsidian）",
+    "applyTagsSuccess": "已更新 Frontmatter 標籤（共 {count} 個）",
+    "applyTagsEmpty": "未提供有效標籤。",
+    "openNoteFirst": "請先開啟一篇 Markdown 筆記。",
+    "constitutionInitialized": "Agent 憲法檔案已就緒：{folder}/"
   }
 }

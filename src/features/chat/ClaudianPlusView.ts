@@ -22,7 +22,6 @@ import {
   type ScheduledAnimationFrame,
 } from '../../utils/animationFrame';
 import type { FeatureHost } from '../FeatureHost';
-import type { HistoryConversationStatus } from './controllers/ConversationController';
 import { MentionCacheCoordinator } from './services/MentionCacheCoordinator';
 import { TabStatePersistenceCoordinator } from './services/TabStatePersistenceCoordinator';
 import {
@@ -58,6 +57,8 @@ export class ClaudianPlusView extends ItemView {
 
   // DOM Elements
   private viewContainerEl: HTMLElement | null = null;
+  private workspaceBodyEl: HTMLElement | null = null;
+  private chatMainEl: HTMLElement | null = null;
   private logoEl: HTMLElement | null = null;
   private newTabButtonEl: HTMLElement | null = null;
   private readingModeBtn: HTMLElement | null = null;
@@ -70,8 +71,6 @@ export class ClaudianPlusView extends ItemView {
   private sessionsViewBtn: HTMLElement | null = null;
 
   // Header elements
-  private historyDropdown: HTMLElement | null = null;
-  private historyRenderAbortController: AbortController | null = null;
   private feedbackHost: FeedbackHost | null = null;
   private feedbackBtnEl: HTMLElement | null = null;
   private feedbackCountEl: HTMLElement | null = null;
@@ -266,18 +265,26 @@ export class ClaudianPlusView extends ItemView {
     this.viewContainerEl.addClass('claudian-plus-container');
     this.applyChatFontSize();
     this.applyConversationPadding();
+    this.applyDualColumnLayout();
 
     const header = this.viewContainerEl.createDiv({ cls: 'claudian-plus-header' });
     this.buildHeader(header);
 
     this.navRowContent = this.buildNavRowContent();
-    this.tabContentEl = this.viewContainerEl.createDiv({ cls: 'claudian-plus-tab-content-container' });
+    this.workspaceBodyEl = this.viewContainerEl.createDiv({ cls: 'claudian-plus-workspace-body' });
+    // Mount SessionsView up front so wide panes (>= 820px) show the dual-column
+    // rail immediately via container query without waiting for a manual toggle.
+    this.ensureSessionsView();
+    this.chatMainEl = this.workspaceBodyEl.createDiv({ cls: 'claudian-plus-chat-main' });
+    this.tabContentEl = this.chatMainEl.createDiv({ cls: 'claudian-plus-tab-content-container' });
     this.buildInputFooter();
     this.mountFeedbackHost();
 
     const initialView = this.plugin.settings.chatHomeView ?? 'chat';
     if (initialView === 'sessions') {
       this.switchHomeView('sessions');
+    } else {
+      this.sessionsViewContainerEl?.addClass('claudian-plus-hidden');
     }
 
     this.tabManager = new TabManager(
@@ -287,7 +294,7 @@ export class ClaudianPlusView extends ItemView {
       {
         onTabCreated: () => {
           this.scheduleTabControlsUpdate();
-          this.updateHistoryDropdown();
+          this.refreshSessionsViewIfActive();
           this.updateInputLocation();
           this.persistTabState();
           this.syncProviderBrandColor();
@@ -295,14 +302,14 @@ export class ClaudianPlusView extends ItemView {
         },
         onActiveTabChanged: () => {
           this.scheduleTabControlsUpdate();
-          this.updateHistoryDropdown();
+          this.refreshSessionsViewIfActive();
           this.updateInputLocation();
           this.syncProviderBrandColor();
           this.syncReadingModeButton();
         },
         onTabSwitched: () => {
           this.scheduleTabControlsUpdate();
-          this.updateHistoryDropdown();
+          this.refreshSessionsViewIfActive();
           this.updateInputLocation();
           this.persistTabState();
           this.syncProviderBrandColor();
@@ -310,19 +317,22 @@ export class ClaudianPlusView extends ItemView {
         },
         onTabClosed: () => {
           this.scheduleTabControlsUpdate();
-          this.updateHistoryDropdown();
+          this.refreshSessionsViewIfActive();
           this.updateInputLocation();
           this.persistTabState();
         },
         onTabStreamingChanged: () => {
           this.scheduleTabControlsUpdate();
-          this.updateHistoryDropdown();
+          this.refreshSessionsViewIfActive();
         },
-        onTabTitleChanged: () => this.scheduleTabControlsUpdate(),
+        onTabTitleChanged: () => {
+          this.scheduleTabControlsUpdate();
+          this.refreshSessionsViewIfActive();
+        },
         onTabAttentionChanged: () => this.scheduleTabControlsUpdate(),
         onTabConversationChanged: () => {
           this.scheduleTabControlsUpdate();
-          this.updateHistoryDropdown();
+          this.refreshSessionsViewIfActive();
           this.persistTabState();
           this.syncProviderBrandColor();
         },
@@ -361,7 +371,6 @@ export class ClaudianPlusView extends ItemView {
     if (pendingInitialRestore) {
       await pendingInitialRestore.catch(() => undefined);
     }
-    this.cancelHistoryRendering();
     if (this.pendingTabControlsUpdate !== null) {
       cancelScheduledAnimationFrame(this.pendingTabControlsUpdate);
       this.pendingTabControlsUpdate = null;
@@ -400,6 +409,8 @@ export class ClaudianPlusView extends ItemView {
         this.sessionsView?.destroy();
         this.sessionsView = null;
         this.sessionsViewContainerEl = null;
+        this.chatMainEl = null;
+        this.workspaceBodyEl = null;
         this.scope = null;
       }
     }
@@ -497,7 +508,7 @@ export class ClaudianPlusView extends ItemView {
         // A plus button means "another one of these": another window, not
         // another conversation inside the window the user is already in.
         await this.createNewTab();
-        this.updateHistoryDropdown();
+        this.refreshSessionsViewIfActive();
       })().catch(() => { feedbackBus.retryable('tab.create.failed', 'Failed to create conversation', () => { void this.createNewTab(); }); });
     });
   }
@@ -521,6 +532,61 @@ export class ClaudianPlusView extends ItemView {
     this.switchHomeView(view);
   }
 
+  private ensureSessionsView(): void {
+    const host = this.workspaceBodyEl ?? this.viewContainerEl;
+    if (this.sessionsViewContainerEl || !host) {
+      return;
+    }
+
+    this.sessionsViewContainerEl = host.createDiv({ cls: 'claudian-plus-sessions-view-host' });
+    this.sessionsView = new SessionsView(this.sessionsViewContainerEl, {
+      plugin: this.plugin,
+      getConversationList: () => {
+        const conversations = this.plugin.getConversationList();
+        return conversations.map((c) => ({
+          id: c.id,
+          title: c.title,
+          createdAt: c.createdAt,
+          updatedAt: c.updatedAt,
+          lastResponseAt: c.lastResponseAt,
+          providerId: c.providerId,
+          preview: c.searchText?.slice(0, 100) || '',
+          searchText: c.searchText,
+          pinned: c.pinned,
+          group: c.group,
+        }));
+      },
+      onOpenConversation: (id, newTab, options) => {
+        void (async () => {
+          this.switchHomeView('chat');
+          await this.whenReady();
+          await this.tabManager?.openConversation(id, { preferNewTab: newTab, ...options });
+        })();
+      },
+      onDeleteConversation: async (id) => {
+        await this.plugin.deleteConversation(id);
+        this.refreshSessionsViewIfActive();
+      },
+      onRenameConversation: async (id, newTitle) => {
+        await this.plugin.renameConversation(id, newTitle);
+        this.refreshSessionsViewIfActive();
+      },
+      onUpdateConversationMeta: async (id, updates) => {
+        await this.plugin.updateConversation(id, updates);
+        this.refreshSessionsViewIfActive();
+      },
+      onCreateConversation: () => {
+        void (async () => {
+          await this.whenReady();
+          this.switchHomeView('chat');
+          await this.tabManager?.createNewConversation();
+          this.scheduleTabControlsUpdate();
+        })().catch(() => { feedbackBus.retryable('tab.create.failed', 'Failed to create conversation', () => { void this.createNewTab(); }); });
+      },
+      getActiveConversationId: () => this.tabManager?.getActiveTab()?.conversationId ?? null,
+    });
+  }
+
   public switchHomeView(view: 'chat' | 'sessions'): void {
     this.currentHomeView = view;
     void this.plugin.mutateSettings((settings) => {
@@ -531,51 +597,27 @@ export class ClaudianPlusView extends ItemView {
     this.sessionsViewBtn?.toggleClass('is-active', view === 'sessions');
 
     if (view === 'sessions') {
-      this.tabContentEl?.addClass('claudian-plus-hidden');
-      this.inputFooterEl?.addClass('claudian-plus-hidden');
-
-      if (!this.sessionsViewContainerEl && this.viewContainerEl) {
-        this.sessionsViewContainerEl = this.viewContainerEl.createDiv({ cls: 'claudian-plus-sessions-view-host' });
-        this.sessionsView = new SessionsView(this.sessionsViewContainerEl, {
-          plugin: this.plugin,
-          getConversationList: () => {
-            const conversations = this.plugin.getConversationList();
-            return conversations.map((c) => ({
-              id: c.id,
-              title: c.title,
-              createdAt: c.createdAt,
-              updatedAt: c.updatedAt,
-              lastResponseAt: c.lastResponseAt,
-              providerId: c.providerId,
-              preview: c.searchText?.slice(0, 100) || '',
-              searchText: c.searchText,
-            }));
-          },
-          onOpenConversation: (id, newTab, options) => {
-            void (async () => {
-              this.switchHomeView('chat');
-              await this.whenReady();
-              await this.tabManager?.openConversation(id, { preferNewTab: newTab, ...options });
-            })();
-          },
-          onDeleteConversation: async (id) => {
-            await this.plugin.deleteConversation(id);
-            this.updateHistoryDropdown();
-          },
-          onRenameConversation: async (id, newTitle) => {
-            await this.plugin.renameConversation(id, newTitle);
-            this.updateHistoryDropdown();
-          },
-          getActiveConversationId: () => this.tabManager?.getActiveTab()?.conversationId ?? null,
-        });
+      if (this.chatMainEl) {
+        this.chatMainEl.addClass('claudian-plus-hidden');
       } else {
-        this.sessionsViewContainerEl?.removeClass('claudian-plus-hidden');
+        this.tabContentEl?.addClass('claudian-plus-hidden');
+        this.inputFooterEl?.addClass('claudian-plus-hidden');
+      }
+
+      if (!this.sessionsViewContainerEl) {
+        this.ensureSessionsView();
+      } else {
+        this.sessionsViewContainerEl.removeClass('claudian-plus-hidden');
         this.sessionsView?.renderList();
       }
     } else {
       this.sessionsViewContainerEl?.addClass('claudian-plus-hidden');
-      this.tabContentEl?.removeClass('claudian-plus-hidden');
-      this.inputFooterEl?.removeClass('claudian-plus-hidden');
+      if (this.chatMainEl) {
+        this.chatMainEl.removeClass('claudian-plus-hidden');
+      } else {
+        this.tabContentEl?.removeClass('claudian-plus-hidden');
+        this.inputFooterEl?.removeClass('claudian-plus-hidden');
+      }
     }
   }
 
@@ -596,7 +638,7 @@ export class ClaudianPlusView extends ItemView {
       void (async () => {
         await this.whenReady();
         await this.tabManager?.createNewConversation();
-        this.updateHistoryDropdown();
+        this.refreshSessionsViewIfActive();
         this.scheduleTabControlsUpdate();
       })().catch(() => { feedbackBus.retryable('tab.create.failed', 'Failed to create conversation', () => { void this.createNewTab(); }); });
     });
@@ -621,26 +663,14 @@ export class ClaudianPlusView extends ItemView {
       );
     });
 
-    // History dropdown
-    const historyContainer = navActionsEl.createDiv({ cls: 'claudian-plus-history-container' });
-    const historyBtn = historyContainer.createDiv({ cls: 'claudian-plus-input-nav-btn' });
-    setIcon(historyBtn, 'history');
-    historyBtn.setAttribute('aria-label', 'Chat history');
-
-    this.historyDropdown = historyContainer.createDiv({ cls: 'claudian-plus-history-menu' });
-
-    historyBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleHistoryDropdown();
-    });
-
     return wrapper;
   }
 
   private buildInputFooter(): void {
-    if (!this.viewContainerEl) return;
+    const host = this.chatMainEl ?? this.viewContainerEl;
+    if (!host) return;
 
-    this.inputFooterEl = this.viewContainerEl.createDiv({ cls: 'claudian-plus-input-footer' });
+    this.inputFooterEl = host.createDiv({ cls: 'claudian-plus-input-footer' });
     this.inputNavRowHostEl = this.inputFooterEl.createDiv({
       cls: 'claudian-plus-input-nav-row claudian-plus-view-input-nav-row',
     });
@@ -752,7 +782,7 @@ export class ClaudianPlusView extends ItemView {
     if (!tab?.conversationId) return;
     await this.plugin.renameConversation(tab.conversationId, nextTitle);
     this.scheduleTabControlsUpdate();
-    this.updateHistoryDropdown();
+    this.refreshSessionsViewIfActive();
   }
 
   /**
@@ -1052,6 +1082,19 @@ export class ClaudianPlusView extends ItemView {
     this.applyChatFontSize();
   }
 
+  /** Toggles wide dual-column layout support on the root view container. */
+  private applyDualColumnLayout(): void {
+    this.viewContainerEl?.toggleClass(
+      'claudian-plus-dual-column',
+      this.plugin.settings.dualColumnEnabled !== false,
+    );
+  }
+
+  /** Re-applies the dual-column layout toggle immediately across open views. */
+  refreshDualColumnLayout(): void {
+    this.applyDualColumnLayout();
+  }
+
   /** Sets `data-provider` on the root container so CSS brand color follows the active provider. */
   private syncProviderBrandColor(): void {
     if (!this.viewContainerEl) return;
@@ -1089,138 +1132,9 @@ export class ClaudianPlusView extends ItemView {
     });
   }
 
-  // ============================================
-  // History Dropdown
-  // ============================================
-
-  private toggleHistoryDropdown(): void {
-    if (!this.historyDropdown) return;
-
-    const isVisible = this.historyDropdown.hasClass('visible');
-    if (isVisible) {
-      this.historyDropdown.removeClass('visible');
-      this.cancelHistoryRendering();
-    } else {
-      this.historyDropdownDirty = true;
-      this.historyDropdown.addClass('visible');
-      this.renderHistoryDropdown();
-    }
-  }
-
-  private historyDropdownDirty = true;
-  private historyDropdownRendered = false;
-
-  private updateHistoryDropdown(): void {
-    this.historyDropdownDirty = true;
-    if (this.historyDropdown?.hasClass('visible')) {
-      this.renderHistoryDropdown();
-    }
-  }
-
-  private renderHistoryDropdown(): void {
-    if (!this.historyDropdown || !this.historyDropdownDirty) return;
-
-    this.cancelHistoryRendering();
-    const abortController = new AbortController();
-    this.historyRenderAbortController = abortController;
-
-    const span = this.historyDropdownRendered ? null : StartupProfiler.start('history-list-render');
-    this.historyDropdownRendered = true;
-
-    try {
-      this.historyDropdown.empty();
-
-      const activeTab = this.tabManager?.getActiveTab();
-      const conversationController = activeTab?.controllers.conversationController;
-
-      if (conversationController) {
-        conversationController.renderHistoryDropdown(this.historyDropdown, {
-          onSelectConversation: (id) => this.openHistoryConversation(id),
-          onOpenConversationInNewTab: (id, activate) =>
-            this.openHistoryConversationInNewTab(id, activate),
-          getConversationStatus: (id) => this.getHistoryConversationStatus(id),
-          signal: abortController.signal,
-        });
-      }
-      this.historyDropdownDirty = false;
-    } finally {
-      if (span) {
-        StartupProfiler.finish(span);
-      }
-    }
-  }
-
-  private async openHistoryConversation(conversationId: string): Promise<void> {
-    await this.whenReady();
-    await this.tabManager?.openConversation(conversationId);
-    this.historyDropdown?.removeClass('visible');
-    this.cancelHistoryRendering();
-  }
-
-  private async openHistoryConversationInNewTab(
-    conversationId: string,
-    activate = true,
-  ): Promise<void> {
-    await this.whenReady();
-    await this.tabManager?.openConversation(conversationId, {
-      preferNewTab: true,
-      activate,
-    });
-    this.historyDropdown?.removeClass('visible');
-    this.cancelHistoryRendering();
-  }
-
-  private cancelHistoryRendering(): void {
-    this.historyRenderAbortController?.abort();
-    this.historyRenderAbortController = null;
-  }
-
-  private getHistoryConversationStatus(conversationId: string): HistoryConversationStatus {
-    const activeTab = this.tabManager?.getActiveTab();
-    if (activeTab?.conversationId === conversationId) {
-      return {
-        openState: 'current',
-        isRunning: activeTab.state.isStreaming,
-        location: 'current-view',
-        tabIndex: this.getHistoryTabIndex(activeTab),
-      };
-    }
-
-    const localTab = this.findTabWithConversation(conversationId);
-    if (localTab) {
-      return {
-        openState: 'open',
-        isRunning: localTab.state.isStreaming,
-        location: 'current-view',
-        tabIndex: this.getHistoryTabIndex(localTab),
-      };
-    }
-
-    const crossViewResult = this.plugin.findConversationAcrossViews(conversationId);
-    if (crossViewResult && crossViewResult.view !== this) {
-      const crossViewTab = crossViewResult.view.getTabManager()?.getTab(crossViewResult.tabId);
-      return {
-        openState: 'open',
-        isRunning: crossViewTab?.state.isStreaming ?? false,
-        location: 'other-view',
-      };
-    }
-
-    return {
-      openState: 'closed',
-      isRunning: false,
-      location: 'current-view',
-    };
-  }
-
-  private findTabWithConversation(conversationId: string): TabData | null {
-    const tabs = this.tabManager?.getAllTabs() ?? [];
-    return tabs.find(tab => tab.conversationId === conversationId) ?? null;
-  }
-
-  private getHistoryTabIndex(tab: TabData): number | undefined {
-    const index = this.tabManager?.getAllTabs().findIndex(candidate => candidate.id === tab.id) ?? -1;
-    return index >= 0 ? index + 1 : undefined;
+  private refreshSessionsViewIfActive(): void {
+    // Keep the rail live even in chat mode so wide dual-column panes stay in sync.
+    this.sessionsView?.renderList();
   }
 
   // ============================================
@@ -1229,11 +1143,6 @@ export class ClaudianPlusView extends ItemView {
 
   private wireEventHandlers(): void {
     const activeDocument = this.containerEl.ownerDocument;
-
-    // Document-level click to close dropdowns
-    this.registerDomEvent(activeDocument, 'click', () => {
-      this.historyDropdown?.removeClass('visible');
-    });
 
     // View-level Shift+Tab to toggle plan mode (works from any focused element)
     this.registerDomEvent(this.containerEl, 'keydown', (e: KeyboardEvent) => {
@@ -1434,7 +1343,7 @@ export class ClaudianPlusView extends ItemView {
   }
 
   notifyConversationListChanged(): void {
-    this.updateHistoryDropdown();
+    this.refreshSessionsViewIfActive();
   }
 
   /** Gets the tab manager. */

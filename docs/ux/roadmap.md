@@ -72,6 +72,14 @@
 
 > 日期是目标值；缓冲周已内建。不可压缩的是"真机验收"，可砍的是单版 P2。
 
+### 3.1 统一三阶段收敛蓝图（2026-12-12 并轨）
+
+为消除早期快速迭代留下的叠代沉积，并统一本路线图与 [`2026-12-07-agent-constitution.md`](../plans/2026-12-07-agent-constitution.md) 的演进目标，后续版本按三阶段收敛推进：
+
+1. **第一阶段 · 架构清创与上下文止血（已落地）**：下线无鉴权且硬编码 `approved: true` 的旧代 `ObsidianMcpServer` 并增加 `.claude/mcp.json` 死端口无损自愈；移除 `three` 幽灵依赖与未实现 `dream` 空壳；落地 `AmbientContextDeduplicator`（`unchanged="true"` 紧凑锚点）与 `SessionAppendixDeduplicator`（全 7 家 Provider 会话级去重），新装默认 `economy`。
+2. **第二阶段 · 侧边栏渐进披露降噪与巨型模块拆分（3.2.10 – 3.2.12）**：拆分 2,383 行 `InputToolbar.ts` 与 2,548 行 `Tab.ts`；输入栏默认只外露「模型 + 权限档位 + 上下文 + 发送」，将 MCP、外部目录、服务档位、容量上限收进二级 `SessionConfigPopover`；合并顶栏重叠历史下拉（统一由头部窗口 chip 管活跃窗口、`SessionsView` 管全量历史）；完成 `FirstRunChecklist`、欢迎页本地化与文案单通路。
+3. **第三阶段 · 三文件宪法与笔记原生闭环（核心已落地）**：已落地 `ConstitutionStore`（库内可见 `Agent/SOUL.md + RULES.md + MEMORY.md`、`open-agent-constitution` 命令与全 7 家 `ProviderCapabilities.constitutionDelivery` 投递）；已将 `portableToolRuntime.ts` 拆分为 `src/core/obsidian/sidecar/` TypeScript 模块并由 `build-sidecars.mjs` 编译供 OpenCode / Kimi / Pi 运行时复用；已重做 `InlineEditModal`（10 语 `t()`、模型选择与路由、分段 Diff Keep/Skip 采纳）与内置笔记命令（自适应语言 + `apply-tags-to-frontmatter` 一键写回 YAML Frontmatter）。每日日志与账目 UI 留待 P2/P3 后续收口。
+
 ## 4. 逐版本详案
 
 ### 4.1 3.2.7 反馈落地：错误有落点（11-09 → 11-20）

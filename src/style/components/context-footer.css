@@ -2,11 +2,13 @@
 
 .claudian-plus-context-meter {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  height: 26px;
   gap: var(--claudian-plus-space-xs);
-  margin-inline-start: var(--claudian-plus-space-sm);
+  margin-inline-start: var(--claudian-plus-space-xs);
   cursor: default;
+  flex-shrink: 0;
   /* Obsidian raises a native tooltip for any aria-labelled element; this card
      replaces it, so suppress the native one. */
   --no-tooltip: true;
@@ -223,18 +225,37 @@
 }
 
 .claudian-plus-meter-fill {
-  stroke: var(--claudian-plus-brand);
+  stroke: var(--text-muted);
   transition: stroke-dashoffset var(--claudian-plus-transition-normal), stroke var(--claudian-plus-transition-normal);
 }
 
 .claudian-plus-context-meter-percent {
-  font-size: var(--claudian-plus-font-2xs);
-  color: var(--claudian-plus-brand);
+  font-size: var(--claudian-plus-font-caption);
+  line-height: 1;
+  color: var(--text-muted);
   min-width: 24px;
   padding-inline-end: var(--claudian-plus-space-xs);
   text-align: end;
   font-variant-numeric: tabular-nums;
   transition: color var(--claudian-plus-transition-normal);
+}
+
+.claudian-plus-context-meter.is-low .claudian-plus-meter-fill {
+  stroke: var(--text-faint);
+}
+
+.claudian-plus-context-meter.is-low .claudian-plus-context-meter-percent {
+  color: var(--text-faint);
+}
+
+.claudian-plus-context-meter:hover .claudian-plus-meter-fill,
+.claudian-plus-context-meter[aria-expanded="true"] .claudian-plus-meter-fill {
+  stroke: var(--text-normal);
+}
+
+.claudian-plus-context-meter:hover .claudian-plus-context-meter-percent,
+.claudian-plus-context-meter[aria-expanded="true"] .claudian-plus-context-meter-percent {
+  color: var(--text-normal);
 }
 
 .claudian-plus-context-meter-percent:empty {
@@ -253,9 +274,12 @@
 /* The meter doubles as the capacity selector trigger: one click target, so the
    ring keeps its inline size while the menu does the explaining. */
 .claudian-plus-context-meter-button {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  box-sizing: border-box;
+  height: 26px;
   gap: var(--claudian-plus-space-2xs);
+  line-height: 1;
   border-radius: var(--claudian-plus-radius-sm);
   cursor: pointer;
   outline: none;
@@ -295,4 +319,10 @@
   border: 1px solid var(--claudian-plus-border);
   border-radius: var(--claudian-plus-radius-lg);
   box-shadow: var(--claudian-plus-shadow-lg);
+}
+
+@container (max-width: 379px) {
+  .claudian-plus-context-meter-percent {
+    display: none;
+  }
 }

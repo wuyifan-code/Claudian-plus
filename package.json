@@ -1,7 +1,7 @@
 {
   "name": "claudian-plus",
-  "version": "3.2.9",
-  "description": "Claudian Plus - a Codex-first AI workspace with consciousness mechanism embedded in Obsidian",
+  "version": "3.2.10",
+  "description": "Claudian Plus - a local-first multi-agent workspace embedded in Obsidian",
   "main": "main.js",
   "engines": {
     "node": ">=24 <25"
@@ -9,6 +9,7 @@
   "scripts": {
     "postinstall": "node scripts/postinstall.mjs",
     "build:css": "node scripts/build-css.mjs",
+    "build:sidecars": "node scripts/build-sidecars.mjs",
     "dev": "npm run build:css && node esbuild.config.mjs",
     "build": "node scripts/build.mjs production && node scripts/sync-vault.js",
     "sync:vault": "node scripts/sync-vault.js",
@@ -66,9 +67,7 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.209",
-    "@types/three": "^0.185.1",
     "smol-toml": "^1.9.1",
-    "three": "^0.185.1",
     "ws": "^8.21.0",
     "zod": "^4.6.7"
   },

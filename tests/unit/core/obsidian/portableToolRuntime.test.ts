@@ -28,12 +28,12 @@ describe('portable Obsidian tool runtime', () => {
       'dataview_query',
     ]);
     for (const name of PORTABLE_OBSIDIAN_TOOL_NAMES) {
-      expect(mcp).toContain(`"name":"${name}"`);
+      expect(mcp).toContain(name);
       expect(pi).toContain(name);
     }
-    expect(mcp).toContain("require('node:fs/promises')");
-    expect(pi).toContain("from 'node:fs'");
-    expect(pi).toContain("import('typebox')");
+    expect(mcp).toContain('node:fs/promises');
+    expect(pi).toContain('node:fs/promises');
+    expect(pi).toContain('typebox');
     expect(pi).toContain('ctx.ui.confirm');
   });
 

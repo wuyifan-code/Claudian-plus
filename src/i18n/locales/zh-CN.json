@@ -66,6 +66,12 @@
       "label": "打断",
       "tooltip": "打断生成 (Esc)"
     },
+    "welcomeHint": "输入 @ 引用笔记，/ 调用命令，Enter 发送",
+    "input": {
+      "placeholder": "有什么可以帮你的？",
+      "send": "发送消息",
+      "sendTooltip": "发送消息 (Enter)"
+    },
     "rewind": {
       "confirmMessage": "回退到此处？此消息之后的文件更改将被还原。回退不会影响手动或通过 bash 编辑的文件。",
       "confirmMessageConversationOnly": "将对话回退到此处？文件更改将保留。",
@@ -174,6 +180,50 @@
         "fullConfirm": "启用完全权限后，智能体将减少确认步骤，并且可以直接执行更多操作，包括敏感操作、文件修改或外部命令。仅建议在你信任当前任务时使用。",
         "fullConfirmAccept": "启用完全权限"
       }
+    },
+    "toolbar": {
+      "sessionConfig": "会话选项",
+      "sessionConfigTitle": "会话配置",
+      "sessionConfigActive": "{count} 项已启用",
+      "reasoning": "推理深度",
+      "mode": "模式",
+      "serviceTier": "服务层级",
+      "externalDirs": "外部目录",
+      "mcpServers": "MCP 服务",
+      "contextWindow": "上下文窗口"
+    },
+    "welcome": {
+      "morning": "早上好，{vault}",
+      "afternoon": "下午好，{vault}",
+      "evening": "晚上好，{vault}"
+    },
+    "sessions": {
+      "searchPlaceholder": "搜索会话...",
+      "empty": "还没有聊天会话",
+      "noMatches": "没有匹配的会话",
+      "startFirst": "开始新对话",
+      "openInNewTab": "在新窗口打开",
+      "openInCurrentTab": "在当前窗口打开",
+      "rename": "重命名",
+      "renameSession": "重命名会话",
+      "delete": "删除",
+      "deleteSession": "删除会话",
+      "untitled": "未命名会话",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "moveToGroup": "移到分区",
+      "newGroup": "新建分区…",
+      "removeFromGroup": "移出分区",
+      "groupPlaceholder": "输入分区名",
+      "sectionPinned": "已置顶",
+      "sectionToday": "今天",
+      "sectionYesterday": "昨天",
+      "sectionLast7Days": "近 7 天",
+      "sectionLast30Days": "近 30 天",
+      "sectionOlder": "更早"
+    },
+    "contextTray": {
+      "showLess": "收起"
     }
   },
   "uiBlock": {
@@ -864,6 +914,36 @@
     "search": {
       "placeholder": "搜索设置…",
       "empty": "未找到匹配的设置项"
+    },
+    "dualColumn": {
+      "name": "开启双栏布局",
+      "desc": "面板宽度达到 820px 及以上时，在右侧并排显示会话列表栏。"
     }
+  },
+  "inlineEdit": {
+    "title": "行内 AI 编辑",
+    "closeAria": "关闭",
+    "selectedLines": "已选行数：{count}",
+    "cursorInsertion": "光标插入位置",
+    "modelLabel": "模型",
+    "inputPlaceholder": "描述你想要的修改或生成内容...（Enter 生成，Shift+Enter 换行）",
+    "cancel": "取消 (Esc)",
+    "generate": "生成 (Enter)",
+    "accept": "采纳并应用 (Mod+Enter)",
+    "acceptPartial": "采纳 {accepted}/{total} 处修改 (Mod+Enter)",
+    "generating": "正在生成修改建议...",
+    "ready": "修改预览已就绪，按 Mod+Enter 采纳。",
+    "error": "生成出错：{message}",
+    "hunkLabel": "修改 #{index}",
+    "hunkKeep": "保留",
+    "hunkSkip": "已跳过"
+  },
+  "commands": {
+    "createMocPlaceholder": "输入要创建 MOC 的主题（例如：“项目管理”“Rust 编程”）",
+    "applyTagsPlaceholder": "输入要写入 Frontmatter 的标签（例如：#研究, #obsidian）",
+    "applyTagsSuccess": "已更新 Frontmatter 标签（共 {count} 个）",
+    "applyTagsEmpty": "未提供有效标签。",
+    "openNoteFirst": "请先打开一篇 Markdown 笔记。",
+    "constitutionInitialized": "Agent 宪法文件已就绪：{folder}/"
   }
 }

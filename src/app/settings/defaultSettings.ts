@@ -1,3 +1,4 @@
+import { DEFAULT_CONSTITUTION_FOLDER } from '../../core/constitution';
 import { DEFAULT_GLOBAL_MEMORY_MAX_LINES } from '../../core/memory';
 import { getDefaultHiddenProviderCommands } from '../../core/providers/commands/hiddenCommands';
 import { DEFAULT_REASONING_VALUE } from '../../core/providers/reasoning';
@@ -73,6 +74,7 @@ export const DEFAULT_CLAUDIAN_PLUS_SETTINGS: ClaudianPlusSettings = {
   messagesPaddingRight: 0,
   enableAutoScroll: true,
   outlineSide: 'left',
+  dualColumnEnabled: true,
   deferMathRenderingDuringStreaming: true,
   streamingPlainTextFastPath: true,
   expandFileEditsByDefault: false,
@@ -94,9 +96,14 @@ export const DEFAULT_CLAUDIAN_PLUS_SETTINGS: ClaudianPlusSettings = {
   memoryEnabled: true,
   memoryMaxLines: DEFAULT_GLOBAL_MEMORY_MAX_LINES,
 
-  // Saving mode stays `standard` on fresh installs so automatic background
-  // behavior is unchanged; the daily cap is unlimited until the user opts in.
-  auxiliarySavingMode: 'standard',
+  // Vault-native three-file constitution (Agent/SOUL.md, RULES.md, MEMORY.md)
+  constitutionEnabled: true,
+  constitutionFolder: DEFAULT_CONSTITUTION_FOLDER,
+
+  // Fresh installs default to `economy` (zero automatic background model calls).
+  // Missing fields on existing installs still resolve to `standard` via
+  // `resolveAuxiliarySavingMode`, so upgrades never alter prior behavior.
+  auxiliarySavingMode: 'economy',
   backgroundRequestDailyLimit: null,
 
   // Ambient context follows the memory opt-in surface but stays on by default:

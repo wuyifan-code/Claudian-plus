@@ -1,15 +1,22 @@
 import { type App, type Editor, type MarkdownView, Modal, setIcon } from 'obsidian';
 
-import { localeText } from '../../i18n/i18n';
+import { t } from '../../i18n/i18n';
 import {
   cancelScheduledAnimationFrame,
   scheduleAnimationFrame,
   type ScheduledAnimationFrame,
 } from '../../utils/animationFrame';
 import type { EditorSelectionContext } from '../../utils/editor';
+import { buildPartialReplacement, groupDiffHunks, type InlineEditDiffSegment } from './diffHunks';
 import { InlineEditContextExtractor } from './InlineEditContextExtractor';
 import type { InlineEditService } from './InlineEditService';
 import type { InlineEditResult, InlineEditStatus } from './types';
+
+export interface InlineEditModelOption {
+  value: string;
+  label: string;
+  group?: string;
+}
 
 export interface InlineEditModalOptions {
   app: App;
@@ -17,6 +24,9 @@ export interface InlineEditModalOptions {
   view: MarkdownView;
   service: InlineEditService;
   context?: EditorSelectionContext;
+  modelOptions?: InlineEditModelOption[];
+  initialModel?: string;
+  onModelChange?: (model: string) => void;
 }
 
 export class InlineEditModal extends Modal {
@@ -24,8 +34,13 @@ export class InlineEditModal extends Modal {
   private view: MarkdownView;
   private service: InlineEditService;
   private context: EditorSelectionContext;
+  private modelOptions: InlineEditModelOption[];
+  private selectedModel: string | undefined;
+  private onModelChange?: (model: string) => void;
   private status: InlineEditStatus = 'idle';
   private currentResult: InlineEditResult | null = null;
+  private diffSegments: InlineEditDiffSegment[] = [];
+  private acceptedHunkIds = new Set<string>();
   private abortController: AbortController | null = null;
 
   private inputEl: HTMLTextAreaElement | null = null;
@@ -41,6 +56,14 @@ export class InlineEditModal extends Modal {
     this.view = options.view;
     this.service = options.service;
     this.context = options.context ?? InlineEditContextExtractor.extract(options.editor, options.view);
+    this.modelOptions = options.modelOptions ?? [];
+    const hasInitialModel = Boolean(
+      options.initialModel && this.modelOptions.some((opt) => opt.value === options.initialModel),
+    );
+    this.selectedModel = hasInitialModel
+      ? options.initialModel
+      : (this.modelOptions[0]?.value ?? options.initialModel);
+    this.onModelChange = options.onModelChange;
   }
 
   onOpen(): void {
@@ -54,25 +77,47 @@ export class InlineEditModal extends Modal {
     const iconEl = titleRow.createSpan({ cls: 'claudian-plus-inline-edit-icon' });
     setIcon(iconEl, 'sparkles');
     titleRow.createEl('h4', {
-      text: localeText('行内 AI 编辑', 'Inline Edit with AI'),
+      text: t('inlineEdit.title'),
       cls: 'claudian-plus-inline-edit-title',
     });
 
     const closeBtn = titleRow.createEl('button', {
       cls: 'claudian-plus-inline-edit-close-btn',
-      attr: { 'aria-label': 'Close' },
+      attr: { 'aria-label': t('inlineEdit.closeAria'), type: 'button' },
     });
     setIcon(closeBtn, 'x');
     closeBtn.addEventListener('click', () => this.rejectAndClose());
 
-    // Context summary badge
-    const contextBadge = headerEl.createDiv({ cls: 'claudian-plus-inline-edit-context-badge' });
+    // Context badge + optional model selector row
+    const metaRow = headerEl.createDiv({ cls: 'claudian-plus-inline-edit-meta-row' });
+    const contextBadge = metaRow.createDiv({ cls: 'claudian-plus-inline-edit-context-badge' });
     if (this.context.mode === 'selection') {
-      contextBadge.setText(
-        `${localeText('已选行数: ', 'Selected lines: ')}${this.context.lineCount ?? 1}`
-      );
+      contextBadge.setText(t('inlineEdit.selectedLines', { count: String(this.context.lineCount ?? 1) }));
     } else {
-      contextBadge.setText(localeText('光标插入位置', 'Cursor insertion point'));
+      contextBadge.setText(t('inlineEdit.cursorInsertion'));
+    }
+
+    if (this.modelOptions.length > 0) {
+      const modelSelect = metaRow.createEl('select', {
+        cls: 'claudian-plus-inline-edit-model-select',
+        attr: { 'aria-label': t('inlineEdit.modelLabel') },
+      });
+      for (const opt of this.modelOptions) {
+        const optionEl = modelSelect.createEl('option', {
+          text: opt.group ? `${opt.group}: ${opt.label}` : opt.label,
+          attr: { value: opt.value },
+        });
+        if (opt.value === this.selectedModel) {
+          optionEl.selected = true;
+        }
+      }
+      if (this.selectedModel) {
+        modelSelect.value = this.selectedModel;
+      }
+      modelSelect.addEventListener('change', () => {
+        this.selectedModel = modelSelect.value;
+        this.onModelChange?.(this.selectedModel);
+      });
     }
 
     // Input area
@@ -80,10 +125,7 @@ export class InlineEditModal extends Modal {
     this.inputEl = inputWrapper.createEl('textarea', {
       cls: 'claudian-plus-inline-edit-input',
       attr: {
-        placeholder: localeText(
-          '描述你想要的修改或生成内容... (Enter 生成, Shift+Enter 换行)',
-          'Describe changes or text to generate... (Enter to generate, Shift+Enter for newline)'
-        ),
+        placeholder: t('inlineEdit.inputPlaceholder'),
         rows: '2',
       },
     });
@@ -116,13 +158,15 @@ export class InlineEditModal extends Modal {
 
     const cancelBtn = footerEl.createEl('button', {
       cls: 'claudian-plus-inline-edit-btn claudian-plus-inline-edit-cancel-btn',
-      text: localeText('取消 (Esc)', 'Cancel (Esc)'),
+      text: t('inlineEdit.cancel'),
+      attr: { type: 'button' },
     });
     cancelBtn.addEventListener('click', () => this.rejectAndClose());
 
     this.generateBtn = footerEl.createEl('button', {
       cls: 'claudian-plus-inline-edit-btn mod-cta',
-      text: localeText('生成 (Enter)', 'Generate (Enter)'),
+      text: t('inlineEdit.generate'),
+      attr: { type: 'button' },
     });
     this.generateBtn.addEventListener('click', () => {
       void this.startGeneration();
@@ -130,7 +174,8 @@ export class InlineEditModal extends Modal {
 
     this.acceptBtn = footerEl.createEl('button', {
       cls: 'claudian-plus-inline-edit-btn mod-cta claudian-plus-hidden',
-      text: localeText('采纳并应用 (Mod+Enter)', 'Accept (Mod+Enter)'),
+      text: t('inlineEdit.accept'),
+      attr: { type: 'button' },
     });
     this.acceptBtn.addEventListener('click', () => this.acceptAndApply());
 
@@ -145,7 +190,7 @@ export class InlineEditModal extends Modal {
     if (!instruction) return;
 
     this.status = 'generating';
-    this.statusEl?.setText(localeText('正在生成修改建议...', 'Generating diff...'));
+    this.statusEl?.setText(t('inlineEdit.generating'));
     this.generateBtn?.setAttribute('disabled', 'true');
     this.diffContainerEl?.removeClass('claudian-plus-hidden');
 
@@ -156,6 +201,7 @@ export class InlineEditModal extends Modal {
         {
           instruction,
           context: this.context,
+          model: this.selectedModel,
         },
         {
           abortController: this.abortController,
@@ -169,18 +215,17 @@ export class InlineEditModal extends Modal {
       this.cancelScheduledDiffRender();
       this.status = 'previewing';
       this.currentResult = result;
-      this.renderDiff(result);
+      this.renderDiff(result, true);
 
-      this.statusEl?.setText(
-        localeText('修改预览已就绪。按 Mod+Enter 采纳。', 'Diff preview ready. Press Mod+Enter to accept.')
-      );
+      this.statusEl?.setText(t('inlineEdit.ready'));
       this.acceptBtn?.removeClass('claudian-plus-hidden');
+      this.updateAcceptButtonLabel();
     } catch (err: unknown) {
       this.cancelScheduledDiffRender();
       if (this.abortController?.signal.aborted) return;
       this.status = 'error';
       const message = err instanceof Error ? err.message : String(err);
-      this.statusEl?.setText(`${localeText('生成出错: ', 'Error: ')}${message}`);
+      this.statusEl?.setText(t('inlineEdit.error', { message }));
     } finally {
       this.generateBtn?.removeAttribute('disabled');
       this.abortController = null;
@@ -197,7 +242,7 @@ export class InlineEditModal extends Modal {
       completed = true;
       this.pendingDiffFrame = null;
       if (this.currentResult && !this.abortController?.signal.aborted) {
-        this.renderDiff(this.currentResult);
+        this.renderDiff(this.currentResult, false);
       }
     };
 
@@ -215,20 +260,105 @@ export class InlineEditModal extends Modal {
     }
   }
 
-  private renderDiff(result: InlineEditResult): void {
+  private renderDiff(result: InlineEditResult, interactiveHunks: boolean): void {
     if (!this.diffContainerEl) return;
     this.diffContainerEl.empty();
 
+    const segments = groupDiffHunks(result.diffLines);
+    this.diffSegments = segments;
+    if (interactiveHunks) {
+      this.acceptedHunkIds = new Set(
+        segments.filter((seg) => seg.kind === 'hunk').map((seg) => seg.hunk.id),
+      );
+    }
+
     const diffListEl = this.diffContainerEl.createDiv({ cls: 'claudian-plus-diff-lines-list' });
 
-    for (const line of result.diffLines) {
-      const row = diffListEl.createDiv({
-        cls: `claudian-plus-diff-line claudian-plus-diff-${line.type}`,
+    for (const segment of segments) {
+      if (segment.kind === 'equal') {
+        for (const text of segment.lines) {
+          this.appendDiffLineRow(diffListEl, 'equal', ' ', text);
+        }
+        continue;
+      }
+
+      const { hunk } = segment;
+      if (!interactiveHunks) {
+        for (const text of hunk.deletedLines) {
+          this.appendDiffLineRow(diffListEl, 'delete', '-', text);
+        }
+        for (const text of hunk.insertedLines) {
+          this.appendDiffLineRow(diffListEl, 'insert', '+', text);
+        }
+        continue;
+      }
+
+      const isAccepted = this.acceptedHunkIds.has(hunk.id);
+      const hunkEl = diffListEl.createDiv({
+        cls: `claudian-plus-diff-hunk${isAccepted ? '' : ' is-skipped'}`,
+        attr: { 'data-hunk-id': hunk.id },
       });
-      const prefix = line.type === 'insert' ? '+' : line.type === 'delete' ? '-' : ' ';
-      row.createSpan({ cls: 'claudian-plus-diff-prefix', text: prefix });
-      row.createSpan({ cls: 'claudian-plus-diff-text', text: line.text || ' ' });
+
+      const hunkHeader = hunkEl.createDiv({ cls: 'claudian-plus-diff-hunk-header' });
+      hunkHeader.createSpan({
+        cls: 'claudian-plus-diff-hunk-title',
+        text: t('inlineEdit.hunkLabel', { index: String(hunk.index + 1) }),
+      });
+
+      const toggleBtn = hunkHeader.createEl('button', {
+        cls: 'claudian-plus-diff-hunk-toggle',
+        text: isAccepted ? t('inlineEdit.hunkKeep') : t('inlineEdit.hunkSkip'),
+        attr: {
+          type: 'button',
+          'aria-pressed': String(isAccepted),
+        },
+      });
+      toggleBtn.addEventListener('click', () => {
+        const nextAccepted = !this.acceptedHunkIds.has(hunk.id);
+        if (nextAccepted) {
+          this.acceptedHunkIds.add(hunk.id);
+        } else {
+          this.acceptedHunkIds.delete(hunk.id);
+        }
+        hunkEl.toggleClass('is-skipped', !nextAccepted);
+        toggleBtn.setText(nextAccepted ? t('inlineEdit.hunkKeep') : t('inlineEdit.hunkSkip'));
+        toggleBtn.setAttribute('aria-pressed', String(nextAccepted));
+        this.updateAcceptButtonLabel();
+      });
+
+      for (const text of hunk.deletedLines) {
+        this.appendDiffLineRow(hunkEl, 'delete', '-', text);
+      }
+      for (const text of hunk.insertedLines) {
+        this.appendDiffLineRow(hunkEl, 'insert', '+', text);
+      }
     }
+  }
+
+  private appendDiffLineRow(
+    parent: HTMLElement,
+    type: 'equal' | 'delete' | 'insert',
+    prefix: string,
+    text: string,
+  ): void {
+    const row = parent.createDiv({
+      cls: `claudian-plus-diff-line claudian-plus-diff-${type}`,
+    });
+    row.createSpan({ cls: 'claudian-plus-diff-prefix', text: prefix });
+    row.createSpan({ cls: 'claudian-plus-diff-text', text: text || ' ' });
+  }
+
+  private updateAcceptButtonLabel(): void {
+    if (!this.acceptBtn) return;
+    const hunks = this.diffSegments.filter((seg) => seg.kind === 'hunk');
+    if (hunks.length <= 1 || this.acceptedHunkIds.size === hunks.length) {
+      this.acceptBtn.setText(t('inlineEdit.accept'));
+      return;
+    }
+    this.acceptBtn.setText(t('inlineEdit.acceptPartial', {
+      accepted: String(this.acceptedHunkIds.size),
+      total: String(hunks.length),
+    }));
   }
 
   acceptAndApply(): void {
@@ -237,7 +367,10 @@ export class InlineEditModal extends Modal {
       return;
     }
 
-    const replacement = this.currentResult.replacementText;
+    const hasHunks = this.diffSegments.some((seg) => seg.kind === 'hunk');
+    const replacement = hasHunks
+      ? buildPartialReplacement(this.diffSegments, this.acceptedHunkIds)
+      : this.currentResult.replacementText;
 
     if (this.context.mode === 'selection') {
       if (this.context.selectionRange) {
